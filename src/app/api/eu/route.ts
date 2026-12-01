@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { lugarDoUsuario } from "@/lib/lugarUsuario";
+import { temAcessoLivro } from "@/lib/livroGraduadoServidor";
 
 export const dynamic = "force-dynamic";
 
@@ -78,7 +79,11 @@ export async function GET() {
       if (lu) lugar = { noId: lu.noId, rotulo: lu.no.rotulo };
     } catch {}
 
-    return NextResponse.json({ efetivoId, temFoto, fotoH, nomeExibicao, lugar });
+    // Livro do Graduado: a aba só aparece para quem tem acesso
+    let livroGraduado = false;
+    try { livroGraduado = await temAcessoLivro(session.user as any); } catch {}
+
+    return NextResponse.json({ efetivoId, temFoto, fotoH, nomeExibicao, lugar, livroGraduado });
   } catch (err) {
     console.error("[GET /api/eu]", err);
     return NextResponse.json({ efetivoId: null, temFoto: false });

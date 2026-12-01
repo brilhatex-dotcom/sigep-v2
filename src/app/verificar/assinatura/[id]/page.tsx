@@ -13,9 +13,10 @@ const TIPO_ROT: Record<string, string> = {
   escala_semana_cpu: "Escala Semanal do CPU",
   requerimento_pecunia: "Requerimento de Premiação Pecuniária",
   exposicao_arma: "Exposição de Motivos — permanência com armamento nas férias",
+  livro_graduado: "Parte Diária do Adjunto de Dia (Livro do Graduado)",
 };
 const PAPEL_ROT: Record<string, string> = {
-  chefe_p1: "Chefe do P/1", cmt: "Comandante do 18º BPM", requerente: "Requerente", militar: "Militar interessado",
+  chefe_p1: "Chefe do P/1", cmt: "Comandante do 18º BPM", requerente: "Requerente", militar: "Militar interessado", graduado: "Adjunto de Dia",
 };
 
 function dataHora(iso: string): string {

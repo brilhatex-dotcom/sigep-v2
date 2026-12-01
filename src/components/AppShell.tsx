@@ -81,6 +81,7 @@ type Item = {
   policialOnly?: boolean; // aparece só para o usuário final (não-admin)
   lugarOk?: boolean;      // liberado também para Cmt/Sargenteante de lugar (escopo da lotação)
   soLugar?: boolean;      // aparece SOMENTE para Cmt/Sargenteante de lugar
+  soLivro?: boolean;      // aparece SOMENTE para quem tem acesso ao Livro do Graduado
 };
 /* Cada seção tem um tom próprio. Com 43 itens numa coluna só, tudo no mesmo
    cinza vira uma parede de texto: a cor no ícone dá ao olho um ponto de apoio
@@ -140,6 +141,7 @@ const NAV: Secao[] = [
       { rotulo: "Mapa de Escala", href: "/escalas/mapa", Icone: Map, disponivel: true, adminOnly: true },
       { rotulo: "Escalas das Unidades", href: "/escalas/unidades", Icone: Building2, disponivel: true, adminOnly: true },
       { rotulo: "Escala da Unidade (RP)", href: "/escalas/servico/rp", Icone: Radio, disponivel: true, soLugar: true },
+      { rotulo: "Livro do Graduado", href: "/livro-graduado", Icone: NotebookPen, disponivel: true, soLivro: true },
     ],
   },
   {
@@ -283,6 +285,7 @@ export default function AppShell({
   const [versaoFoto, setVersaoFoto] = useState<string | null>(null);
   const [meuNome, setMeuNome] = useState<string>("");
   const [meuLugar, setMeuLugar] = useState<{ noId: string; rotulo: string } | null>(null);
+  const [meuLivro, setMeuLivro] = useState(false);
   useEffect(() => {
     let vivo = true;
     const aplicar = (d: DadosEu) => {
@@ -292,6 +295,7 @@ export default function AppShell({
       setVersaoFoto(d.fotoH ?? null);
       setMeuNome(d.nomeExibicao || "");
       setMeuLugar(d.lugar ?? null);
+      setMeuLivro(!!d.livroGraduado);
     };
     // Já buscado nesta aba (lib/euCache): mostra na hora, sem ir ao servidor
     // a cada tela; só busca de novo quando a cópia vence.
@@ -321,6 +325,7 @@ export default function AppShell({
       ...secao,
       itens: secao.itens
         .filter((item) => {
+          if (item.soLivro) return meuLivro;               // só quem tem acesso ao Livro do Graduado
           if (item.soLugar) return souLugar;               // só comando de lugar
           return admin ? !item.policialOnly : (!item.adminOnly || (souLugar && item.lugarOk));
         })

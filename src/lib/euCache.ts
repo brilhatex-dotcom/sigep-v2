@@ -9,6 +9,7 @@ export type DadosEu = {
   fotoH?: string | null;
   nomeExibicao?: string;
   lugar?: { noId: string; rotulo: string } | null;
+  livroGraduado?: boolean;
 };
 
 const VALIDADE_MS = 5 * 60_000;
