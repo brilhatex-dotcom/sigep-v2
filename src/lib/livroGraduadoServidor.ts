@@ -56,24 +56,68 @@ function quemServe(slot: any): string {
   return semTags(slot?.permuta) || semTags(slot?.titular);
 }
 
-async function lerConfigJson(chave: string): Promise<any> {
+/* O ADJUNTO DE DIA da escala da sede de cada dia pedido.
+
+   Só o pedaço necessário sai do banco: o próprio Postgres recorta, da escala
+   de trabalho (escala_dias), o "rpAdjunto" dos dias pedidos — e, para o dia
+   que não estiver lá, da última publicação daquele dia. Antes o sistema
+   trazia as duas configurações INTEIRAS (a das publicações guarda centenas
+   de escalas, com brasões): em produção essa leitura prendia a conexão e as
+   outras consultas da tela esgotavam o tempo ("Falha ao abrir a parte"). */
+async function slotsDaEscalaDias(datas: string[]): Promise<Record<string, any>> {
+  if (!datas.length) return {};
   try {
-    const row = await prisma.config.findUnique({ where: { chave } });
-    return row?.valor ? JSON.parse(row.valor) : null;
-  } catch { return null; }
+    const cols = datas.map((_, i) => `(c."Valor"::jsonb) -> $${i + 1} -> 'rpAdjunto' AS s${i}`).join(", ");
+    const rows: any[] = await prisma.$queryRawUnsafe(
+      `SELECT ${cols} FROM config c WHERE c."Chave" = 'escala_dias' LIMIT 1`, ...datas);
+    const r = rows[0] || {};
+    return Object.fromEntries(datas.map((d, i) => [d, r[`s${i}`] ?? null]));
+  } catch (e) {
+    console.error("[livroGraduado] escala_dias", e);
+    return {};
+  }
 }
 
-/* O texto do ADJUNTO DE DIA da escala da sede naquele dia: a escala de
-   trabalho (escala_dias) e, se o dia não estiver lá, a última publicação. */
-async function textoAdjuntoDoDia(data: string, cache: { dias?: any; pubs?: any }): Promise<string> {
-  if (cache.dias === undefined) cache.dias = (await lerConfigJson("escala_dias")) || {};
-  const doDia = quemServe(cache.dias?.[data]?.rpAdjunto);
-  if (doDia) return doDia;
-  if (cache.pubs === undefined) cache.pubs = (await lerConfigJson("publicacoes")) || [];
-  const pubs = (Array.isArray(cache.pubs) ? cache.pubs : [])
-    .filter((p: any) => p?.dataEscala === data && p?.escala?.rpAdjunto)
-    .sort((a: any, b: any) => (b.versao || 1) - (a.versao || 1));
-  return pubs.length ? quemServe(pubs[0].escala.rpAdjunto) : "";
+// a última publicação de cada dia pedido — uma consulta só para todos os dias
+async function slotsDasPublicacoes(datas: string[]): Promise<Record<string, any>> {
+  if (!datas.length) return {};
+  try {
+    const marcas = datas.map((d, i) => `strpos(c."Valor", $${datas.length + i + 1}) > 0`).join(" OR ");
+    const lista = datas.map((_, i) => `$${i + 1}`).join(", ");
+    const rows: any[] = await prisma.$queryRawUnsafe(
+      `SELECT elem ->> 'dataEscala' AS d,
+              elem -> 'escala' -> 'rpAdjunto' AS slot,
+              CASE WHEN (elem ->> 'versao') ~ '^[0-9]+$' THEN (elem ->> 'versao')::int ELSE 1 END AS v
+         FROM config c,
+              jsonb_array_elements(CASE WHEN jsonb_typeof(c."Valor"::jsonb) = 'array' THEN c."Valor"::jsonb ELSE '[]'::jsonb END) AS elem
+        WHERE c."Chave" = 'publicacoes'
+          -- busca rápida no texto antes de abrir o JSON: sem publicação dos dias, nem abre
+          AND (${marcas})
+          AND elem ->> 'dataEscala' IN (${lista})
+          AND elem -> 'escala' -> 'rpAdjunto' IS NOT NULL`,
+      ...datas, ...datas.map((d) => `"dataEscala":"${d}"`));
+    const melhor: Record<string, { v: number; slot: any }> = {};
+    for (const r of rows) {
+      const d = String(r.d), v = Number(r.v) || 1;
+      if (!melhor[d] || v > melhor[d].v) melhor[d] = { v, slot: r.slot };
+    }
+    return Object.fromEntries(Object.entries(melhor).map(([d, x]) => [d, x.slot]));
+  } catch (e) {
+    console.error("[livroGraduado] publicacoes", e);
+    return {};
+  }
+}
+
+async function textosAdjuntos(datas: string[]): Promise<Record<string, string>> {
+  const dias = await slotsDaEscalaDias(datas);
+  const out: Record<string, string> = {};
+  for (const d of datas) out[d] = quemServe(dias[d]);
+  const faltam = datas.filter((d) => !out[d]);
+  if (faltam.length) {
+    const pubs = await slotsDasPublicacoes(faltam);
+    for (const d of faltam) out[d] = quemServe(pubs[d]);
+  }
+  return out;
 }
 
 export type MilitarDaParte = { id: string; nome: string };
@@ -91,8 +135,8 @@ async function efetivoMin() {
 /* Adjunto do dia e o substituto legal (o adjunto do dia seguinte), já no
    formato da parte. Sem reconhecer no cadastro, devolve o texto da escala. */
 export async function adjuntosDaEscala(data: string, seguinte: string): Promise<{ adjunto: MilitarDaParte; substituto: MilitarDaParte }> {
-  const cache: { dias?: any; pubs?: any } = {};
-  const [tAdj, tSub] = [await textoAdjuntoDoDia(data, cache), await textoAdjuntoDoDia(seguinte, cache)];
+  const textos = await textosAdjuntos([data, seguinte]);
+  const [tAdj, tSub] = [textos[data] || "", textos[seguinte] || ""];
   const efetivo = tAdj || tSub ? await efetivoMin() : [];
   const resolve = (t: string): MilitarDaParte => {
     if (!t) return { id: "", nome: "" };
