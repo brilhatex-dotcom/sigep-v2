@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import CarimboSigep from "@/components/CarimboSigep";
 import {
   fraseOcorrencia, kmBR, kmRodado, servicoPorExtenso, dataBR, diaSeguinte,
@@ -28,6 +29,52 @@ const fonte = "'Times New Roman', Times, serif";
 const borda = "1px solid #000";
 
 export const ID_FOLHA = "folha-parte-diaria";
+
+/* BRASÃO DO 18º BPM como pano de fundo da folha (marca d'água). É o mesmo
+   brasão da escala e dos documentos oficiais: o que o admin trocar lá vale
+   aqui também; sem acesso a essa configuração, fica o brasão padrão.
+   Vira "data URL" para sair igual na impressão e no PDF. */
+const BRASAO_PADRAO = "/brasoes/brasao-18bpm.png";
+
+async function comoDataUrl(src: string): Promise<string> {
+  if (src.startsWith("data:")) return src;
+  const r = await fetch(src);
+  if (!r.ok) throw new Error("brasão");
+  const blob = await r.blob();
+  return await new Promise<string>((ok, erro) => {
+    const leitor = new FileReader();
+    leitor.onload = () => ok(String(leitor.result));
+    leitor.onerror = () => erro(leitor.error);
+    leitor.readAsDataURL(blob);
+  });
+}
+
+let brasaoCache: Promise<string> | null = null;
+function brasaoDoBatalhao(): Promise<string> {
+  if (!brasaoCache) {
+    brasaoCache = (async () => {
+      let src = BRASAO_PADRAO;
+      try {
+        const r = await fetch("/api/escala-brasoes");
+        const d = r.ok ? await r.json() : null;
+        if (typeof d?.brasoes?.bpm === "string" && d.brasoes.bpm) src = d.brasoes.bpm;
+      } catch { /* fica o padrão */ }
+      try { return await comoDataUrl(src); } catch { /* tenta o padrão */ }
+      try { return await comoDataUrl(BRASAO_PADRAO); } catch { return BRASAO_PADRAO; }
+    })();
+  }
+  return brasaoCache;
+}
+
+function useBrasao(): string {
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    let vivo = true;
+    brasaoDoBatalhao().then((s) => { if (vivo) setSrc(s); });
+    return () => { vivo = false; };
+  }, []);
+  return src;
+}
 
 function linhaAlteracao(rotulo: string, a: Alteracao) {
   return (
@@ -64,6 +111,7 @@ const celCab: React.CSSProperties = { border: borda, padding: "1.2mm 1.5mm", fon
 const cel: React.CSSProperties = { border: borda, padding: "1.2mm 1.5mm", textAlign: "center", fontSize: "11pt" };
 
 export default function FolhaParteDiaria({ data, dados, vistoEm, vistoPor, modo, assinatura }: FolhaProps) {
+  const brasao = useBrasao();
   const instalacoesCa = [
     ["Física", dados.fisica], ["Elétrica", dados.eletrica], ["Hidráulica", dados.hidraulica],
   ].filter(([, a]) => (a as Alteracao).ca) as [string, Alteracao][];
@@ -76,8 +124,21 @@ export default function FolhaParteDiaria({ data, dados, vistoEm, vistoPor, modo,
       style={{
         width: "210mm", minHeight: "297mm", boxSizing: "border-box", padding: "14mm 16mm 16mm",
         background: "#fff", color: "#000", fontFamily: fonte, fontSize: "12pt", lineHeight: 1.35,
+        position: "relative", overflow: "hidden",
       }}
     >
+      {/* pano de fundo: brasão do 18º BPM, claro, no centro da página */}
+      {brasao && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={brasao} alt="" aria-hidden="true"
+          style={{
+            position: "absolute", left: "50%", top: "148.5mm", transform: "translate(-50%, -50%)",
+            width: "130mm", maxWidth: "none", height: "auto", opacity: 0.08, pointerEvents: "none", zIndex: 0,
+          }}
+        />
+      )}
+      <div style={{ position: "relative", zIndex: 1 }}>
       {/* cabeçalho: VISTO do SubCmt | PMMA */}
       <table style={{ width: "100%", borderCollapse: "collapse", border: borda }}>
         <tbody>
@@ -178,6 +239,7 @@ export default function FolhaParteDiaria({ data, dados, vistoEm, vistoPor, modo,
             <div style={{ fontSize: "10.5pt" }}>Adjunto de Dia</div>
           </>
         )}
+      </div>
       </div>
     </div>
   );
