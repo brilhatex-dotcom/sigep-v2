@@ -40,12 +40,14 @@ export async function GET(req: Request) {
       return NextResponse.json({ termos, total, resultados });
     }
 
-    const [partes, porMes, aguardandoVisto] = await Promise.all([
-      listarPartes(de, ate, soDele), contagemPorMes(soDele), visto ? listarAguardandoVisto() : Promise.resolve([]),
-    ]);
+    // um passo de cada vez (em paralelo, disputavam a conexão em produção)
+    const partes = await listarPartes(de, ate, soDele);
+    const porMes = await contagemPorMes(soDele);
+    const aguardandoVisto = visto ? await listarAguardandoVisto() : [];
     return NextResponse.json({ mes, servicoAtual, partes, porMes, aguardandoVisto, podeVisto: visto, admin });
   } catch (err) {
     console.error("[GET /api/livro-graduado]", err);
-    return NextResponse.json({ error: "Falha ao ler o livro" }, { status: 500 });
+    const detalhe = ehAdminSessao(u) ? String((err as any)?.message || err || "").replace(/\s+/g, " ").slice(0, 300) : undefined;
+    return NextResponse.json({ error: "Falha ao ler o livro", detalhe }, { status: 500 });
   }
 }

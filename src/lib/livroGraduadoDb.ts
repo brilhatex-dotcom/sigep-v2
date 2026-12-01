@@ -31,10 +31,10 @@ export type ParteResumo = {
 };
 
 let pronto: Promise<void> | null = null;
-function garantir(): Promise<void> {
-  if (!pronto) pronto = (async () => {
-    await prisma.$executeRawUnsafe(`
-      CREATE TABLE IF NOT EXISTS livro_graduado (
+/* Estrutura da tabela. Só mexe nela (CREATE/ALTER) quando falta algo: ALTER
+   TABLE trava a tabela inteira, e cada servidor novo da Vercel passava por
+   aqui — as consultas das outras telas ficavam esperando. */
+const COLUNAS = `
         data text PRIMARY KEY,
         status text NOT NULL DEFAULT 'rascunho',
         adjunto_id text NOT NULL DEFAULT '',
@@ -50,17 +50,33 @@ function garantir(): Promise<void> {
         assinatura_id text NOT NULL DEFAULT '',
         visto_em text NOT NULL DEFAULT '',
         visto_por text NOT NULL DEFAULT '',
-        visto_por_id text NOT NULL DEFAULT ''
-      )`);
-    await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS livro_graduado_adjunto_idx ON livro_graduado (adjunto_id)`);
-    /* PESQUISA: o texto da parte, minúsculo e sem acento, gravado a cada
-       salvamento. As partes de antes desta coluna são preenchidas aqui. */
-    await prisma.$executeRawUnsafe(`ALTER TABLE livro_graduado ADD COLUMN IF NOT EXISTS busca text NOT NULL DEFAULT ''`);
-    await prisma.$executeRawUnsafe(`ALTER TABLE livro_graduado ADD COLUMN IF NOT EXISTS busca_v integer NOT NULL DEFAULT 0`);
+        visto_por_id text NOT NULL DEFAULT '',
+        busca text NOT NULL DEFAULT '',
+        busca_v integer NOT NULL DEFAULT 0`;
+
+function garantir(): Promise<void> {
+  if (!pronto) pronto = (async () => {
+    const existentes = new Set(
+      ((await prisma.$queryRawUnsafe(
+        `SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'livro_graduado'`,
+      )) as any[]).map((r) => String(r.column_name)),
+    );
+    if (!existentes.size) {
+      await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS livro_graduado (${COLUNAS})`);
+      await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS livro_graduado_adjunto_idx ON livro_graduado (adjunto_id)`);
+    } else {
+      /* PESQUISA (dez/2026): o texto da parte, minúsculo e sem acento, gravado
+         a cada salvamento. Tabela criada antes disso ganha as colunas aqui. */
+      if (!existentes.has("busca")) await prisma.$executeRawUnsafe(`ALTER TABLE livro_graduado ADD COLUMN IF NOT EXISTS busca text NOT NULL DEFAULT ''`);
+      if (!existentes.has("busca_v")) await prisma.$executeRawUnsafe(`ALTER TABLE livro_graduado ADD COLUMN IF NOT EXISTS busca_v integer NOT NULL DEFAULT 0`);
+    }
+    // partes gravadas com uma regra de pesquisa anterior: refaz o texto
     try {
-      const antigas: any[] = await prisma.$queryRawUnsafe(`SELECT data, dados FROM livro_graduado WHERE busca_v < $1`, VERSAO_BUSCA);
+      const antigas: any[] = await prisma.$queryRawUnsafe(`SELECT data, dados FROM livro_graduado WHERE busca_v < ${Number(VERSAO_BUSCA)}`);
       for (const r of antigas) {
-        await prisma.$executeRawUnsafe(`UPDATE livro_graduado SET busca = $2, busca_v = $3 WHERE data = $1`, r.data, textoBuscavel(r.data, lerDados(r.dados)), VERSAO_BUSCA);
+        await prisma.$executeRawUnsafe(
+          `UPDATE livro_graduado SET busca = $2, busca_v = ${Number(VERSAO_BUSCA)} WHERE data = $1`,
+          r.data, textoBuscavel(r.data, lerDados(r.dados)));
       }
     } catch (e) { console.error("[livroGraduadoDb] preencher busca", e); }
   })().catch((e) => { pronto = null; throw e; });
@@ -126,10 +142,10 @@ export async function salvarRascunho(data: string, dados: DadosParte, por: strin
   const agora = new Date().toISOString();
   await prisma.$executeRawUnsafe(
     `INSERT INTO livro_graduado (data, status, adjunto_id, adjunto_nome, dados, criado_em, criado_por, atualizado_em, atualizado_por, busca, busca_v)
-     VALUES ($1, 'rascunho', $2, $3, $4, $5, $6, $5, $6, $7, $8)
-     ON CONFLICT (data) DO UPDATE SET adjunto_id = $2, adjunto_nome = $3, dados = $4, atualizado_em = $5, atualizado_por = $6, busca = $7, busca_v = $8
+     VALUES ($1, 'rascunho', $2, $3, $4, $5, $6, $5, $6, $7, ${Number(VERSAO_BUSCA)})
+     ON CONFLICT (data) DO UPDATE SET adjunto_id = $2, adjunto_nome = $3, dados = $4, atualizado_em = $5, atualizado_por = $6, busca = $7, busca_v = ${Number(VERSAO_BUSCA)}
      WHERE livro_graduado.status = 'rascunho'`,
-    data, dados.adjuntoId, dados.adjuntoNome, JSON.stringify(dados), agora, por, textoBuscavel(data, dados), VERSAO_BUSCA);
+    data, dados.adjuntoId, dados.adjuntoNome, JSON.stringify(dados), agora, por, textoBuscavel(data, dados));
 }
 
 export async function encerrarParte(data: string, modo: ModoAssinatura, assinaturaId: string, por: string): Promise<void> {

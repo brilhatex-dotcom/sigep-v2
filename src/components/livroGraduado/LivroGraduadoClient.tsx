@@ -85,7 +85,7 @@ export default function LivroGraduadoClient() {
       const r = await fetch(`/api/livro-graduado?mes=${mes}`);
       const d = await r.json();
       if (pedido !== pedidoLivro.current) return;
-      if (!r.ok) throw new Error(d.error || "Falha ao ler o livro.");
+      if (!r.ok) throw new Error([d.error || "Falha ao ler o livro.", d.detalhe && `(detalhe: ${d.detalhe})`].filter(Boolean).join(" "));
       setLivro(d); setErroLivro("");
     } catch (e: any) { if (pedido === pedidoLivro.current) setErroLivro(e.message || "Falha ao ler o livro."); }
   }, [mes]);
@@ -151,7 +151,7 @@ function AbaParte({ data, setData, aoMudar }: { data: string; setData: (d: strin
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dados: atual }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error || "Não foi possível salvar a parte.");
+      if (!r.ok) throw new Error([d.error || "Não foi possível salvar a parte.", d.detalhe && `(detalhe: ${d.detalhe})`].filter(Boolean).join(" "));
       if (dadosRef.current === atual) { sujoRef.current = false; setEstado("salvo"); } else setEstado("sujo");
       setSalvoEm(d.salvoEm || new Date().toISOString());
       return true;
@@ -171,7 +171,7 @@ function AbaParte({ data, setData, aoMudar }: { data: string; setData: (d: strin
       const r = await fetch(`/api/livro-graduado/${data}`);
       const d = await r.json();
       if (pedido !== pedidoRef.current) return;
-      if (!r.ok) throw new Error(d.error || "Falha ao abrir a parte.");
+      if (!r.ok) throw new Error([d.error || "Falha ao abrir a parte.", d.detalhe && `(detalhe: ${d.detalhe})`].filter(Boolean).join(" "));
       dataRef.current = data;
       podeRef.current = !!d.pode?.editar;
       dadosRef.current = d.dados;
@@ -217,7 +217,7 @@ function AbaParte({ data, setData, aoMudar }: { data: string; setData: (d: strin
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { avisar(d.error || "Não foi possível concluir."); return false; }
+      if (!r.ok) { avisar([d.error || "Não foi possível concluir.", d.detalhe && `(detalhe: ${d.detalhe})`].filter(Boolean).join(" ")); return false; }
       avisar(ok, "sucesso");
       sujoRef.current = false;
       await carregar();
