@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  AlertTriangle, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Eye, FileDown,
+  AlertTriangle, BookOpen, CheckCircle2, Search, ChevronLeft, ChevronRight, ClipboardCheck, Eye, FileDown,
   FileSignature, Loader2, Lock, PenLine, Plus, Printer, RotateCcw, ShieldCheck, Trash2, X,
 } from "lucide-react";
 import { avisar, confirmar } from "@/components/Avisos";
@@ -16,7 +16,7 @@ import { URL_ASSINADOR_GOVBR } from "@/lib/assinaturaMemorandoMilitar";
 import {
   ROTULO_STATUS, ROTULO_MODO, TIPOS_OCORRENCIA, descricaoDoTipo, fraseOcorrencia, kmBR, kmRodado,
   nomeNaParte, pendenciasParaEncerrar, servicoAtualISO, servicoPorExtenso, textoPassagemPadrao, viaturaVazia,
-  diaAnterior, diaSeguinte, dataBR,
+  diaAnterior, diaSeguinte, dataBR, normalizarBusca, termosBusca,
   type Alteracao, type DadosParte, type Ocorrencia, type StatusParte, type ModoAssinatura, type Viatura,
 } from "@/lib/livroGraduado";
 
@@ -42,7 +42,11 @@ type Resumo = {
   data: string; status: StatusParte; adjuntoNome: string; adjuntoId: string; alteracoes: number; ocorrencias: number;
   assinaturaModo: ModoAssinatura | ""; encerradoEm: string; vistoEm: string; vistoPor: string;
 };
-type LivroApi = { mes: string; servicoAtual: string; partes: Resumo[]; aguardandoVisto: Resumo[]; podeVisto: boolean; admin: boolean };
+type LivroApi = {
+  mes: string; servicoAtual: string; partes: Resumo[]; porMes: Record<string, number>;
+  aguardandoVisto: Resumo[]; podeVisto: boolean; admin: boolean;
+};
+type BuscaApi = { termos: string[]; total: number; resultados: (Resumo & { trecho: string })[] };
 
 const inp = "w-full rounded-lg border border-white/10 bg-[#0b1626] px-3 py-2 text-sm text-white outline-none placeholder:text-white/30 focus:border-[#D4AF37]/50 disabled:opacity-60";
 const rot = "mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]";
@@ -696,19 +700,168 @@ function diasDoMes(mes: string, ate: string): string[] {
   return out;
 }
 
+const MESES_CURTO = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+const MESES_LONGO = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+
 function AbaLivro({ livro, mes, setMes, abrir }: { livro: LivroApi | null; mes: string; setMes: (m: string) => void; abrir: (d: string) => void }) {
-  if (!livro) return <p className="flex items-center gap-2 text-sm text-[#94A3B8]"><Loader2 className="h-4 w-4 animate-spin" /> Carregando o livro…</p>;
-  const porDia = new Map(livro.partes.map((x) => [x.data, x]));
-  const dias = diasDoMes(mes, livro.servicoAtual);
-  const preenchidas = livro.partes.length;
+  return (
+    <div className="space-y-4">
+      <PesquisaLivro abrir={abrir} />
+      <ArquivoLivro livro={livro} mes={mes} setMes={setMes} abrir={abrir} />
+    </div>
+  );
+}
+
+// marca no trecho os termos achados (sem diferença de acento/maiúscula)
+function Destaque({ texto, termos }: { texto: string; termos: string[] }) {
+  const norm = normalizarBusca(texto);
+  const marcas: [number, number][] = [];
+  for (const t of termos) {
+    let i = norm.indexOf(t);
+    while (t && i >= 0) { marcas.push([i, i + t.length]); i = norm.indexOf(t, i + t.length); }
+  }
+  marcas.sort((a, b) => a[0] - b[0]);
+  const pedacos: React.ReactNode[] = [];
+  let pos = 0;
+  marcas.forEach(([a, b], k) => {
+    if (a < pos) return;
+    if (a > pos) pedacos.push(texto.slice(pos, a));
+    pedacos.push(<mark key={k} className="rounded bg-[#D4AF37]/30 px-0.5 text-white">{texto.slice(a, b)}</mark>);
+    pos = b;
+  });
+  if (pos < texto.length) pedacos.push(texto.slice(pos));
+  return <>{pedacos}</>;
+}
+
+/* PESQUISA no conteúdo de todas as partes: nº do B.O., nome, viatura, tipo da
+   ocorrência, alteração... Procura enquanto digita. */
+function PesquisaLivro({ abrir }: { abrir: (d: string) => void }) {
+  const [q, setQ] = useState("");
+  const [res, setRes] = useState<BuscaApi | null>(null);
+  const [buscando, setBuscando] = useState(false);
+  const [erro, setErro] = useState("");
+  const pedido = useRef(0);
+
+  useEffect(() => {
+    const termos = termosBusca(q);
+    if (!termos.length) { pedido.current++; setRes(null); setBuscando(false); setErro(""); return; }
+    const meu = ++pedido.current;
+    setBuscando(true);
+    const t = setTimeout(async () => {
+      try {
+        const r = await fetch(`/api/livro-graduado?q=${encodeURIComponent(q)}`);
+        const d = await r.json();
+        if (meu !== pedido.current) return;
+        if (!r.ok) throw new Error(d.error || "Falha na pesquisa.");
+        setRes(d); setErro("");
+      } catch (e: any) { if (meu === pedido.current) setErro(e.message || "Falha na pesquisa."); }
+      finally { if (meu === pedido.current) setBuscando(false); }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [q]);
+
   return (
     <section className="ui-card p-5">
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-sm text-[#94A3B8]">Mês
-          <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} className={`${inp} w-auto`} /></label>
-        <span className="text-[12px] text-[#94A3B8]">{preenchidas} parte(s) no mês</span>
+      <h2 className="mb-1 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-white">
+        <span className="h-4 w-1 rounded bg-[#D4AF37]" /> Pesquisar no livro
+      </h2>
+      <p className="mb-3 text-[12px] text-[#94A3B8]">
+        Procura em todas as partes: nº do B.O., nome do graduado, prefixo da viatura, tipo da ocorrência, alterações… Com várias palavras, acha as partes que têm todas.
+      </p>
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder='Ex.: 1153-22112026 · briga · 24-471 · energia'
+          className={`${inp} pl-9 pr-9`} aria-label="Pesquisar no livro" />
+        {q && (
+          <button type="button" onClick={() => setQ("")} className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-[#94A3B8] hover:text-white" aria-label="Limpar pesquisa">
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
-      {dias.length === 0 && livro.partes.length === 0 ? (
+      {buscando && <p className="mt-3 flex items-center gap-2 text-[12px] text-[#94A3B8]"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Procurando…</p>}
+      {erro && <p className="mt-3 text-[12px] text-red-300">{erro}</p>}
+      {!buscando && res && (
+        <div className="mt-3">
+          <p className="mb-1 text-[12px] text-[#94A3B8]">
+            {res.total === 0 ? "Nada encontrado." : `${res.total} parte(s) encontrada(s)${res.total > res.resultados.length ? ` — mostrando as ${res.resultados.length} mais recentes` : ""}.`}
+          </p>
+          <div className="divide-y divide-white/5">
+            {res.resultados.map((r) => (
+              <button key={r.data} type="button" onClick={() => abrir(r.data)} className="block w-full px-2 py-3 text-left transition hover:bg-white/5">
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="text-sm font-semibold text-white">{dataBR(r.data)}</span>
+                  <span className="text-sm text-[#cbd5e1]">{r.adjuntoNome || "—"}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] ${COR_STATUS[r.status]}`}>{ROTULO_STATUS[r.status]}</span>
+                </span>
+                <span className="mt-1 block text-[12px] leading-relaxed text-[#94A3B8]"><Destaque texto={r.trecho} termos={res.termos} /></span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ARQUIVO: as partes guardadas por Ano → Mês → Dia. */
+function ArquivoLivro({ livro, mes, setMes, abrir }: { livro: LivroApi | null; mes: string; setMes: (m: string) => void; abrir: (d: string) => void }) {
+  if (!livro) return <p className="flex items-center gap-2 text-sm text-[#94A3B8]"><Loader2 className="h-4 w-4 animate-spin" /> Carregando o livro…</p>;
+  const porMes = livro.porMes || {};
+  const atualMes = livro.servicoAtual.slice(0, 7);
+  const anoAtual = atualMes.slice(0, 4);
+  const anoSel = mes.slice(0, 4);
+  const anos = Array.from(new Set([anoAtual, anoSel, ...Object.keys(porMes).map((m) => m.slice(0, 4))])).sort().reverse();
+  const totalAno = (a: string) => Object.entries(porMes).filter(([m]) => m.startsWith(a)).reduce((s, [, n]) => s + n, 0);
+  const escolherAno = (a: string) => {
+    if (a === anoAtual) { setMes(atualMes); return; }
+    const comParte = Object.keys(porMes).filter((m) => m.startsWith(a) && porMes[m] > 0).sort();
+    setMes(comParte.length ? comParte[comParte.length - 1] : `${a}-12`);
+  };
+
+  const porDia = new Map(livro.partes.map((x) => [x.data, x]));
+  // os dias até hoje (para ver os que ficaram sem parte) + qualquer dia que tenha parte
+  const dias = Array.from(new Set([...diasDoMes(mes, livro.servicoAtual), ...livro.partes.map((x) => x.data)])).sort().reverse();
+  const [aSel, mSel] = mes.split("-");
+
+  return (
+    <section className="ui-card p-5">
+      <h2 className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-white">
+        <span className="h-4 w-1 rounded bg-[#D4AF37]" /> Arquivo — ano, mês e dia
+      </h2>
+
+      {/* ANO */}
+      <div className="mb-3 flex flex-wrap gap-2">
+        {anos.map((a) => (
+          <button key={a} type="button" onClick={() => escolherAno(a)}
+            className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${a === anoSel ? "bg-[#D4AF37] text-[#1a1205]" : "border border-white/10 text-[#cbd5e1] hover:bg-white/5"}`}>
+            {a} <span className="text-[11px] font-normal opacity-80">· {totalAno(a)}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* MÊS */}
+      <div className="mb-4 grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-12">
+        {MESES_CURTO.map((nome, i) => {
+          const m = `${anoSel}-${String(i + 1).padStart(2, "0")}`;
+          const n = porMes[m] || 0;
+          const futuro = m > atualMes;
+          return (
+            <button key={m} type="button" disabled={futuro} onClick={() => setMes(m)}
+              className={`rounded-lg border px-2 py-2 text-center text-[12px] transition disabled:cursor-not-allowed disabled:opacity-30 ${m === mes ? "border-[#D4AF37] bg-[#D4AF37]/15 text-white" : "border-white/10 text-[#cbd5e1] hover:bg-white/5"}`}>
+              <span className="block font-semibold">{nome}</span>
+              <span className={`block text-[11px] ${n ? "text-[#D4AF37]" : "text-[#64748B]"}`}>{n ? `${n} parte${n > 1 ? "s" : ""}` : "—"}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* DIA (enquanto o mês escolhido não chega, não mostra o do mês anterior) */}
+      <p className="mb-1 text-[12px] text-[#94A3B8]">
+        {MESES_LONGO[Number(mSel) - 1]} de {aSel}{livro.mes === mes ? ` · ${livro.partes.length} parte(s)` : ""}
+      </p>
+      {livro.mes !== mes ? (
+        <p className="flex items-center gap-2 py-3 text-sm text-[#94A3B8]"><Loader2 className="h-4 w-4 animate-spin" /> Abrindo o mês…</p>
+      ) : dias.length === 0 && livro.partes.length === 0 ? (
         <p className="text-sm text-[#94A3B8]">Nenhuma parte neste mês.</p>
       ) : (
         <div className="divide-y divide-white/5">
