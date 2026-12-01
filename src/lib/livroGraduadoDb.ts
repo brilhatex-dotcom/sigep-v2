@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
-import { normalizarDados, contarAlteracoes, type DadosParte, type StatusParte, type ModoAssinatura } from "@/lib/livroGraduado";
+import {
+  normalizarDados, contarAlteracoes, textoParaBusca, normalizarBusca, trechoDaBusca, VERSAO_BUSCA,
+  type DadosParte, type StatusParte, type ModoAssinatura,
+} from "@/lib/livroGraduado";
 
 /* =========================================================================
    LIVRO DO GRADUADO — banco
@@ -50,8 +53,22 @@ function garantir(): Promise<void> {
         visto_por_id text NOT NULL DEFAULT ''
       )`);
     await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS livro_graduado_adjunto_idx ON livro_graduado (adjunto_id)`);
+    /* PESQUISA: o texto da parte, minúsculo e sem acento, gravado a cada
+       salvamento. As partes de antes desta coluna são preenchidas aqui. */
+    await prisma.$executeRawUnsafe(`ALTER TABLE livro_graduado ADD COLUMN IF NOT EXISTS busca text NOT NULL DEFAULT ''`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE livro_graduado ADD COLUMN IF NOT EXISTS busca_v integer NOT NULL DEFAULT 0`);
+    try {
+      const antigas: any[] = await prisma.$queryRawUnsafe(`SELECT data, dados FROM livro_graduado WHERE busca_v < $1`, VERSAO_BUSCA);
+      for (const r of antigas) {
+        await prisma.$executeRawUnsafe(`UPDATE livro_graduado SET busca = $2, busca_v = $3 WHERE data = $1`, r.data, textoBuscavel(r.data, lerDados(r.dados)), VERSAO_BUSCA);
+      }
+    } catch (e) { console.error("[livroGraduadoDb] preencher busca", e); }
   })().catch((e) => { pronto = null; throw e; });
   return pronto;
+}
+
+function textoBuscavel(data: string, d: DadosParte): string {
+  return normalizarBusca(textoParaBusca(data, d));
 }
 
 function lerDados(txt: string): DadosParte {
@@ -108,11 +125,11 @@ export async function salvarRascunho(data: string, dados: DadosParte, por: strin
   await garantir();
   const agora = new Date().toISOString();
   await prisma.$executeRawUnsafe(
-    `INSERT INTO livro_graduado (data, status, adjunto_id, adjunto_nome, dados, criado_em, criado_por, atualizado_em, atualizado_por)
-     VALUES ($1, 'rascunho', $2, $3, $4, $5, $6, $5, $6)
-     ON CONFLICT (data) DO UPDATE SET adjunto_id = $2, adjunto_nome = $3, dados = $4, atualizado_em = $5, atualizado_por = $6
+    `INSERT INTO livro_graduado (data, status, adjunto_id, adjunto_nome, dados, criado_em, criado_por, atualizado_em, atualizado_por, busca, busca_v)
+     VALUES ($1, 'rascunho', $2, $3, $4, $5, $6, $5, $6, $7, $8)
+     ON CONFLICT (data) DO UPDATE SET adjunto_id = $2, adjunto_nome = $3, dados = $4, atualizado_em = $5, atualizado_por = $6, busca = $7, busca_v = $8
      WHERE livro_graduado.status = 'rascunho'`,
-    data, dados.adjuntoId, dados.adjuntoNome, JSON.stringify(dados), agora, por);
+    data, dados.adjuntoId, dados.adjuntoNome, JSON.stringify(dados), agora, por, textoBuscavel(data, dados), VERSAO_BUSCA);
 }
 
 export async function encerrarParte(data: string, modo: ModoAssinatura, assinaturaId: string, por: string): Promise<void> {
@@ -161,4 +178,40 @@ export async function prefixosUsados(): Promise<string[]> {
   const set = new Set<string>();
   for (const r of rows) for (const v of lerDados(r.dados).viaturas) if (v.prefixo) set.add(v.prefixo);
   return Array.from(set).sort();
+}
+
+// ---------------------------------------------------------------- arquivo e pesquisa
+
+/* Quantas partes há em cada mês ("2026-11": 30), para o arquivo
+   Ano → Mês → Dia. `adjuntoId`: só as daquele graduado. */
+export async function contagemPorMes(adjuntoId?: string): Promise<Record<string, number>> {
+  await garantir();
+  const rows: any[] = adjuntoId
+    ? await prisma.$queryRawUnsafe(`SELECT substr(data, 1, 7) AS mes, count(*)::int AS n FROM livro_graduado WHERE adjunto_id = $1 GROUP BY 1`, adjuntoId)
+    : await prisma.$queryRawUnsafe(`SELECT substr(data, 1, 7) AS mes, count(*)::int AS n FROM livro_graduado GROUP BY 1`);
+  const out: Record<string, number> = {};
+  for (const r of rows) out[String(r.mes)] = Number(r.n) || 0;
+  return out;
+}
+
+export type ResultadoBusca = ParteResumo & { trecho: string };
+
+/* Pesquisa no conteúdo das partes: TODOS os termos precisam aparecer (sem
+   acento, sem diferença de maiúscula). Mais recentes primeiro. */
+export async function buscarPartes(termos: string[], adjuntoId?: string, limite = 200): Promise<{ total: number; resultados: ResultadoBusca[] }> {
+  await garantir();
+  if (!termos.length) return { total: 0, resultados: [] };
+  const params: string[] = [];
+  const conds = termos.map((t) => {
+    params.push(`%${t.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+    return `busca LIKE $${params.length}`;
+  });
+  if (adjuntoId) { params.push(adjuntoId); conds.push(`adjunto_id = $${params.length}`); }
+  const rows: any[] = await prisma.$queryRawUnsafe(
+    `SELECT * FROM livro_graduado WHERE ${conds.join(" AND ")} ORDER BY data DESC`, ...params);
+  const resultados = rows.slice(0, limite).map((r) => {
+    const p = mapear(r);
+    return { ...resumo(p), trecho: trechoDaBusca(textoParaBusca(p.data, p.dados), termos) };
+  });
+  return { total: rows.length, resultados };
 }

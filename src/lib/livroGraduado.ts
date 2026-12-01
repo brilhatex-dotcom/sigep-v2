@@ -280,3 +280,61 @@ export function pendenciasParaEncerrar(d: DadosParte): string[] {
 export function conteudoAssinado(data: string, d: DadosParte): string {
   return JSON.stringify({ tipo: "livro_graduado", data, ...d });
 }
+
+// ---------------------------------------------------------------- pesquisa
+
+/* Texto da parte como se lê na folha: é nele que a pesquisa procura (nomes,
+   datas, viatura, KM, ocorrências, nº de B.O., passagem, observações). */
+export function textoParaBusca(data: string, d: DadosParte): string {
+  // só o que teve ALTERAÇÃO entra: "S/A" em toda parte faria "elétrica" achar todas
+  const alt = (rot: string, a: Alteracao) => (a.ca ? `${rot} C/A ${a.texto}` : "");
+  const partes = [
+    `Serviço de ${servicoPorExtenso(data)} (${dataBR(data)})`,
+    `Adjunto de dia ${d.adjuntoNome}`,
+    d.substitutoNome && `Substituto legal ${d.substitutoNome}`,
+    alt("Parada diária", d.parada),
+    alt("Instalação física", d.fisica), alt("Instalação elétrica", d.eletrica), alt("Instalação hidráulica", d.hidraulica),
+    ...d.viaturas.filter((v) => v.prefixo || v.kmInicial || v.kmFinal).map((v) => {
+      const rod = kmRodado(v);
+      return `Viatura ${v.prefixo} KM inicial ${kmBR(v.kmInicial)} KM abastecimento ${kmBR(v.kmAbastecimento)} litros ${v.litros} KM final ${kmBR(v.kmFinal)} KM rodado ${rod === null ? "" : kmBR(rod)}`;
+    }),
+    ...d.ocorrenciasPm.map((o, i) => `Ocorrência policial militar ${i + 1}. ${fraseOcorrencia(o)}`),
+    ...d.ocorrenciasDiversas.map((o, i) => `Ocorrência diversa ${i + 1}. ${fraseOcorrencia(o)}`),
+    `Passagem de serviço: ${d.passagem}`,
+    d.observacoes && `Observações: ${d.observacoes}`,
+  ];
+  return partes.filter(Boolean).join(" · ").replace(/\s+/g, " ").trim();
+}
+
+/* Minúsculas e sem acento, LETRA A LETRA (cada caractere vira um só): assim a
+   posição do achado no texto normalizado é a mesma no texto original, e dá
+   para recortar o trecho certo para mostrar. */
+export function normalizarBusca(t: string): string {
+  let out = "";
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    const base = c.normalize("NFD").replace(/[̀-ͯ]/g, "") || c;
+    out += (base.toLowerCase()[0] || c);
+  }
+  return out;
+}
+
+/* Versão do texto de pesquisa: mudou o que entra em textoParaBusca, sobe o
+   número — as partes gravadas com a versão anterior são refeitas sozinhas. */
+export const VERSAO_BUSCA = 2;
+
+// "briga  B.O. 1153" -> ["briga", "b.o.", "1153"] (até 8 termos)
+export function termosBusca(q: string): string[] {
+  return normalizarBusca(String(q || "")).split(/\s+/).map((x) => x.trim()).filter((x) => x.length >= 2).slice(0, 8);
+}
+
+// recorte do texto em volta do primeiro termo achado
+export function trechoDaBusca(texto: string, termos: string[], raio = 70): string {
+  const norm = normalizarBusca(texto);
+  let pos = -1;
+  for (const t of termos) { const p = norm.indexOf(t); if (p >= 0 && (pos < 0 || p < pos)) pos = p; }
+  if (pos < 0) return texto.slice(0, raio * 2) + (texto.length > raio * 2 ? "…" : "");
+  const ini = Math.max(0, pos - raio);
+  const fim = Math.min(texto.length, pos + raio);
+  return `${ini > 0 ? "…" : ""}${texto.slice(ini, fim).trim()}${fim < texto.length ? "…" : ""}`;
+}
