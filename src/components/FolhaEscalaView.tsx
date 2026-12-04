@@ -3,6 +3,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Minus, Plus, Maximize2, Printer } from "lucide-react";
 import CarimboSigep from "@/components/CarimboSigep";
+import { linhasExtra } from "@/lib/escalaExtraCampos";
+
+// texto sem as marcações (o campo só sai se tiver conteúdo de verdade)
+function semTagsTxt(t: string): string {
+  return String(t || "").replace(/<[^>]*>/g, "").replace(/&nbsp;/gi, " ").trim();
+}
 
 /* =========================================================================
    Folha da escala em modo LEITURA — a folha BRANCA, igual ao documento
@@ -280,12 +286,13 @@ export default function FolhaEscalaView({
             {(ehExtra || ehJoe) && (
               <div className="extra">
                 <div className="extra-campos">
-                  {e.extraOperacao && <div className="extra-linha"><span className="extra-lbl">OPERAÇÃO:</span> <T html={e.extraOperacao} /></div>}
-                  {e.extraCmtOperacao && <div className="extra-linha"><span className="extra-lbl">CMT DA OPERAÇÃO:</span> <T html={e.extraCmtOperacao} /></div>}
-                  {e.extraLocal && <div className="extra-linha"><span className="extra-lbl">LOCAL DO EVENTO:</span> <T html={e.extraLocal} /></div>}
-                  {e.extraHorario && <div className="extra-linha"><span className="extra-lbl">HORÁRIO DO EVENTO:</span> <T html={e.extraHorario} /></div>}
-                  {e.extraApresentacao && <div className="extra-linha"><span className="extra-lbl">APRESENTAÇÃO:</span> <T html={e.extraApresentacao} /></div>}
-                  {e.extraUniforme && <div className="extra-linha"><span className="extra-lbl">UNIFORME:</span> <T html={e.extraUniforme} /></div>}
+                  {/* os campos como o escalante deixou: rótulo trocado, linha apagada ou
+                      acrescentada (lib/escalaExtraCampos); campo vazio não ocupa linha */}
+                  {linhasExtra(e).filter((l) => semTagsTxt(l.valor)).map((l) => (
+                    <div key={l.tipo === "fixo" ? l.chave : l.id} className="extra-linha">
+                      <span className="extra-lbl">{l.rotulo || l.rotuloPadrao}:</span> <T html={l.valor} />
+                    </div>
+                  ))}
                 </div>
 
                 {ehExtra && reforco.length > 0 && (
