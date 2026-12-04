@@ -6,6 +6,7 @@ import {
 } from "docx";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { compararAntiguidade } from "@/lib/antiguidade";
+import { linhasExtra, type EscalaComCamposExtra } from "@/lib/escalaExtraCampos";
 
 /* =========================================================================
    Escala de Servico diaria -> Word (.docx) e PDF, IGUAL ao modelo impresso:
@@ -31,6 +32,8 @@ export type EscalaDia = {
   ftGraduado?: Slot; ftMotorista?: Slot; ftPatrulheiro?: Slot | Slot[];
   rotemHorarios?: string[]; rotemMilitares?: Slot[];
   extraOperacao?: string; extraCmtOperacao?: string; extraLocal?: string; extraHorario?: string; extraApresentacao?: string; extraUniforme?: string;
+  // rótulos trocados, linhas apagadas e acrescentadas (lib/escalaExtraCampos)
+  extraRotulos?: EscalaComCamposExtra["extraRotulos"]; extraOcultos?: EscalaComCamposExtra["extraOcultos"]; extraCamposLivres?: EscalaComCamposExtra["extraCamposLivres"];
   extraReforco?: { postoGrad?: string; nome?: string }[];
   observacao?: string;
   // Observação por seção: linha fina logo abaixo do bloco correspondente.
@@ -321,11 +324,8 @@ export async function gerarEscalaDocx(input: EscalaExportInput): Promise<Buffer>
        no papel — e o mesmo valia para qualquer campo que o escalante deixasse
        em branco. */
     const linhaCampo = (lbl: string, v?: string) => new Paragraph({ children: [run(lbl + " ", { bold: true }), run(limpa(v))] });
-    const campos: [string, string | undefined][] = [
-      ["OPERAÇÃO:", e.extraOperacao], ["CMT DA OPERAÇÃO:", e.extraCmtOperacao],
-      ["LOCAL DO EVENTO:", e.extraLocal], ["HORÁRIO DO EVENTO:", e.extraHorario],
-      ["APRESENTAÇÃO:", e.extraApresentacao], ["UNIFORME:", e.extraUniforme],
-    ];
+    // como o escalante deixou: rótulo trocado, linha apagada ou acrescentada
+    const campos: [string, string | undefined][] = linhasExtra(e).map((l) => [`${l.rotulo || l.rotuloPadrao}:`, l.valor]);
     for (const [lbl, v] of campos) if (limpa(v).trim()) corpo.push(linhaCampo(lbl, v));
     corpo.push(new Paragraph({ text: "", spacing: { after: 30 } }));
     if (ehExtraord) { corpo.push(reforcoDocx(e)); temQuartel = true; } // REFORÇO SEDE (nomes) — faltava no export
@@ -474,7 +474,7 @@ export async function gerarEscalaPdf(input: EscalaExportInput): Promise<Uint8Arr
       garante(16); page.drawText(safe(lbl + " ") + safe(limpa(v)), { x: MX, y: y - 12, size: 11, font, color: rgb(0, 0, 0) }); y -= 18;
     };
     y -= 4;
-    campo("OPERACAO:", e.extraOperacao); campo("CMT DA OPERACAO:", e.extraCmtOperacao); campo("LOCAL DO EVENTO:", e.extraLocal); campo("HORARIO DO EVENTO:", e.extraHorario); campo("APRESENTACAO:", e.extraApresentacao); campo("UNIFORME:", e.extraUniforme);
+    for (const l of linhasExtra(e)) campo(`${l.rotulo || l.rotuloPadrao}:`, l.valor);
     if (e.tipo === "extraordinaria") {
       y -= 6;
       faixa("REFORÇO SEDE"); // faltava no export — agora sai com os nomes

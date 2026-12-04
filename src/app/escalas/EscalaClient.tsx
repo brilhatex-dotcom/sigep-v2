@@ -1,6 +1,7 @@
 "use client";
 
 import { idDoTextoEscala } from "@/lib/escalaTextoMilitar";
+import { linhasExtra, camposExtraApagados, novoCampoLivre, type ChaveExtraFixa, type CampoExtraLivre } from "@/lib/escalaExtraCampos";
 import { classificarPatente } from "@/lib/patentes";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -96,6 +97,10 @@ type Escala = {
   extraHorario?: string;
   extraApresentacao?: string;
   extraUniforme?: string;
+  // rótulos trocados, linhas apagadas e linhas acrescentadas (lib/escalaExtraCampos)
+  extraRotulos?: Partial<Record<ChaveExtraFixa, string>>;
+  extraOcultos?: ChaveExtraFixa[];
+  extraCamposLivres?: CampoExtraLivre[];
   extraReforco?: ReforcoLinha[];
   // ---- Escala da JOE/RENE (tipo "joe", print 4, paisagem) ----
   joeId?: string;
@@ -773,6 +778,11 @@ function semTags(html: string): string {
 
 // Campo editavel rico: guarda innerHTML (negrito/italico/cor sobrevivem e
 // imprimem). A barra flutuante (BarraFormatacao) age sobre a selecao.
+// rótulo limpo para mostrar nos botões da tela
+function limparRotuloTela(t: string | null | undefined): string {
+  return semTags(String(t ?? "")).replace(/\s*:+\s*$/, "").trim();
+}
+
 function Editable({
   value, onChange, placeholder, className,
 }: {
@@ -3158,18 +3168,49 @@ export default function EscalaClient() {
                   )}
 
                   <div className="extra-campos">
-                    <div className="extra-linha"><span className="extra-lbl">OPERAÇÃO:</span> <Editable value={e.extraOperacao || ""} placeholder="ex: ANIVERSÁRIO DA CIDADE..." onChange={(v) => editE((d) => { d.extraOperacao = v; })} /></div>
-                    <div className="extra-linha"><span className="extra-lbl">CMT DA OPERAÇÃO:</span> <Editable value={e.extraCmtOperacao || ""} placeholder="ex: 1º TEN QOEM SILAS" onChange={(v) => editE((d) => { d.extraCmtOperacao = v; d.extraCmtManual = true; })} /></div>
-                    <div className="extra-linha"><span className="extra-lbl">LOCAL DO EVENTO:</span> <Editable value={e.extraLocal || ""} placeholder="ex: PRESIDENTE DUTRA-MA" onChange={(v) => editE((d) => {
-                      /* Linha com o mesmo local do evento (escalas montadas antes,
-                         que gravavam o local em cada linha) passa a seguir o campo. */
-                      const antigo = semTags(d.extraLocal || "");
-                      if (d.joeRows && antigo) d.joeRows = d.joeRows.map((r) => (semTags(r.local || "") === antigo ? { ...r, local: "" } : r));
-                      d.extraLocal = v;
-                    })} /></div>
-                    <div className="extra-linha"><span className="extra-lbl">HORÁRIO DO EVENTO:</span> <Editable value={e.extraHorario || ""} placeholder="ex: 23H AO TÉRMINO DO EVENTO" onChange={(v) => editE((d) => { d.extraHorario = v; })} /></div>
-                    <div className="extra-linha"><span className="extra-lbl">APRESENTAÇÃO:</span> <Editable value={e.extraApresentacao || ""} placeholder="ex: 22H NA SEDE DO 18º BPM" onChange={(v) => editE((d) => { d.extraApresentacao = v; })} /></div>
-                    <div className="extra-linha"><span className="extra-lbl">UNIFORME:</span> <Editable value={e.extraUniforme || ""} placeholder="ex: 4ªA (ARMADO E EQUIPADO)" onChange={(v) => editE((d) => { d.extraUniforme = v; })} /></div>
+                    {linhasExtra(e).map((l) => {
+                      const chave = l.tipo === "fixo" ? l.chave : l.id;
+                      const setValor = (v: string) => editE((d) => {
+                        if (l.tipo === "livre") { d.extraCamposLivres = (d.extraCamposLivres || []).map((c) => (c.id === l.id ? { ...c, valor: v } : c)); return; }
+                        if (l.chave === "extraCmtOperacao") { d.extraCmtOperacao = v; d.extraCmtManual = true; return; }
+                        if (l.chave === "extraLocal") {
+                          /* Linha com o mesmo local do evento (escalas montadas antes,
+                             que gravavam o local em cada linha) passa a seguir o campo. */
+                          const antigo = semTags(d.extraLocal || "");
+                          if (d.joeRows && antigo) d.joeRows = d.joeRows.map((r) => (semTags(r.local || "") === antigo ? { ...r, local: "" } : r));
+                          d.extraLocal = v;
+                          return;
+                        }
+                        d[l.chave] = v;
+                      });
+                      // o rótulo é gravado como foi digitado; a folha e o Word/PDF o limpam
+                      const setRotulo = (v: string) => editE((d) => {
+                        if (l.tipo === "livre") { d.extraCamposLivres = (d.extraCamposLivres || []).map((c) => (c.id === l.id ? { ...c, rotulo: v } : c)); return; }
+                        d.extraRotulos = { ...(d.extraRotulos || {}), [l.chave]: v };
+                      });
+                      const apagar = () => editE((d) => {
+                        if (l.tipo === "livre") d.extraCamposLivres = (d.extraCamposLivres || []).filter((c) => c.id !== l.id);
+                        else d.extraOcultos = Array.from(new Set([...(d.extraOcultos || []), l.chave]));
+                      });
+                      return (
+                        <div key={chave} className="extra-linha">
+                          <Editable className="extra-lbl extra-lbl-ed" value={l.rotuloBruto} placeholder={l.rotuloPadrao} onChange={setRotulo} />
+                          <span className="extra-lbl">:</span>{" "}
+                          <Editable value={l.valor} placeholder={l.dica} onChange={setValor} />
+                          <button type="button" className="no-print extra-x" title={`Apagar a linha "${l.rotulo || l.rotuloPadrao}"`} onClick={apagar}>×</button>
+                        </div>
+                      );
+                    })}
+                    <div className="no-print extra-acoes">
+                      <button type="button" className="extra-mais" onClick={() => editE((d) => { d.extraCamposLivres = [...(d.extraCamposLivres || []), novoCampoLivre()]; })}>+ campo</button>
+                      {camposExtraApagados(e).map((c) => (
+                        <button key={c.chave} type="button" className="extra-volta" title="Trazer esta linha de volta"
+                          onClick={() => editE((d) => { d.extraOcultos = (d.extraOcultos || []).filter((k) => k !== c.chave); })}>
+                          ↺ {limparRotuloTela(e.extraRotulos?.[c.chave]) || c.rotulo}
+                        </button>
+                      ))}
+                      <span className="extra-dica">Clique no nome do campo para trocar · × apaga a linha</span>
+                    </div>
                   </div>
 
                   {ehExtra && (
@@ -3630,6 +3671,17 @@ const CSS = `
 .extra-linha{ font-size:15px; margin:4px 0; }
 .extra-lbl{ font-weight:700; }
 .extra-linha .editavel{ display:inline-block; min-width:260px; }
+.extra-linha .extra-lbl-ed.editavel{ min-width:0; }
+@media screen{
+  .extra-linha .extra-lbl-ed.editavel{ border-bottom:none !important; padding-bottom:0; border-radius:3px; }
+  .extra-linha .extra-lbl-ed.editavel:hover{ background:#fff6d6; outline:1px dashed #d4af37; cursor:text; }
+}
+.extra-linha .extra-x{ margin-left:6px; border:none; background:transparent; color:#b91c1c; font-size:15px; line-height:1; cursor:pointer; opacity:.35; }
+.extra-linha:hover .extra-x{ opacity:1; }
+.extra-acoes{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:6px; font-family:system-ui,sans-serif; }
+.extra-acoes .extra-mais,.extra-acoes .extra-volta{ font-size:11px; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; border-radius:999px; padding:1px 9px; cursor:pointer; }
+.extra-acoes .extra-volta{ border-color:#fcd34d; background:#fffbeb; color:#92400e; }
+.extra-acoes .extra-dica{ font-size:10.5px; color:#94a3b8; }
 @media screen{ .extra-linha .editavel{ border-bottom:1px dotted #a9a9a9; padding-bottom:1px; } }
 .reforco-add{ margin-bottom:8px; max-width:440px; }
 .reforco-tbl{ margin-top:2px; }
