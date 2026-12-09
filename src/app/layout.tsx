@@ -5,6 +5,7 @@ import RegistrarSW from "@/components/RegistrarSW";
 import LiveRefresh from "@/components/LiveRefresh";
 import CentralAvisos from "@/components/Avisos";
 import NavProgress from "@/components/NavProgress";
+import CopiaTextoSimples from "@/components/CopiaTextoSimples";
 
 export const metadata: Metadata = {
   title: "SIGEP 18º BPM",
@@ -44,6 +45,8 @@ export default function RootLayout({
         <LiveRefresh />
         {/* Avisos e confirmacoes do sistema, no lugar do avisar()/await confirmar() */}
         <CentralAvisos />
+        {/* copiar da tela cola como texto simples (preto) no Excel/Word */}
+        <CopiaTextoSimples />
       </body>
     </html>
   );
