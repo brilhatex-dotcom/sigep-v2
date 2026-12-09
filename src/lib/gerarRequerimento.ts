@@ -508,12 +508,16 @@ export function docxArmaComIdNaIdentidade(modelo: string, docxKey: string | null
   return !m || Number(m[1]) < CORRECAO_IDENTIDADE_RG_MS;
 }
 
-/* Word gerado ANTES da correção do layout (a 2ª página começava pela sobra da
+/* Word gerado ANTES da correção do layout (ou com o item "1º)" partido) (a 2ª página começava pela sobra da
    caixa de assinatura): os modelos com a página do Comandante passaram a ter
    uma quebra de página explícita. Sem ela, o Word guardado é do layout velho. */
 export function docxDoLayoutAntigo(buffer: Buffer): boolean {
   try {
     const xml = new PizZip(buffer).file("word/document.xml")?.asText() || "";
-    return xml.includes("INFORMAÇÕES DO COMANDANTE") && !xml.includes('<w:br w:type="page"/>');
+    if (xml.includes("INFORMAÇÕES DO COMANDANTE") && !xml.includes('<w:br w:type="page"/>')) return true;
+    /* "1º). Que o requerente encontra-se em pleno desempenho..." partido em dois
+       parágrafos (o primeiro centralizado, "Sede do 18º BPM" sozinho na linha
+       de baixo): o modelo agora tem um parágrafo só, justificado. */
+    return /atividades policiais militares na <\/w:t><\/w:r><\/w:p>/.test(xml);
   } catch { return false; }
 }
