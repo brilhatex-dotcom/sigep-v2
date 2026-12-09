@@ -17,13 +17,15 @@ import { classificarPatente } from "@/lib/patentes";
 import { equipesEmFeriasHoje, montarIdsEmFerias, situacaoCalculada, estaEmJmsHoje } from "@/lib/situacao";
 import { licencaPremioHoje } from "@/lib/afastadosHoje";
 import { idsFeriasAdiadas } from "@/lib/feriasAdiadas";
-import { idsFeriasAvulsasHoje } from "@/lib/feriasAvulsas";
+import { feriasAvulsasHoje } from "@/lib/feriasAvulsas";
+import { montarItemFerias, ordenarItensFerias, indicadoresFerias, ItemFerias } from "@/lib/feriasPainel";
+import PainelFerias from "@/components/PainelFerias";
 import { idsInativos, semInativos } from "@/lib/inativos";
 import {
   hojeBR, paraData, dataBR, diffDias, idade, diasAteAniversario, tempoServico,
 } from "@/lib/datas";
 import {
-  Users, Cake, HeartPulse, CheckCircle2, Plane, ShieldAlert, Hourglass, ChevronRight,
+  Users, Cake, HeartPulse, CheckCircle2, Plane, ShieldAlert, Hourglass,
 } from "lucide-react";
 import { compararAntiguidade } from "@/lib/antiguidade";
 
@@ -63,7 +65,7 @@ export default async function DashboardPage() {
   /* RAPIDEZ: as consultas que não dependem uma da outra vão ao banco JUNTAS
      (antes eram ~10 idas em fila, cada uma esperando a anterior). */
   const anoStr = String(hoje.getFullYear());
-  const [fichasBrutas, inativos, equipes, idsAvulsaHoje, idsAdiados, idsLicencaPremio, dispensados, avisos] = await Promise.all([
+  const [fichasBrutas, inativos, equipes, avulsasHoje, idsAdiados, idsLicencaPremio, dispensados, avisos] = await Promise.all([
     prisma.efetivo.findMany({
       select: {
         id: true, postoGrad: true, numeroBarra: true, dataPromocao: true, nome: true, nomeGuerra: true, sexo: true, situacao: true,
@@ -74,13 +76,14 @@ export default async function DashboardPage() {
     /* Férias de hoje (para a situação calculada e o painel por equipe): as
        equipes do ano e só os membros das equipes em gozo hoje. */
     prisma.equipeFerias.findMany({ where: { anoGozo: anoStr } }),
-    idsFeriasAvulsasHoje(hoje), // férias em datas soltas
+    feriasAvulsasHoje(hoje),    // férias em datas soltas (com as datas de cada uma)
     idsFeriasAdiadas(),         // quem adiou não sai de férias
     licencaPremioHoje(hoje),
     prisma.alertaDispensado.findMany({ select:{ chave:true } }),
     prisma.aviso.findMany({ orderBy:{ criadoEm:"desc" } }),
   ]);
   const militares = semInativos(fichasBrutas, inativos);
+  const idsAvulsaHoje = new Set(avulsasHoje.map((a) => a.idPmma));
   const total = militares.length;
 
   const emGozoHoje = Array.from(equipesEmFeriasHoje(equipes, hoje));
@@ -211,7 +214,8 @@ export default async function DashboardPage() {
   // ---- aniversariantes do mes ----
   const aniversariantes = militares
     .map((m)=>({ m, nasc:paraData(m.dataNasc) }))
-    .filter((x)=> x.nasc && x.nasc.getMonth()===mesAtual)
+    /* só de HOJE até o fim do mês: quem já fez aniversário sai da lista */
+    .filter((x)=> x.nasc && x.nasc.getMonth()===mesAtual && x.nasc.getDate()>=hoje.getDate())
     .map((x)=>({
       ...x.m,
       dia:x.nasc!.getDate(),
@@ -225,16 +229,13 @@ export default async function DashboardPage() {
   // gozo hoje, e são exatamente os membros delas que vieram)
   const fichasMap=new Map(militares.map((m)=>[m.id,m]));
 
-  // conta quantos militares cada equipe tem (do plano do ano) e monta a LISTA
-  // NOMINAL de cada equipe — quem adiou as férias fica de fora (segue no serviço).
-  const totalPorEquipe=new Map<string,number>();
+  // monta a LISTA NOMINAL de cada equipe — quem adiou as férias fica de fora (segue no serviço).
   const nomesPorEquipe=new Map<string,string[]>();
   const fichasPorEquipe=new Map<string,(typeof militares)[number][]>();
   membros.forEach((mb)=>{
     if(idsAdiados.has(mb.idPmma)) return;
     if(idsJmsHoje.has(mb.idPmma)) return;      // em JMS: não está de férias
     if(!fichasMap.has(mb.idPmma)) return;      // já saiu da unidade: não conta
-    totalPorEquipe.set(mb.numeroEquipe,(totalPorEquipe.get(mb.numeroEquipe)??0)+1);
     const f=fichasMap.get(mb.idPmma);
     const nome=[f?.postoGrad, f?.nomeGuerra || f?.nome].filter(Boolean).join(" ").trim();
     if(nome && f){ const arr=fichasPorEquipe.get(mb.numeroEquipe)??[]; arr.push(f); fichasPorEquipe.set(mb.numeroEquipe,arr); }
@@ -243,38 +244,49 @@ export default async function DashboardPage() {
   fichasPorEquipe.forEach((arr,eq)=>nomesPorEquipe.set(eq,[...arr].sort(compararAntiguidade)
     .map((f)=>[f.postoGrad, f.nomeGuerra || f.nome].filter(Boolean).join(" ").trim())));
 
-  // monta as equipes que estao de ferias HOJE (periodo 1 ou 2 engloba hoje)
-  type EquipeFeriasItem={
-    numero:string; periodo:1|2; inicioBR:string; fimBR:string;
-    restam:number; fimTime:number; qtd:number; nomes:string[];
-  };
-  const equipesEmFerias:EquipeFeriasItem[]=[];
+  /* Cartões do painel de férias: um por equipe do plano em gozo hoje e um por
+     militar em férias avulsas (cada um com o seu período). Datas só lidas. */
+  const idsPorEquipe=new Map<string,string[]>();
+  fichasPorEquipe.forEach((arr,eq)=>idsPorEquipe.set(eq,arr.map((f)=>f.id)));
+  const itensFerias:ItemFerias[]=[];
   equipes.forEach((e)=>{
     const periodos=[
-      { n:1 as const, i:paraData(e.periodo1Inicio), f:paraData(e.periodo1Fim), iRaw:e.periodo1Inicio, fRaw:e.periodo1Fim },
-      { n:2 as const, i:paraData(e.periodo2Inicio), f:paraData(e.periodo2Fim), iRaw:e.periodo2Inicio, fRaw:e.periodo2Fim },
+      { n:1, iRaw:e.periodo1Inicio, fRaw:e.periodo1Fim, aRaw:e.periodo1Apres },
+      { n:2, iRaw:e.periodo2Inicio, fRaw:e.periodo2Fim, aRaw:e.periodo2Apres },
     ];
     for(const p of periodos){
-      if(p.i&&p.f&&p.i<=hoje&&hoje<=p.f){
-        equipesEmFerias.push({
-          numero:e.numeroEquipe,
-          periodo:p.n,
-          inicioBR:dataBR(p.iRaw),
-          fimBR:dataBR(p.fRaw),
-          restam:Math.max(0,diffDias(hoje,p.f)),
-          fimTime:p.f.getTime(),
-          qtd: totalPorEquipe.get(e.numeroEquipe) ?? 0,
-          nomes: nomesPorEquipe.get(e.numeroEquipe) ?? [],
-        });
+      const i=paraData(p.iRaw), f=paraData(p.fRaw);
+      if(i&&f&&i<=hoje&&hoje<=f){
+        const nomes=nomesPorEquipe.get(e.numeroEquipe) ?? [];
+        itensFerias.push(montarItemFerias({
+          chave:`eq:${e.numeroEquipe}:${p.n}`,
+          tipo:"equipe",
+          titulo:`Equipe ${e.numeroEquipe}`,
+          modalidade:`Plano de férias · ${p.n}º período`,
+          inicio:p.iRaw, fim:p.fRaw, apresentacao:p.aRaw, hoje,
+          ids: idsPorEquipe.get(e.numeroEquipe) ?? [],
+          nomes,
+        }));
       }
     }
   });
-  equipesEmFerias.sort((a,b)=>a.fimTime-b.fimTime);
-
-  // ferias avulsas (datas soltas) de hoje — listadas por nome (ex.: Elyana)
-  const avulsasEmFerias = militares
-    .filter((m)=> idsAvulsaHoje.has(m.id))
-    .map((m)=> [m.postoGrad, m.nomeGuerra || m.nome].filter(Boolean).join(" ").trim() || m.id);
+  /* férias avulsas: mesma regra do contador "Em férias" — quem adiou ou está
+     em JMS não está de férias, e quem já saiu da unidade não conta */
+  for(const a of avulsasHoje){
+    if(idsAdiados.has(a.idPmma) || idsJmsHoje.has(a.idPmma)) continue;
+    const f=fichasMap.get(a.idPmma);
+    if(!f) continue;
+    itensFerias.push(montarItemFerias({
+      chave:`av:${a.id}`,
+      tipo:"avulsa",
+      titulo:[f.postoGrad, f.nomeGuerra || f.nome].filter(Boolean).join(" ").trim() || f.id,
+      modalidade:"Férias avulsas",
+      inicio:a.inicio, fim:a.fim, hoje,
+      ids:[f.id],
+    }));
+  }
+  const cartoesFerias=ordenarItensFerias(itensFerias);
+  const indicFerias=indicadoresFerias(cartoesFerias, hoje);
 
   // total de militares de ferias hoje = equipe + avulsas (via situacao calculada,
   // ja deduplicado no conjunto idsFerias). Assim o card e o painel batem.
@@ -354,67 +366,20 @@ export default async function DashboardPage() {
 
         {/* ferias (por equipe) + aniversariantes */}
         <div className="grid gap-4 lg:grid-cols-2">
-          <section className="ui-card p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-white">
-                <Plane className="h-4 w-4 text-[#3B82F6]" /> Efetivo em férias · {totalMilitaresFerias} ({pctFerias}%)
-              </h2>
-            </div>
-            {equipesEmFerias.length===0 && avulsasEmFerias.length===0 ? (
-              <p className="py-8 text-center text-sm text-[#94A3B8]">Ninguém de férias hoje.</p>
-            ):(
-              <ul className="space-y-3">
-                {avulsasEmFerias.map((nome,i)=>(
-                  <li key={"av"+i} className="rounded-xl border border-white/5 bg-white/5 p-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="text-sm font-bold text-white">{nome}
-                        <span className="ml-2 rounded-full bg-[#3B82F6]/15 px-2 py-0.5 text-[10px] font-semibold text-[#7Fb4ff]">férias avulsa</span>
-                      </p>
-                    </div>
-                  </li>
-                ))}
-                {equipesEmFerias.map((e,i)=>(
-                  <li key={i} className="rounded-xl border border-white/5 bg-white/5 p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="text-sm font-bold text-white">
-                          Equipe {e.numero}
-                          <span className="ml-2 rounded-full bg-[#3B82F6]/15 px-2 py-0.5 text-[10px] font-semibold text-[#7Fb4ff]">
-                            {e.qtd} {e.qtd===1?"militar":"militares"}
-                          </span>
-                        </p>
-                        <p className="mt-1 text-[12px] text-[#94A3B8]">
-                          {e.inicioBR} <span className="text-[#5b6b85]">até</span> {e.fimBR}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-xl font-bold text-[#D4AF37]">{e.restam}</p>
-                        <p className="text-[10px] text-[#94A3B8]">dias p/ voltar</p>
-                      </div>
-                    </div>
-                    {/* lista NOMINAL de quem está de férias nesta equipe */}
-                    {e.nomes.length>0 && (
-                      <div className="mt-3 flex flex-wrap gap-1.5 border-t border-white/5 pt-3">
-                        {e.nomes.map((n,j)=>(
-                          <span key={j} className="rounded-full bg-[#0a1626] px-2.5 py-1 text-[11px] text-[#cdd9ea]">{n}</span>
-                        ))}
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <Link href="/ferias" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[#D4AF37] hover:underline print:hidden">
-              Ver plano completo <ChevronRight className="h-4 w-4" />
-            </Link>
-          </section>
+          <PainelFerias
+            cartoes={cartoesFerias}
+            indicadores={indicFerias}
+            totalMilitares={totalMilitaresFerias}
+            pct={pctFerias}
+          />
 
           <section className="ui-card p-5">
             <h2 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-white">
               <Cake className="h-4 w-4 text-[#D4AF37]" /> Aniversariantes de {MESES[mesAtual]} ({aniversariantes.length})
+              <span className="text-[10px] font-semibold normal-case tracking-normal text-[#94A3B8]">· de hoje até o fim do mês</span>
             </h2>
             {aniversariantes.length===0 ? (
-              <p className="py-8 text-center text-sm text-[#94A3B8]">Nenhum aniversariante este mês.</p>
+              <p className="py-8 text-center text-sm text-[#94A3B8]">Nenhum aniversariante de hoje até o fim do mês.</p>
             ):(
               <ul className="relative space-y-3 before:absolute before:left-[15px] before:top-2 before:h-[calc(100%-1rem)] before:w-px before:bg-white/10">
                 {aniversariantes.map((m)=>(
