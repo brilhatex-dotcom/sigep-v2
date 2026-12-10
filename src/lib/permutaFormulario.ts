@@ -22,7 +22,7 @@ function garantir(): Promise<void> {
     pronto = (async () => {
       const r: any[] = await prisma.$queryRawUnsafe(
         `SELECT 1 FROM information_schema.tables WHERE table_name = 'permuta_formulario'`);
-      if (r.length) return;
+      if (r.length) { await repararColunaDoPdf(); return; }
       await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS permuta_formulario (
         id TEXT PRIMARY KEY,
         recebido_em TEXT NOT NULL,
@@ -38,6 +38,49 @@ function garantir(): Promise<void> {
     })().catch((e) => { pronto = null; throw e; });
   }
   return pronto;
+}
+
+/* REPARO (uma vez só) — a leitura de 10/12/2026 confundiu a coluna do PDF
+   ("… ASSINADA PELO SOLICITANTE") com o nome do solicitante: entraram
+   registros com um LINK no lugar do nome, e as permutas verdadeiras das mesmas
+   linhas foram marcadas como "substituídas". Aqui: apaga só os registros
+   com link no nome e devolve as verdadeiras à situação certa (pendente, se a
+   data ainda vem; histórico, se já passou). Marca na Config que já rodou. */
+const FLAG_REPARO = "permuta_formulario_reparo_coluna_pdf";
+async function repararColunaDoPdf(): Promise<void> {
+  try {
+    const feito = await prisma.config.findUnique({ where: { chave: FLAG_REPARO } });
+    if (feito) return;
+    const rows: any[] = await prisma.$queryRawUnsafe(`SELECT id, dados FROM permuta_formulario`);
+    const hoje = hojeISO();
+    let apagadas = 0, devolvidas = 0;
+    for (const row of rows) {
+      let p: PermutaFormulario;
+      try { p = JSON.parse(row.dados); } catch { continue; }
+      if (/^https?:\/\//i.test(String(p.solicitanteTexto || "").trim())) {
+        await prisma.$executeRawUnsafe(`DELETE FROM permuta_formulario WHERE id = $1`, row.id);
+        apagadas++;
+        continue;
+      }
+      let mudou = false;
+      const volta = (l: LadoPermuta | null, data: string): LadoPermuta | null => {
+        if (l?.estado !== "substituida") return l;
+        mudou = true;
+        return { estado: data < hoje ? "historico" : "pendente" };
+      };
+      p.ladoPermuta = volta(p.ladoPermuta, p.dataPermuta);
+      p.ladoRetorno = volta(p.ladoRetorno, p.dataRetorno);
+      if (mudou) { await gravar(p); devolvidas++; }
+    }
+    await prisma.config.upsert({
+      where: { chave: FLAG_REPARO },
+      update: { valor: new Date().toISOString() },
+      create: { chave: FLAG_REPARO, valor: new Date().toISOString(), descricao: `Reparo permutas da planilha: ${apagadas} apagadas, ${devolvidas} devolvidas` },
+    });
+    console.log(`[permuta-formulario] reparo: ${apagadas} apagadas, ${devolvidas} devolvidas`);
+  } catch (e) {
+    console.error("[permuta-formulario] reparo", e);
+  }
 }
 
 export function hojeISO(): string {
