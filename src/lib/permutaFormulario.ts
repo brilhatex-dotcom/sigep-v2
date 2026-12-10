@@ -212,6 +212,8 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
       solicitadoTexto: x.l.solicitado,
       solicitanteId: idDoTextoEscala(x.l.solicitante, efetivo),
       solicitadoId: idDoTextoEscala(x.l.solicitado, efetivo),
+      servico: x.l.servico,
+      motivo: x.l.motivo,
       ladoPermuta: ladoNovo(x.l.dataPermuta, hoje),
       ladoRetorno: ladoNovo(x.l.dataRetorno, hoje),
     };

@@ -36,6 +36,8 @@ export type PermutaFormulario = {
   solicitadoTexto: string;
   solicitanteId: string;         // "" = não reconhecido (conferir)
   solicitadoId: string;
+  servico?: string;              // serviço informado no formulário novo
+  motivo?: string;
   ladoPermuta: LadoPermuta | null;
   ladoRetorno: LadoPermuta | null;
 };
@@ -66,25 +68,56 @@ export type LinhaLida = {
   carimbo: string; pdf: string; email: string;
   dataPermuta: string; dataRetorno: string;
   solicitante: string; solicitado: string;
+  servico: string; motivo: string;
 };
+
+type Partes = { completo: string; posto: string; barra: string; guerra: string };
+
+/* Monta o texto do militar. Formulário NOVO: posto + nº/barra + nome de
+   guerra em perguntas separadas (o nº/barra é único — o SIGEP acha o policial
+   sem dúvida). Formulário ANTIGO: um texto livre só ("CB PM 729/14 Douglas"). */
+function textoDoMilitar(p: Partes): string {
+  if (p.barra || p.guerra) return [p.posto, "PM", p.barra, p.guerra].filter(Boolean).join(" ").trim();
+  return p.completo;
+}
 
 /* Lê uma linha da planilha pelo NOME das colunas (o script manda
    { "Carimbo de data/hora": "...", "Solicitante": "...", ... }). Assim, se
-   alguém mudar a ordem das colunas, nada quebra. */
+   alguém mudar a ordem das colunas, nada quebra — e as colunas antigas e as
+   novas do formulário convivem na mesma planilha. */
 export function lerLinhaPlanilha(o: Record<string, unknown>): LinhaLida {
-  const r: LinhaLida = { carimbo: "", pdf: "", email: "", dataPermuta: "", dataRetorno: "", solicitante: "", solicitado: "" };
+  const r: LinhaLida = {
+    carimbo: "", pdf: "", email: "", dataPermuta: "", dataRetorno: "",
+    solicitante: "", solicitado: "", servico: "", motivo: "",
+  };
+  const parte: Record<"solicitante" | "solicitado", Partes> = {
+    solicitante: { completo: "", posto: "", barra: "", guerra: "" },
+    solicitado: { completo: "", posto: "", barra: "", guerra: "" },
+  };
   for (const [k, v] of Object.entries(o || {})) {
     const c = normCab(k);
     const val = String(v ?? "").trim();
-    if (!c || c.startsWith("_")) continue;
+    if (!c || c.startsWith("_") || !val) continue;
+    const papel = c.includes("solicitante") ? "solicitante" : c.includes("solicitado") ? "solicitado" : null;
+    if (papel) {
+      const p = parte[papel];
+      if (c.includes("guerra")) { if (!p.guerra) p.guerra = val; }
+      else if (/barra|numero/.test(c)) { if (!p.barra) p.barra = val; }
+      else if (/posto|gradua/.test(c)) { if (!p.posto) p.posto = val; }
+      else if (!p.completo) p.completo = val;
+      continue;
+    }
     if (!r.carimbo && c.includes("carimbo")) r.carimbo = val;
     else if (!r.pdf && (c.includes("pdf") || c.includes("carregue"))) r.pdf = val;
     else if (!r.email && (c.includes("e-mail") || c.includes("email"))) r.email = val;
+    else if (c.startsWith("havera") || c.startsWith("declar")) continue; // "Haverá retorno?" (Sim/Não), declaração
     else if (!r.dataRetorno && c.includes("retorno")) r.dataRetorno = dataDaPlanilha(val);
     else if (!r.dataPermuta && c.startsWith("data") && c.includes("perm")) r.dataPermuta = dataDaPlanilha(val);
-    else if (!r.solicitante && c.includes("solicitante")) r.solicitante = val;
-    else if (!r.solicitado && c.includes("solicitado")) r.solicitado = val;
+    else if (!r.servico && c.startsWith("servico")) r.servico = val;
+    else if (!r.motivo && c.startsWith("motivo")) r.motivo = val;
   }
+  r.solicitante = textoDoMilitar(parte.solicitante);
+  r.solicitado = textoDoMilitar(parte.solicitado);
   return r;
 }
 

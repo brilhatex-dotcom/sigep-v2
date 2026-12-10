@@ -1464,8 +1464,9 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
             {militarPF(x.titularId, titularTxt, p, x.lado === "permuta" ? "solicitante" : "solicitado")}
           </div>
           <div style={{ fontSize: 11.5, color: "#94A3B8" }}>
-            {x.lado === "permuta" ? "Dia da permuta" : "Dia do retorno"} · permuta {dataBRCurta(p.dataPermuta)}
+            {x.lado === "permuta" ? "Dia da permuta" : "Dia do retorno"}{p.servico ? ` · ${p.servico}` : ""} · permuta {dataBRCurta(p.dataPermuta)}
             {p.dataRetorno ? ` · retorno ${dataBRCurta(p.dataRetorno)}` : " · sem retorno informado"}
+            {p.motivo && <> · <span title={p.motivo}>motivo: {p.motivo.length > 40 ? p.motivo.slice(0, 40) + "…" : p.motivo}</span></>}
             {pdf && <> · <a href={pdf} target="_blank" rel="noopener noreferrer" style={{ color: "#D4AF37" }}>PDF assinado</a></>}
             {!decidida && <> · <span style={{ color: sit.cor }}>{sit.txt}</span></>}
             {decidida && <> · <span style={{ color: x.estado === "aprovada" ? "#86efac" : "#fca5a5" }}>{x.estado === "aprovada" ? "aprovada" : "recusada"}</span></>}
