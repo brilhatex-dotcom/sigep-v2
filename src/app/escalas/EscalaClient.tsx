@@ -1444,7 +1444,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
   const militarPF = (id: string, texto: string, p: PermutaFormulario, papel: "solicitante" | "solicitado") =>
     id ? <b style={{ color: "#fff" }}>{nomeDe(id, texto)}</b> : (
       <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-        <span style={{ color: "#fbbf24" }} title="Nome da planilha não reconhecido no cadastro">“{texto}” ⚠</span>
+        <span style={{ color: "#fbbf24" }} title={texto ? "Nome da planilha não reconhecido no cadastro" : "A planilha não informa quem é"}>{texto ? `“${texto}” ⚠` : "⚠ não informado na planilha"}</span>
         <span style={{ minWidth: 180 }}><SeletorMilitar efetivo={efetivo} exclude={[]} onPick={(mid) => identificarMil(p, papel, mid)} placeholder="🔎 quem é?" /></span>
       </span>
     );

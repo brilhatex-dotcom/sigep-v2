@@ -153,7 +153,9 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
   // lê as linhas válidas
   const lidas = linhas.map((o) => ({ o, l: lerLinhaPlanilha(o) }))
     .filter(({ l }) => {
-      const ok = !!(l.dataPermuta && l.solicitante && l.solicitado);
+      /* O SOLICITADO pode vir em branco (ex.: "Solicitação da FT"): entra
+         assim mesmo, e o escalante escolhe o substituto na tela. */
+      const ok = !!(l.dataPermuta && l.solicitante);
       if (!ok) res.ignoradas++;
       return ok;
     })
