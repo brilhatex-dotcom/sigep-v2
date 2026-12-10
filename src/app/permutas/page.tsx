@@ -21,6 +21,11 @@ export default async function PermutasPage() {
           Solicite a troca do seu serviço com um colega. Ele confirma o
           &ldquo;concordo&rdquo; e o P/1 defere. Aprovado, entra na escala.
         </p>
+        {isAdmin && (
+          <a href="/permutas/planilha" className="mb-4 inline-flex items-center gap-1.5 rounded-lg border border-[#D4AF37]/40 px-3 py-1.5 text-sm font-semibold text-[#D4AF37] hover:bg-[#D4AF37]/10">
+            ⇄ Permutas da planilha do Google (integração)
+          </a>
+        )}
         <PermutasPolicialClient isAdmin={isAdmin} temFicha={temFicha} />
       </div>
     </AppShell>
