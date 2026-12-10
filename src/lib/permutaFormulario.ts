@@ -3,8 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { hojeBR } from "@/lib/datas";
 import { idDoTextoEscala } from "@/lib/escalaTextoMilitar";
 import {
-  EstadoLado, LadoPermuta, PermutaFormulario, lerLinhaPlanilha, normCab,
+  EstadoLado, LadoPermuta, LeituraPdfPermuta, PermutaFormulario, dataBRCurta, idArquivoDrive, lerLinhaPlanilha, normCab,
 } from "@/lib/permutaFormularioComum";
+import { LeituraSolicitacao } from "@/lib/permutaPdf";
 
 /* =========================================================================
    Permutas do formulário — servidor (ver lib/permutaFormularioComum).
@@ -140,11 +141,26 @@ function ladoNovo(data: string, hoje: string): LadoPermuta | null {
   return { estado: data < hoje ? "historico" : "pendente" };
 }
 
-export type ResultadoRecebimento = { novas: number; atualizadas: number; ignoradas: number; conferir: number };
+export type ResultadoRecebimento = {
+  novas: number; atualizadas: number; ignoradas: number; conferir: number;
+  pdfs: { id: string; arquivo: string }[];   // PDFs que o script deve mandar agora
+};
+
+/* Ler o PDF só de quem ainda vai acontecer e ainda não foi lido. */
+const PDFS_POR_ENVIO = 15;
+function precisaDoPdf(p: PermutaFormulario): boolean {
+  if (p.pdfLeitura) return false;
+  if (!idArquivoDrive(p.pdf)) return false;
+  return p.ladoPermuta?.estado === "pendente" || p.ladoRetorno?.estado === "pendente";
+}
 
 export async function receberLinhas(aba: string, linhas: Record<string, unknown>[]): Promise<ResultadoRecebimento> {
   await garantir();
-  const res: ResultadoRecebimento = { novas: 0, atualizadas: 0, ignoradas: 0, conferir: 0 };
+  const res: ResultadoRecebimento = { novas: 0, atualizadas: 0, ignoradas: 0, conferir: 0, pdfs: [] };
+  const pedirPdf = (p: PermutaFormulario) => {
+    if (res.pdfs.length < PDFS_POR_ENVIO && precisaDoPdf(p) && !res.pdfs.some((x) => x.id === p.id))
+      res.pdfs.push({ id: p.id, arquivo: idArquivoDrive(p.pdf) });
+  };
   const hoje = hojeISO();
   const efetivo = await prisma.efetivo.findMany({
     select: { id: true, postoGrad: true, numeroBarra: true, nomeGuerra: true, nome: true },
@@ -173,6 +189,7 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
   for (const x of lidas) {
     const p = existentes.get(x.id);
     if (!p) continue;
+    pedirPdf(p);
     if (p.pdf !== x.l.pdf || p.email !== x.l.email || p.linha !== x.linha || p.aba !== aba) {
       p.pdf = x.l.pdf; p.email = x.l.email; p.linha = x.linha; p.aba = aba;
       await gravar(p);
@@ -222,6 +239,7 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
     if (!p.solicitanteId || !p.solicitadoId) res.conferir++;
     await gravar(p);
     res.novas++;
+    pedirPdf(p);
   }
   return res;
 }
@@ -254,3 +272,53 @@ export async function identificar(
   await gravar(p);
   return p;
 }
+
+/* ---------------- leitura do PDF da solicitação ---------------- */
+
+/* Junta o que o PDF diz com o que veio da planilha. O PDF COMPLETA o que a
+   planilha não trouxe (solicitado em branco, nome não reconhecido, retorno)
+   e APONTA o que diz diferente — não troca sozinho o que já estava certo. */
+export async function aplicarLeituraPdf(
+  id: string, leitura: LeituraSolicitacao | null, estado: LeituraPdfPermuta["estado"], porImagem = false,
+): Promise<PermutaFormulario | null> {
+  const p = await obter(id);
+  if (!p) return null;
+  const reg: LeituraPdfPermuta = { em: new Date().toISOString(), estado, porImagem };
+  const div: string[] = [];
+  if (leitura && estado === "lido") {
+    const efetivo = await prisma.efetivo.findMany({
+      select: { id: true, postoGrad: true, numeroBarra: true, nomeGuerra: true, nome: true },
+    });
+    const idSte = idDoTextoEscala(leitura.solicitante, efetivo);
+    const idSdo = idDoTextoEscala(leitura.solicitado, efetivo);
+    Object.assign(reg, {
+      solicitanteTexto: leitura.solicitante, solicitadoTexto: leitura.solicitado,
+      dataPermuta: leitura.dataPermuta, dataRetorno: leitura.dataRetorno,
+    });
+    if (leitura.tipo !== "desconhecido") p.tipo = leitura.tipo;
+    if (!p.motivo && leitura.motivo) p.motivo = leitura.motivo;
+
+    if (idSte) {
+      if (!p.solicitanteId) { p.solicitanteId = idSte; if (!p.solicitanteTexto) p.solicitanteTexto = leitura.solicitante; }
+      else if (p.solicitanteId !== idSte) div.push(`solicitante no PDF: ${leitura.solicitante}`);
+    }
+    if (idSdo) {
+      if (!p.solicitadoId) { p.solicitadoId = idSdo; if (!p.solicitadoTexto) p.solicitadoTexto = leitura.solicitado; }
+      else if (p.solicitadoId !== idSdo) div.push(`solicitado no PDF: ${leitura.solicitado}`);
+    } else if (!p.solicitadoTexto && leitura.solicitado) {
+      p.solicitadoTexto = leitura.solicitado; // não reconhecido: ao menos o nome aparece
+    }
+    if (leitura.dataPermuta && leitura.dataPermuta !== p.dataPermuta) div.push(`data no PDF: ${dataBRCurta(leitura.dataPermuta)}`);
+    if (leitura.dataRetorno) {
+      if (!p.dataRetorno) { p.dataRetorno = leitura.dataRetorno; p.ladoRetorno = ladoNovo(leitura.dataRetorno, hojeISO()); }
+      else if (leitura.dataRetorno !== p.dataRetorno) div.push(`retorno no PDF: ${dataBRCurta(leitura.dataRetorno)}`);
+    } else if (leitura.tipo === "substituicao" && p.dataRetorno) {
+      div.push("o PDF é de substituição (sem retorno)");
+    }
+  }
+  p.pdfLeitura = reg;
+  p.divergencias = div;
+  await gravar(p);
+  return p;
+}
+

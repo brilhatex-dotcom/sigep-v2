@@ -36,11 +36,31 @@ export type PermutaFormulario = {
   solicitadoTexto: string;
   solicitanteId: string;         // "" = não reconhecido (conferir)
   solicitadoId: string;
+  tipo?: "permuta" | "substituicao" | "desconhecido"; // pelo PDF (substituição = FT, sem retorno)
+  pdfLeitura?: LeituraPdfPermuta;
+  divergencias?: string[];       // o que o PDF diz diferente da planilha
   servico?: string;              // serviço informado no formulário novo
   motivo?: string;
   ladoPermuta: LadoPermuta | null;
   ladoRetorno: LadoPermuta | null;
 };
+
+export type LeituraPdfPermuta = {
+  em: string;
+  estado: "lido" | "sem_texto" | "sem_acesso" | "erro";
+  porImagem?: boolean;          // escaneado, lido por OCR
+  solicitanteTexto?: string;
+  solicitadoTexto?: string;
+  dataPermuta?: string;
+  dataRetorno?: string;
+};
+
+/* Id do arquivo no Google Drive a partir do link da planilha. */
+export function idArquivoDrive(link: string): string {
+  const s = String(link || "");
+  const m = /[?&]id=([A-Za-z0-9_-]{10,})/.exec(s) || /\/d\/([A-Za-z0-9_-]{10,})/.exec(s);
+  return m ? m[1] : "";
+}
 
 /* Normaliza um cabeçalho/texto para comparar: sem acento, minúsculo. */
 export function normCab(t: string): string {

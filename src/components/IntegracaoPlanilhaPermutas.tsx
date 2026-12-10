@@ -15,10 +15,12 @@ const ABA_PADRAO = "Respostas ao formulário 2";
 function scriptDaPlanilha(url: string, chave: string): string {
   return `/* SIGEP 18º BPM — envia as permutas desta planilha para a escala do SIGEP.
    Instalação: cole tudo aqui, salve (Ctrl+S), escolha a função
-   "instalarSIGEP" no menu de cima e clique em Executar. Autorize o acesso.
+   "instalarSIGEP" no menu de cima e clique em Executar. Autorize o acesso
+   (inclusive ao Google Drive: é para ler o PDF da solicitação).
    Não compartilhe a CHAVE: quem tem a chave consegue mandar permutas. */
 
 var SIGEP_URL = "${url}/api/permutas/formulario/receber";
+var SIGEP_URL_PDF = "${url}/api/permutas/formulario/pdf";
 var SIGEP_CHAVE = "${chave}";
 var ABA = "${ABA_PADRAO}";
 
@@ -71,6 +73,25 @@ function enviarLinhas_(sh, ini, qtd) {
     throw new Error("SIGEP respondeu " + resp.getResponseCode() + ": " + resp.getContentText().slice(0, 300));
   }
   Logger.log(resp.getContentText());
+  // o SIGEP pede o PDF das permutas novas que ainda vão acontecer (uma vez cada)
+  var r = JSON.parse(resp.getContentText());
+  (r.pdfs || []).forEach(function (x) { enviarPdf_(x); });
+}
+
+function enviarPdf_(x) {
+  var corpo = { chave: SIGEP_CHAVE, id: x.id };
+  try {
+    corpo.base64 = Utilities.base64Encode(DriveApp.getFileById(x.arquivo).getBlob().getBytes());
+  } catch (e) {
+    corpo.erro = "sem_acesso";
+  }
+  var resp = UrlFetchApp.fetch(SIGEP_URL_PDF, {
+    method: "post",
+    contentType: "application/json",
+    payload: JSON.stringify(corpo),
+    muteHttpExceptions: true,
+  });
+  Logger.log("PDF " + x.id + ": " + resp.getContentText().slice(0, 200));
 }
 `;
 }
@@ -144,6 +165,7 @@ export default function IntegracaoPlanilhaPermutas() {
           <li>Clique em <b>Copiar script</b> aqui embaixo e cole no Apps Script. Salve (<b>Ctrl+S</b>).</li>
           <li>No menu de cima do Apps Script, escolha a função <b>instalarSIGEP</b> e clique em <b>Executar</b>.</li>
           <li>O Google pede autorização: <b>Revisar permissões</b> → escolha a sua conta → <b>Avançado</b> → <b>Acessar (não seguro)</b> → <b>Permitir</b>. O aviso aparece porque o script é seu, não de uma empresa.</li>
+          <li><b>Já tinha instalado antes?</b> Cole o script novo por cima do antigo, salve e rode <b>instalarSIGEP</b> de novo: o Google vai pedir autorização para o <b>Google Drive</b> (é para o SIGEP ler o PDF da solicitação).</li>
           <li>Pronto: ele manda todas as linhas de uma vez e, daí em diante, cada resposta nova chega na hora. A cada 10 minutos ele confere as últimas linhas, então também pega o que for digitado direto na planilha.</li>
         </ol>
         <p className="mt-3 text-xs text-[#94A3B8]">
