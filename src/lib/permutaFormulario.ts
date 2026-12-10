@@ -1,0 +1,252 @@
+import { createHash, randomBytes, timingSafeEqual } from "crypto";
+import { prisma } from "@/lib/prisma";
+import { hojeBR } from "@/lib/datas";
+import { idDoTextoEscala } from "@/lib/escalaTextoMilitar";
+import {
+  EstadoLado, LadoPermuta, PermutaFormulario, lerLinhaPlanilha, normCab,
+} from "@/lib/permutaFormularioComum";
+
+/* =========================================================================
+   Permutas do formulário — servidor (ver lib/permutaFormularioComum).
+   Tabela própria, criada na hora (o deploy não roda migração), e a chave
+   secreta da planilha guardada na Config. Nada aqui mexe na escala: quem
+   lança na vaga é a tela da escala, quando o escalante aprova.
+   ========================================================================= */
+
+const CHAVE_SEGREDO = "permuta_formulario_chave";
+
+let pronto: Promise<void> | null = null;
+function garantir(): Promise<void> {
+  if (!pronto) {
+    pronto = (async () => {
+      const r: any[] = await prisma.$queryRawUnsafe(
+        `SELECT 1 FROM information_schema.tables WHERE table_name = 'permuta_formulario'`);
+      if (r.length) return;
+      await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS permuta_formulario (
+        id TEXT PRIMARY KEY,
+        recebido_em TEXT NOT NULL,
+        data_permuta TEXT NOT NULL DEFAULT '',
+        data_retorno TEXT NOT NULL DEFAULT '',
+        aba TEXT NOT NULL DEFAULT '',
+        linha INTEGER,
+        dados TEXT NOT NULL
+      )`);
+      await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS permuta_formulario_linha ON permuta_formulario (aba, linha)`);
+      await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS permuta_formulario_dp ON permuta_formulario (data_permuta)`);
+      await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS permuta_formulario_dr ON permuta_formulario (data_retorno)`);
+    })().catch((e) => { pronto = null; throw e; });
+  }
+  return pronto;
+}
+
+export function hojeISO(): string {
+  const d = hojeBR();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/* ---------------- chave secreta da planilha ---------------- */
+
+export async function lerChave(): Promise<string> {
+  const row = await prisma.config.findUnique({ where: { chave: CHAVE_SEGREDO } });
+  return row?.valor || "";
+}
+
+export async function gerarNovaChave(): Promise<string> {
+  const nova = randomBytes(24).toString("base64url");
+  await prisma.config.upsert({
+    where: { chave: CHAVE_SEGREDO },
+    update: { valor: nova },
+    create: { chave: CHAVE_SEGREDO, valor: nova, descricao: "Chave da planilha de permutas (Google)" },
+  });
+  return nova;
+}
+
+export async function chaveConfere(recebida: unknown): Promise<boolean> {
+  const certa = await lerChave();
+  const r = String(recebida ?? "");
+  if (!certa || !r) return false;
+  const a = Buffer.from(certa), b = Buffer.from(r);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/* ---------------- leitura/gravação ---------------- */
+
+function parse(rows: any[]): PermutaFormulario[] {
+  const out: PermutaFormulario[] = [];
+  for (const r of rows) { try { out.push(JSON.parse(r.dados)); } catch { /* ignora */ } }
+  return out;
+}
+
+async function gravar(p: PermutaFormulario): Promise<void> {
+  await prisma.$executeRawUnsafe(
+    `INSERT INTO permuta_formulario (id, recebido_em, data_permuta, data_retorno, aba, linha, dados)
+     VALUES ($1,$2,$3,$4,$5,$6,$7)
+     ON CONFLICT (id) DO UPDATE SET data_permuta=$3, data_retorno=$4, aba=$5, linha=$6, dados=$7`,
+    p.id, p.recebidoEm, p.dataPermuta, p.dataRetorno, p.aba || "", p.linha, JSON.stringify(p));
+}
+
+export async function obter(id: string): Promise<PermutaFormulario | null> {
+  await garantir();
+  const rows: any[] = await prisma.$queryRawUnsafe(`SELECT dados FROM permuta_formulario WHERE id = $1`, id);
+  return parse(rows)[0] ?? null;
+}
+
+/* As permutas que tocam um dia (como dia da permuta ou como dia do retorno). */
+export async function doDia(dia: string): Promise<PermutaFormulario[]> {
+  await garantir();
+  const rows: any[] = await prisma.$queryRawUnsafe(
+    `SELECT dados FROM permuta_formulario WHERE data_permuta = $1 OR data_retorno = $1 ORDER BY recebido_em ASC`, dia);
+  return parse(rows);
+}
+
+/* Dias (de hoje em diante) com algum lado ainda PENDENTE — o atalho da tela. */
+export async function diasPendentes(aPartirDe: string): Promise<{ data: string; n: number }[]> {
+  await garantir();
+  const rows: any[] = await prisma.$queryRawUnsafe(
+    `SELECT dados FROM permuta_formulario WHERE data_permuta >= $1 OR data_retorno >= $1`, aPartirDe);
+  const cont = new Map<string, number>();
+  for (const p of parse(rows)) {
+    if (p.ladoPermuta?.estado === "pendente" && p.dataPermuta >= aPartirDe) cont.set(p.dataPermuta, (cont.get(p.dataPermuta) ?? 0) + 1);
+    if (p.ladoRetorno?.estado === "pendente" && p.dataRetorno >= aPartirDe) cont.set(p.dataRetorno, (cont.get(p.dataRetorno) ?? 0) + 1);
+  }
+  return Array.from(cont.entries()).map(([data, n]) => ({ data, n })).sort((a, b) => a.data.localeCompare(b.data));
+}
+
+export async function contagem(): Promise<{ total: number; pendentes: number; conferir: number; ultimo: string | null }> {
+  await garantir();
+  const rows: any[] = await prisma.$queryRawUnsafe(`SELECT dados FROM permuta_formulario`);
+  const lista = parse(rows);
+  let pendentes = 0, conferir = 0, ultimo: string | null = null;
+  for (const p of lista) {
+    if (p.ladoPermuta?.estado === "pendente" || p.ladoRetorno?.estado === "pendente") {
+      pendentes++;
+      if (!p.solicitanteId || !p.solicitadoId) conferir++;
+    }
+    if (!ultimo || p.recebidoEm > ultimo) ultimo = p.recebidoEm;
+  }
+  return { total: lista.length, pendentes, conferir, ultimo };
+}
+
+/* ---------------- recebimento da planilha ---------------- */
+
+function idDaLinha(l: { carimbo: string; solicitante: string; solicitado: string; dataPermuta: string; dataRetorno: string }): string {
+  const base = [l.carimbo, normCab(l.solicitante), normCab(l.solicitado), l.dataPermuta, l.dataRetorno].join("|");
+  return "pf_" + createHash("sha1").update(base).digest("hex").slice(0, 24);
+}
+
+function ladoNovo(data: string, hoje: string): LadoPermuta | null {
+  if (!data) return null;
+  // o que já passou entra como histórico: não aparece para aprovar
+  return { estado: data < hoje ? "historico" : "pendente" };
+}
+
+export type ResultadoRecebimento = { novas: number; atualizadas: number; ignoradas: number; conferir: number };
+
+export async function receberLinhas(aba: string, linhas: Record<string, unknown>[]): Promise<ResultadoRecebimento> {
+  await garantir();
+  const res: ResultadoRecebimento = { novas: 0, atualizadas: 0, ignoradas: 0, conferir: 0 };
+  const hoje = hojeISO();
+  const efetivo = await prisma.efetivo.findMany({
+    select: { id: true, postoGrad: true, numeroBarra: true, nomeGuerra: true, nome: true },
+  });
+
+  // lê as linhas válidas
+  const lidas = linhas.map((o) => ({ o, l: lerLinhaPlanilha(o) }))
+    .filter(({ l }) => {
+      const ok = !!(l.dataPermuta && l.solicitante && l.solicitado);
+      if (!ok) res.ignoradas++;
+      return ok;
+    })
+    .map(({ o, l }) => {
+      const n = Number((o as any)?._linha);
+      return { l, id: idDaLinha(l), linha: Number.isFinite(n) && n > 0 ? n : null };
+    });
+  if (!lidas.length) return res;
+
+  const ids = lidas.map((x) => x.id);
+  const existentes = new Map(parse(await prisma.$queryRawUnsafe(
+    `SELECT dados FROM permuta_formulario WHERE id = ANY($1::text[])`, ids)).map((p) => [p.id, p]));
+
+  // 1) as que já existem: só atualiza o que é da planilha (link, e-mail, linha)
+  for (const x of lidas) {
+    const p = existentes.get(x.id);
+    if (!p) continue;
+    if (p.pdf !== x.l.pdf || p.email !== x.l.email || p.linha !== x.linha || p.aba !== aba) {
+      p.pdf = x.l.pdf; p.email = x.l.email; p.linha = x.linha; p.aba = aba;
+      await gravar(p);
+      res.atualizadas++;
+    }
+  }
+
+  // 2) as novas
+  for (const x of lidas) {
+    if (existentes.has(x.id)) continue;
+    /* A linha foi EDITADA na planilha (mesma linha, conteúdo novo): a versão
+       antiga, se ainda não foi decidida, sai da fila. */
+    if (x.linha) {
+      const antigas = parse(await prisma.$queryRawUnsafe(
+        `SELECT dados FROM permuta_formulario WHERE aba = $1 AND linha = $2`,
+        aba, x.linha));
+      for (const a of antigas) {
+        if (a.id === x.id) continue;
+        const intocada = (l: LadoPermuta | null) => !l || l.estado === "pendente" || l.estado === "historico";
+        if (intocada(a.ladoPermuta) && intocada(a.ladoRetorno)) {
+          if (a.ladoPermuta) a.ladoPermuta = { estado: "substituida" };
+          if (a.ladoRetorno) a.ladoRetorno = { estado: "substituida" };
+          a.linha = null;
+          await gravar(a);
+        }
+      }
+    }
+    const p: PermutaFormulario = {
+      id: x.id,
+      recebidoEm: new Date().toISOString(),
+      aba,
+      linha: x.linha,
+      carimbo: x.l.carimbo,
+      pdf: x.l.pdf,
+      email: x.l.email,
+      dataPermuta: x.l.dataPermuta,
+      dataRetorno: x.l.dataRetorno,
+      solicitanteTexto: x.l.solicitante,
+      solicitadoTexto: x.l.solicitado,
+      solicitanteId: idDoTextoEscala(x.l.solicitante, efetivo),
+      solicitadoId: idDoTextoEscala(x.l.solicitado, efetivo),
+      ladoPermuta: ladoNovo(x.l.dataPermuta, hoje),
+      ladoRetorno: ladoNovo(x.l.dataRetorno, hoje),
+    };
+    if (!p.solicitanteId || !p.solicitadoId) res.conferir++;
+    await gravar(p);
+    res.novas++;
+  }
+  return res;
+}
+
+/* ---------------- decisões da tela da escala ---------------- */
+
+export async function decidirLado(
+  id: string, lado: "permuta" | "retorno", estado: EstadoLado, por: string,
+): Promise<PermutaFormulario | null> {
+  const p = await obter(id);
+  if (!p) return null;
+  const alvo = lado === "permuta" ? p.ladoPermuta : p.ladoRetorno;
+  if (!alvo) return null;
+  const novo: LadoPermuta = estado === "pendente"
+    ? { estado: "pendente" }
+    : { estado, por, em: new Date().toISOString() };
+  if (lado === "permuta") p.ladoPermuta = novo; else p.ladoRetorno = novo;
+  await gravar(p);
+  return p;
+}
+
+export async function identificar(
+  id: string, papel: "solicitante" | "solicitado", efetivoId: string,
+): Promise<PermutaFormulario | null> {
+  const p = await obter(id);
+  if (!p) return null;
+  const ok = await prisma.efetivo.findUnique({ where: { id: efetivoId }, select: { id: true } });
+  if (!ok) return null;
+  if (papel === "solicitante") p.solicitanteId = efetivoId; else p.solicitadoId = efetivoId;
+  await gravar(p);
+  return p;
+}

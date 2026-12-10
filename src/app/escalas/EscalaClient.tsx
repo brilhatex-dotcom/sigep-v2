@@ -12,6 +12,7 @@ import CarimboSigep from "@/components/CarimboSigep";
 import { compararAntiguidade } from "@/lib/antiguidade";
 import { incluiComReducao, podeNoDia, rotuloDias, ROTEM_HORARIOS_PADRAO, horariosRotemDoDia, extrasDoDia, proximosDoGiro, rotuloGiro, serveNoGiro, ehJms, jmsDoDia, textoJms, type GiroSemanal } from "@/lib/escalaMotor";
 import { avisar, confirmar } from "@/components/Avisos";
+import { PermutaFormulario, dataBRCurta, linkSeguro } from "@/lib/permutaFormularioComum";
 
 /* =========================================================================
    SIGEP-18BPM  ·  MODULO DE ESCALAS  (Escala de Servico diaria)  ·  v2 UX
@@ -1283,6 +1284,242 @@ function BadgeJms({ a }: { a: Afastamento }) {
 
 /* Busca no efetivo real (Prisma) e devolve o ID PMMA escolhido.
    E o que substitui a digitacao: o usuario so seleciona. */
+/* =========================================================================
+   PERMUTAS DO FORMULÁRIO (planilha do Google) NA ESCALA DO DIA
+   O que os policiais pedem no formulário chega aqui esperando aprovação.
+   Aprovar lança o substituto na vaga do titular, igual ao "+ permuta" —
+   depois dá para editar ou excluir na folha, como sempre. Recusar só tira
+   da fila. Cada lado (dia da permuta / dia do retorno) é decidido no dia dele.
+   ========================================================================= */
+const CAMPOS_SLOT_PERMUTA = [
+  "cpuDeDia", "rpAdjunto", "rpMotorista", "rpPatrulheiro", "ftGraduado", "ftMotorista",
+  "ftPatrulheiro", "guardaPermanente", "inteligencia", "rotemMilitares",
+] as const;
+
+type ItemPF = { p: PermutaFormulario; lado: "permuta" | "retorno"; titularId: string; substitutoId: string; estado: string };
+
+function acharVagaDoTitular(dia: Escala, titularId: string, idDe: (n: string) => string): { campo: string; i: number; slot: Slot } | null {
+  if (!titularId) return null;
+  for (const campo of CAMPOS_SLOT_PERMUTA) {
+    const arr = asSlots((dia as any)[campo]);
+    for (let i = 0; i < arr.length; i++) {
+      const t = semTags(arr[i]?.titular || "").trim();
+      if (t && idDe(t) === titularId) return { campo, i, slot: arr[i] };
+    }
+  }
+  return null;
+}
+
+function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setData }: {
+  data: string;
+  e: Escala;
+  editE: (fn: (d: Escala) => void) => void;
+  efetivo: Militar[];
+  efMap: Record<string, Militar>;
+  idDe: (n: string) => string;
+  setData: (d: string) => void;
+}) {
+  const [lista, setLista] = useState<PermutaFormulario[]>([]);
+  const [dias, setDias] = useState<{ data: string; n: number }[]>([]);
+  const [visivel, setVisivel] = useState(false);
+  const [ocupado, setOcupado] = useState("");
+  const [verDecididas, setVerDecididas] = useState(false);
+  const pedido = useRef(0);
+
+  const carregar = useCallback(async () => {
+    const n = ++pedido.current;
+    try {
+      const r = await fetch(`/api/permutas/formulario?data=${data}`, { cache: "no-store" });
+      if (n !== pedido.current) return;
+      if (!r.ok) { setVisivel(false); return; }
+      const j = await r.json();
+      if (n !== pedido.current) return;
+      setLista(Array.isArray(j.permutas) ? j.permutas : []);
+      setDias(Array.isArray(j.dias) ? j.dias : []);
+      setVisivel(true);
+    } catch { /* sem rede: tenta de novo no próximo ciclo */ }
+  }, [data]);
+
+  useEffect(() => {
+    setLista([]);
+    carregar();
+    const t = setInterval(carregar, 60_000);
+    return () => clearInterval(t);
+  }, [carregar]);
+
+  const nomeDe = (id: string, texto: string) => (id && efMap[id] ? fmtMilitar(efMap[id]) : texto);
+
+  const itens: ItemPF[] = [];
+  for (const p of lista) {
+    if (p.dataPermuta === data && p.ladoPermuta)
+      itens.push({ p, lado: "permuta", titularId: p.solicitanteId, substitutoId: p.solicitadoId, estado: p.ladoPermuta.estado });
+    if (p.dataRetorno === data && p.ladoRetorno)
+      itens.push({ p, lado: "retorno", titularId: p.solicitadoId, substitutoId: p.solicitanteId, estado: p.ladoRetorno.estado });
+  }
+  const pendentes = itens.filter((x) => x.estado === "pendente");
+  const decididas = itens.filter((x) => x.estado === "aprovada" || x.estado === "recusada");
+  const outrosDias = dias.filter((d) => d.data !== data);
+
+  if (!visivel || (itens.length === 0 && outrosDias.length === 0)) return null;
+
+  const patch = async (corpo: any): Promise<boolean> => {
+    try {
+      const r = await fetch("/api/permutas/formulario", {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
+      });
+      if (!r.ok) throw new Error();
+      return true;
+    } catch {
+      avisar("Não foi possível gravar a decisão. Tente de novo.");
+      return false;
+    }
+  };
+
+  const aprovar = async (x: ItemPF) => {
+    const sub = efMap[x.substitutoId];
+    if (!sub || !x.titularId) { avisar("Identifique primeiro o solicitante e o solicitado."); return; }
+    const vaga = acharVagaDoTitular(e, x.titularId, idDe);
+    const nomeSub = fmtMilitar(sub);
+    if (!vaga) {
+      if (!await confirmar(`${nomeDe(x.titularId, "O titular")} não está escalado em ${brCurto(data)}.\n\nAprovar assim mesmo? A permuta NÃO entra sozinha na folha — lance à mão na vaga certa.`)) return;
+    } else if (vaga.slot.permuta && semTags(vaga.slot.permuta).trim()) {
+      const jaE = idDe(semTags(vaga.slot.permuta).trim()) === x.substitutoId;
+      if (!jaE && !await confirmar(`A vaga de ${nomeDe(x.titularId, "")} já tem permuta (${semTags(vaga.slot.permuta)}).\n\nTrocar por ${nomeSub}?`)) return;
+      if (!jaE) editE((d) => {
+        const v = acharVagaDoTitular(d, x.titularId, idDe);
+        if (v) { v.slot.permuta = nomeSub; v.slot.status = "aprovada"; }
+      });
+    } else {
+      editE((d) => {
+        const v = acharVagaDoTitular(d, x.titularId, idDe);
+        if (v) { v.slot.permuta = nomeSub; v.slot.status = "aprovada"; }
+      });
+    }
+    setOcupado(x.p.id + x.lado);
+    if (await patch({ id: x.p.id, acao: "decidir", lado: x.lado, estado: "aprovada" })) await carregar();
+    setOcupado("");
+  };
+
+  const decidir = async (x: ItemPF, estado: "recusada" | "pendente") => {
+    if (estado === "recusada" && !await confirmar("Recusar esta permuta? Ela sai da fila e não entra na escala.")) return;
+    setOcupado(x.p.id + x.lado);
+    if (await patch({ id: x.p.id, acao: "decidir", lado: x.lado, estado })) {
+      await carregar();
+      if (estado === "pendente") avisar("Voltou para pendente. Se ela já estava na folha, o nome continua lá — tire pelo × da vaga, se for o caso.", "info");
+    }
+    setOcupado("");
+  };
+
+  const identificarMil = async (p: PermutaFormulario, papel: "solicitante" | "solicitado", efetivoId: string) => {
+    if (await patch({ id: p.id, acao: "identificar", papel, efetivoId })) await carregar();
+  };
+
+  // o substituto já serve em alguma vaga do dia (como titular ou permuta)?
+  const jaServeNoDia = (id: string): boolean => {
+    for (const campo of CAMPOS_SLOT_PERMUTA) {
+      for (const sl of asSlots((e as any)[campo])) {
+        const n = quemServe(sl);
+        if (n && idDe(n) === id) return true;
+      }
+    }
+    return false;
+  };
+
+  const situacaoVaga = (x: ItemPF): { txt: string; cor: string } => {
+    if (!x.titularId || !x.substitutoId) return { txt: "identifique os militares", cor: "#fbbf24" };
+    const v = acharVagaDoTitular(e, x.titularId, idDe);
+    if (!v) return { txt: "titular não está escalado neste dia", cor: "#fca5a5" };
+    const perm = semTags(v.slot.permuta || "").trim();
+    if (perm && idDe(perm) === x.substitutoId) return { txt: "já está na folha", cor: "#86efac" };
+    if (perm) return { txt: `vaga já tem permuta: ${perm}`, cor: "#fbbf24" };
+    if (jaServeNoDia(x.substitutoId)) return { txt: "vaga livre — atenção: o substituto já está escalado neste dia", cor: "#fbbf24" };
+    return { txt: "vaga livre — pronta para lançar", cor: "#93c5fd" };
+  };
+
+  const card: React.CSSProperties = { border: "1px solid #2b3f63", background: "#0F1B2D", borderRadius: 10, padding: "10px 12px" };
+  const btn = (cor: string): React.CSSProperties => ({ border: `1px solid ${cor}`, background: "transparent", color: cor, borderRadius: 8, padding: "4px 10px", cursor: "pointer", fontSize: 12, whiteSpace: "nowrap" });
+
+  /* funções (não componentes): o buscador "quem é?" não pode ser recriado a
+     cada atualização da escala, senão perde o que está sendo digitado */
+  const militarPF = (id: string, texto: string, p: PermutaFormulario, papel: "solicitante" | "solicitado") =>
+    id ? <b style={{ color: "#fff" }}>{nomeDe(id, texto)}</b> : (
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+        <span style={{ color: "#fbbf24" }} title="Nome da planilha não reconhecido no cadastro">“{texto}” ⚠</span>
+        <span style={{ minWidth: 180 }}><SeletorMilitar efetivo={efetivo} exclude={[]} onPick={(mid) => identificarMil(p, papel, mid)} placeholder="🔎 quem é?" /></span>
+      </span>
+    );
+
+  const linhaPF = (x: ItemPF, decidida?: boolean) => {
+    const p = x.p;
+    const pdf = linkSeguro(p.pdf);
+    const sit = situacaoVaga(x);
+    const titularTxt = x.lado === "permuta" ? p.solicitanteTexto : p.solicitadoTexto;
+    const subTxt = x.lado === "permuta" ? p.solicitadoTexto : p.solicitanteTexto;
+    return (
+      <div key={p.id + x.lado} style={{ ...card, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+        <div style={{ flex: "1 1 320px", minWidth: 0, fontSize: 13, color: "#cdd9ea", lineHeight: 1.5 }}>
+          <div>
+            {militarPF(x.substitutoId, subTxt, p, x.lado === "permuta" ? "solicitado" : "solicitante")}
+            {" "}tira o serviço de{" "}
+            {militarPF(x.titularId, titularTxt, p, x.lado === "permuta" ? "solicitante" : "solicitado")}
+          </div>
+          <div style={{ fontSize: 11.5, color: "#94A3B8" }}>
+            {x.lado === "permuta" ? "Dia da permuta" : "Dia do retorno"} · permuta {dataBRCurta(p.dataPermuta)}
+            {p.dataRetorno ? ` · retorno ${dataBRCurta(p.dataRetorno)}` : " · sem retorno informado"}
+            {pdf && <> · <a href={pdf} target="_blank" rel="noopener noreferrer" style={{ color: "#D4AF37" }}>PDF assinado</a></>}
+            {!decidida && <> · <span style={{ color: sit.cor }}>{sit.txt}</span></>}
+            {decidida && <> · <span style={{ color: x.estado === "aprovada" ? "#86efac" : "#fca5a5" }}>{x.estado === "aprovada" ? "aprovada" : "recusada"}</span></>}
+          </div>
+        </div>
+        <div style={{ display: "flex", gap: 6 }}>
+          {!decidida ? (
+            <>
+              <button style={btn("#22c55e")} disabled={ocupado === p.id + x.lado} onClick={() => aprovar(x)} title="Aprovar e lançar na vaga do titular">✓ Aprovar</button>
+              <button style={btn("#ef4444")} disabled={ocupado === p.id + x.lado} onClick={() => decidir(x, "recusada")}>✕ Recusar</button>
+            </>
+          ) : (
+            <button style={btn("#94A3B8")} disabled={ocupado === p.id + x.lado} onClick={() => decidir(x, "pendente")} title="Voltar para pendente">↺ Desfazer</button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="no-print" style={{ margin: "0 0 12px", border: "1px solid #D4AF3766", background: "#0b1626", borderRadius: 12, padding: 12 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: pendentes.length || decididas.length ? 10 : 0 }}>
+        <b style={{ color: "#D4AF37", fontSize: 13, letterSpacing: ".03em" }}>⇄ PERMUTAS DO FORMULÁRIO · {brCurto(data)}</b>
+        <span style={{ fontSize: 12, color: pendentes.length ? "#fbbf24" : "#94A3B8" }}>
+          {pendentes.length ? `${pendentes.length} aguardando aprovação` : "nenhuma pendente neste dia"}
+        </span>
+        <a href="/permutas/planilha" style={{ fontSize: 11.5, color: "#94A3B8" }} title="Ligar/conferir a planilha do Google">⚙ integração</a>
+        <span style={{ flex: 1 }} />
+        {outrosDias.length > 0 && (
+          <span style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center", fontSize: 11.5, color: "#94A3B8" }}>
+            Outros dias:
+            {outrosDias.slice(0, 8).map((d) => (
+              <button key={d.data} onClick={() => setData(d.data)} style={{ ...btn("#D4AF37"), padding: "1px 7px", fontSize: 11 }} title="Abrir este dia">
+                {brCurto(d.data)} ({d.n})
+              </button>
+            ))}
+          </span>
+        )}
+      </div>
+      <div style={{ display: "grid", gap: 8 }}>
+        {pendentes.map((x) => linhaPF(x))}
+      </div>
+      {decididas.length > 0 && (
+        <div style={{ marginTop: 8 }}>
+          <button onClick={() => setVerDecididas((v) => !v)} style={{ background: "none", border: "none", color: "#94A3B8", fontSize: 12, cursor: "pointer", padding: 0 }}>
+            {verDecididas ? "▾" : "▸"} {decididas.length} já decidida{decididas.length > 1 ? "s" : ""} neste dia
+          </button>
+          {verDecididas && <div style={{ display: "grid", gap: 8, marginTop: 6 }}>{decididas.map((x) => linhaPF(x, true))}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function SeletorMilitar({
   efetivo, exclude, onPick, placeholder,
 }: {
@@ -2965,6 +3202,10 @@ export default function EscalaClient() {
             ×
           </button>
         </div>
+      )}
+
+      {aba === "dia" && (
+        <PermutasFormularioPainel data={data} e={e} editE={editE} efetivo={efetivo} efMap={efMap} idDe={idDe} setData={setData} />
       )}
 
       {/* ---- Abas ---- */}
