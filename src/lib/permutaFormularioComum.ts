@@ -39,6 +39,7 @@ export type PermutaFormulario = {
   tipo?: "permuta" | "substituicao" | "desconhecido"; // pelo PDF (substituição = FT, sem retorno)
   pdfLeitura?: LeituraPdfPermuta;
   divergencias?: string[];       // o que o PDF diz diferente da planilha
+  avisos?: string[];             // identificação: nº/barra e nome não batem etc.
   servico?: string;              // serviço informado no formulário novo
   motivo?: string;
   ladoPermuta: LadoPermuta | null;

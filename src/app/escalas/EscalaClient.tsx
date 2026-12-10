@@ -1482,6 +1482,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
             {p.motivo && <> · <span title={p.motivo}>motivo: {p.motivo.length > 40 ? p.motivo.slice(0, 40) + "…" : p.motivo}</span></>}
             {pdf && <> · <a href={pdf} target="_blank" rel="noopener noreferrer" style={{ color: "#D4AF37" }}>PDF assinado</a></>}
             {!decidida && <> · <span style={{ color: sit.cor }}>{sit.txt}</span></>}
+            {p.avisos && p.avisos.length > 0 && <div style={{ color: "#fbbf24" }}>⚠ {p.avisos.join(" · ")}</div>}
             {seloPdf(p)}
             {decidida && <> · <span style={{ color: x.estado === "aprovada" ? "#86efac" : "#fca5a5" }}>{x.estado === "aprovada" ? "aprovada" : "recusada"}</span></>}
           </div>

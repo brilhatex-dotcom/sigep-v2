@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { hojeBR } from "@/lib/datas";
-import { idDoTextoEscala } from "@/lib/escalaTextoMilitar";
+import { militarConferido } from "@/lib/escalaTextoMilitar";
 import {
   EstadoLado, LadoPermuta, LeituraPdfPermuta, PermutaFormulario, dataBRCurta, idArquivoDrive, lerLinhaPlanilha, normCab,
 } from "@/lib/permutaFormularioComum";
@@ -229,13 +229,22 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
       dataRetorno: x.l.dataRetorno,
       solicitanteTexto: x.l.solicitante,
       solicitadoTexto: x.l.solicitado,
-      solicitanteId: idDoTextoEscala(x.l.solicitante, efetivo),
-      solicitadoId: idDoTextoEscala(x.l.solicitado, efetivo),
+      solicitanteId: "",
+      solicitadoId: "",
       servico: x.l.servico,
       motivo: x.l.motivo,
       ladoPermuta: ladoNovo(x.l.dataPermuta, hoje),
       ladoRetorno: ladoNovo(x.l.dataRetorno, hoje),
     };
+    /* dupla conferência: nº/barra E nome de guerra do mesmo policial */
+    const ste = militarConferido(x.l.solicitante, efetivo);
+    const sdo = militarConferido(x.l.solicitado, efetivo);
+    p.solicitanteId = ste.id;
+    p.solicitadoId = sdo.id;
+    p.avisos = [
+      ste.aviso && `solicitante: ${ste.aviso}`,
+      sdo.aviso && `solicitado: ${sdo.aviso}`,
+    ].filter(Boolean) as string[];
     if (!p.solicitanteId || !p.solicitadoId) res.conferir++;
     await gravar(p);
     res.novas++;
@@ -289,8 +298,11 @@ export async function aplicarLeituraPdf(
     const efetivo = await prisma.efetivo.findMany({
       select: { id: true, postoGrad: true, numeroBarra: true, nomeGuerra: true, nome: true },
     });
-    const idSte = idDoTextoEscala(leitura.solicitante, efetivo);
-    const idSdo = idDoTextoEscala(leitura.solicitado, efetivo);
+    const cSte = militarConferido(leitura.solicitante, efetivo);
+    const cSdo = militarConferido(leitura.solicitado, efetivo);
+    const idSte = cSte.id, idSdo = cSdo.id;
+    if (cSte.aviso) div.push(`solicitante no PDF: ${cSte.aviso}`);
+    if (cSdo.aviso) div.push(`solicitado no PDF: ${cSdo.aviso}`);
     Object.assign(reg, {
       solicitanteTexto: leitura.solicitante, solicitadoTexto: leitura.solicitado,
       dataPermuta: leitura.dataPermuta, dataRetorno: leitura.dataRetorno,
