@@ -10,7 +10,7 @@ const ABA_PADRAO = "Respostas ao formulário 2";
 
 /* O script que vai DENTRO da planilha (Extensões → Apps Script). Manda as
    linhas para o SIGEP: na hora em que o formulário é respondido e, a cada
-   10 minutos, as últimas 200 linhas (pega também o que for digitado direto na
+   5 minutos, as últimas 200 linhas — só quando alguma delas mudou (pega também o que for digitado direto na
    planilha). Reenviar a mesma linha não duplica nada no SIGEP. */
 function scriptDaPlanilha(url: string, chave: string): string {
   return `/* SIGEP 18º BPM — envia as permutas desta planilha para a escala do SIGEP.
@@ -30,7 +30,7 @@ function instalarSIGEP() {
   });
   var ss = SpreadsheetApp.getActive();
   ScriptApp.newTrigger("enviarNovaResposta").forSpreadsheet(ss).onFormSubmit().create();
-  ScriptApp.newTrigger("sincronizarSIGEP").timeBased().everyMinutes(10).create();
+  ScriptApp.newTrigger("sincronizarSIGEP").timeBased().everyMinutes(5).create();
   enviarTudoSIGEP();
 }
 
@@ -38,9 +38,20 @@ function enviarNovaResposta(e) {
   if (e && e.range) enviarLinhas_(e.range.getSheet(), e.range.getRow(), e.range.getNumRows());
 }
 
+/* A cada 5 minutos: só chama o SIGEP se as últimas linhas MUDARAM desde a
+   última vez (ou se ainda há PDF para mandar). Sem mudança, não gasta nada. */
 function sincronizarSIGEP() {
   var sh = aba_(), n = sh.getLastRow(), ini = Math.max(2, n - 199);
-  enviarLinhas_(sh, ini, n - ini + 1);
+  if (n < 2) return;
+  var col = sh.getLastColumn();
+  var tudo = sh.getRange(1, 1, 1, col).getDisplayValues()[0].join("|") + "#" + ini + "#" +
+    JSON.stringify(sh.getRange(ini, 1, n - ini + 1, col).getDisplayValues());
+  var impressao = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, tudo, Utilities.Charset.UTF_8));
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty("SIGEP_IMPRESSAO") === impressao) return;
+  var pediuPdf = enviarLinhas_(sh, ini, n - ini + 1);
+  // só marca como enviado quando o SIGEP não pediu mais PDF (senão manda de novo)
+  if (!pediuPdf) props.setProperty("SIGEP_IMPRESSAO", impressao);
 }
 
 function enviarTudoSIGEP() {
@@ -76,6 +87,7 @@ function enviarLinhas_(sh, ini, qtd) {
   // o SIGEP pede o PDF das permutas novas que ainda vão acontecer (uma vez cada)
   var r = JSON.parse(resp.getContentText());
   (r.pdfs || []).forEach(function (x) { enviarPdf_(x); });
+  return (r.pdfs || []).length > 0;
 }
 
 function enviarPdf_(x) {
@@ -166,7 +178,7 @@ export default function IntegracaoPlanilhaPermutas() {
           <li>No menu de cima do Apps Script, escolha a função <b>instalarSIGEP</b> e clique em <b>Executar</b>.</li>
           <li>O Google pede autorização: <b>Revisar permissões</b> → escolha a sua conta → <b>Avançado</b> → <b>Acessar (não seguro)</b> → <b>Permitir</b>. O aviso aparece porque o script é seu, não de uma empresa.</li>
           <li><b>Já tinha instalado antes?</b> Cole o script novo por cima do antigo, salve e rode <b>instalarSIGEP</b> de novo: o Google vai pedir autorização para o <b>Google Drive</b> (é para o SIGEP ler o PDF da solicitação).</li>
-          <li>Pronto: ele manda todas as linhas de uma vez e, daí em diante, cada resposta nova chega na hora. A cada 10 minutos ele confere as últimas linhas, então também pega o que for digitado direto na planilha.</li>
+          <li>Pronto: ele manda todas as linhas de uma vez e, daí em diante, cada resposta nova chega na hora. A cada 5 minutos ele confere as últimas linhas (e só fala com o SIGEP se algo mudou), então também pega o que for digitado direto na planilha.</li>
         </ol>
         <p className="mt-3 text-xs text-[#94A3B8]">
           Permutas de dias que já passaram entram só como histórico. As de hoje em diante aparecem na escala do dia para você <b>aprovar</b> ou <b>recusar</b>.

@@ -205,9 +205,6 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
       res.pdfs.push({ id: p.id, arquivo: idArquivoDrive(p.pdf) });
   };
   const hoje = hojeISO();
-  const efetivo = await prisma.efetivo.findMany({
-    select: { id: true, postoGrad: true, numeroBarra: true, nomeGuerra: true, nome: true },
-  });
 
   // lê as linhas válidas
   const lidas = linhas.map((o) => ({ o, l: lerLinhaPlanilha(o) }))
@@ -240,9 +237,13 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
     }
   }
 
-  // 2) as novas
-  for (const x of lidas) {
-    if (existentes.has(x.id)) continue;
+  // 2) as novas — o cadastro só é lido se houver alguma (a conferência de
+  // rotina, sem nada novo, não pesa no banco)
+  const novas = lidas.filter((x) => !existentes.has(x.id));
+  const efetivo = novas.length
+    ? await prisma.efetivo.findMany({ select: { id: true, postoGrad: true, numeroBarra: true, nomeGuerra: true, nome: true } })
+    : [];
+  for (const x of novas) {
     /* A linha foi EDITADA na planilha (mesma linha, conteúdo novo): a versão
        antiga, se ainda não foi decidida, sai da fila. */
     if (x.linha) {
