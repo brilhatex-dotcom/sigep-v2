@@ -87,3 +87,46 @@ export function idDoTextoEscala(texto: string | null | undefined, efetivo: Milit
   if (c.length > 1 && ofic !== null) c = c.filter((m) => ehOficial(m) === ofic);
   return c.length === 1 ? c[0].id : "";
 }
+
+/* =========================================================================
+   IDENTIFICAÇÃO COM DUPLA CONFERÊNCIA (permutas que chegam de fora)
+
+   Na permuta vinda da planilha/PDF não basta um dado: o Nº/BARRA e o NOME DE
+   GUERRA têm de apontar para o MESMO policial. Se o nº/barra é de um e o
+   nome escrito é de outro, não aceita — devolve o aviso, e o escalante
+   escolhe. Sem nº/barra no texto (ex.: "SGT CESAR"), vale só o nome, e só
+   se for único — a conferência com o PDF assinado completa a outra metade.
+   ========================================================================= */
+export type Conferencia = { id: string; aviso: string; porBarra: boolean };
+
+function nomeBate(guerraTexto: string, m: MilitarDoTexto): boolean {
+  if (!guerraTexto) return false;
+  const g = norm(m.nomeGuerra || "");
+  if (g && (g === guerraTexto || g.includes(guerraTexto) || guerraTexto.includes(g))) return true;
+  // "C ARAUJO" × "ARAÚJO", "DANY" × nome completo: alguma palavra do texto no nome completo
+  const palavras = guerraTexto.split(" ").filter((w) => w.length >= 3);
+  const completo = ` ${norm(m.nome || "")} ${g} `;
+  return palavras.length > 0 && palavras.every((w) => completo.includes(` ${w} `));
+}
+
+export function militarConferido(texto: string | null | undefined, efetivo: MilitarDoTexto[]): Conferencia {
+  const bruto = String(texto || "");
+  const vazio: Conferencia = { id: "", aviso: "", porBarra: false };
+  if (!bruto.trim() || !efetivo?.length) return vazio;
+  const guerra = guerraDoTexto(bruto);
+  const barra = normBarra(bruto);
+  const rotulo = (m: MilitarDoTexto) => [m.postoGrad, m.nomeGuerra || m.nome].filter(Boolean).join(" ");
+
+  if (barra) {
+    const c = efetivo.filter((m) => normBarra(m.numeroBarra || "") === barra);
+    const comNome = c.filter((m) => nomeBate(guerra, m));
+    if (comNome.length === 1) return { id: comNome[0].id, aviso: "", porBarra: true };
+    if (c.length >= 1 && guerra) {
+      return { id: "", aviso: `nº/barra ${barra} é de ${c.map(rotulo).join(" / ")}, mas o nome escrito é "${guerra.toUpperCase()}"`, porBarra: false };
+    }
+    if (c.length === 1 && !guerra) return { id: "", aviso: `só o nº/barra ${barra} (sem nome) — confira`, porBarra: false };
+    return { id: "", aviso: `nº/barra ${barra} não está no cadastro`, porBarra: false };
+  }
+  // sem nº/barra: só o nome de guerra, e só se for único
+  return { id: idDoTextoEscala(bruto, efetivo), aviso: "", porBarra: false };
+}

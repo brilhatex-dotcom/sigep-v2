@@ -174,3 +174,31 @@ export async function lerPdfDeCertidao(
   await guardar(chave, versao, g);
   return { paginas: g.paginas, porImagem: g.porImagem, incompleto: g.pendentes.length > 0, meta: g.meta ?? null };
 }
+
+/* Texto de um PDF qualquer, sem guardar: o texto digital de cada página e,
+   na página sem texto (escaneada), o OCR da foto — enquanto houver prazo.
+   `porImagem` diz se alguma página precisou de OCR. */
+export async function textoDoPdf(pdf: Buffer, prazo: number): Promise<{ texto: string; porImagem: boolean; incompleto: boolean }> {
+  const { extractText, getDocumentProxy } = await import("unpdf");
+  const { text } = await extractText(await getDocumentProxy(new Uint8Array(pdf)), { mergePages: false });
+  const paginas = Array.isArray(text) ? text.map(String) : [String(text)];
+  const semTexto = paginas.map((t, i) => (t.replace(/\s/g, "").length < MINIMO_DE_TEXTO ? i : -1)).filter((i) => i >= 0);
+  let porImagem = false, incompleto = false;
+  if (semTexto.length) {
+    try {
+      const fotos = await fotosDasPaginas(pdf);
+      const w = await ocr();
+      for (const i of semTexto) {
+        if (!fotos[i]) { incompleto = true; continue; }
+        if (Date.now() >= prazo) { incompleto = true; continue; }
+        const { data } = await w.recognize(Buffer.from(fotos[i] as Uint8Array));
+        paginas[i] = String(data?.text || "");
+        porImagem = true;
+      }
+    } catch (e) {
+      console.error("[leituraPdf] textoDoPdf OCR", e);
+      incompleto = true;
+    }
+  }
+  return { texto: paginas.join("\n"), porImagem, incompleto };
+}

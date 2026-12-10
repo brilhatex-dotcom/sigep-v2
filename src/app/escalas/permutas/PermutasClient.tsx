@@ -2,6 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+/* O nome na vaga da escala pode vir com a formatação da folha (negrito,
+   "&nbsp;"…). Aqui só interessa o texto. */
+function semHtml(t: string | null | undefined): string {
+  return String(t || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ").trim();
+}
+
 /* Painel central de Permutas (Fase 4a).
    Junta todas as vagas da escala que tem substituto (permuta) e deixa o admin
    aprovar/negar num lugar so. Le/grava em /api/permutas (tabela Config), entao
@@ -143,6 +149,7 @@ export default function PermutasClient() {
             <input type="checkbox" checked={soPendentes} onChange={(e) => setSoPendentes(e.target.checked)} />
             só pendentes
           </label>
+          <a className="pm-filtro" href="/permutas/planilha" title="Ligar/conferir a planilha do Google onde os policiais pedem as permutas" style={{ color: "#D4AF37", textDecoration: "none", border: "1px solid rgba(212,175,55,.45)", borderRadius: 8, padding: "4px 10px" }}>⇄ Planilha do Google</a>
           <button className="pm-refresh" onClick={carregar} title="Atualizar agora">⟳</button>
         </div>
       </div>
@@ -187,8 +194,8 @@ export default function PermutasClient() {
                   <tr key={k} className={salvando ? "salvando" : ""}>
                     <td className="pm-dia">{brDia(l.data)}</td>
                     <td>{l.label}</td>
-                    <td>{l.titular || "—"}</td>
-                    <td className="pm-sub-nome">{l.substituto || "—"}</td>
+                    <td>{semHtml(l.titular) || "—"}</td>
+                    <td className="pm-sub-nome">{semHtml(l.substituto) || "—"}</td>
                     <td><span className="pm-badge" style={{ background: b.bg, color: b.fg }}>{b.txt}</span></td>
                     <td className="no-print">
                       <div className="pm-btns">

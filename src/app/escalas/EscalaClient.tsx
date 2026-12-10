@@ -1436,6 +1436,19 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
     return { txt: "vaga livre — pronta para lançar", cor: "#93c5fd" };
   };
 
+  /* O que a leitura do PDF da solicitação disse */
+  const seloPdf = (p: PermutaFormulario) => {
+    const l = p.pdfLeitura;
+    if (!l) return null;
+    if (l.estado === "lido") {
+      if (p.divergencias && p.divergencias.length)
+        return <div style={{ color: "#fbbf24" }}>⚠ O PDF diz diferente da planilha — {p.divergencias.join(" · ")}</div>;
+      return <> · <span style={{ color: "#86efac" }} title="Nomes e datas conferidos com o PDF assinado">✓ conferido pelo PDF{l.porImagem ? " (escaneado — confira)" : ""}</span></>;
+    }
+    if (l.estado === "sem_acesso") return <> · <span style={{ color: "#fca5a5" }} title="A conta que roda o script na planilha não consegue abrir este arquivo no Drive">PDF sem acesso</span></>;
+    return <> · <span style={{ color: "#fbbf24" }} title="Não deu para ler o texto do PDF">PDF não lido — confira à mão</span></>;
+  };
+
   const card: React.CSSProperties = { border: "1px solid #2b3f63", background: "#0F1B2D", borderRadius: 10, padding: "10px 12px" };
   const btn = (cor: string): React.CSSProperties => ({ border: `1px solid ${cor}`, background: "transparent", color: cor, borderRadius: 8, padding: "4px 10px", cursor: "pointer", fontSize: 12, whiteSpace: "nowrap" });
 
@@ -1444,7 +1457,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
   const militarPF = (id: string, texto: string, p: PermutaFormulario, papel: "solicitante" | "solicitado") =>
     id ? <b style={{ color: "#fff" }}>{nomeDe(id, texto)}</b> : (
       <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-        <span style={{ color: "#fbbf24" }} title="Nome da planilha não reconhecido no cadastro">“{texto}” ⚠</span>
+        <span style={{ color: "#fbbf24" }} title={texto ? "Nome da planilha não reconhecido no cadastro" : "A planilha não informa quem é"}>{texto ? `“${texto}” ⚠` : "⚠ não informado na planilha"}</span>
         <span style={{ minWidth: 180 }}><SeletorMilitar efetivo={efetivo} exclude={[]} onPick={(mid) => identificarMil(p, papel, mid)} placeholder="🔎 quem é?" /></span>
       </span>
     );
@@ -1464,10 +1477,13 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
             {militarPF(x.titularId, titularTxt, p, x.lado === "permuta" ? "solicitante" : "solicitado")}
           </div>
           <div style={{ fontSize: 11.5, color: "#94A3B8" }}>
-            {x.lado === "permuta" ? "Dia da permuta" : "Dia do retorno"} · permuta {dataBRCurta(p.dataPermuta)}
-            {p.dataRetorno ? ` · retorno ${dataBRCurta(p.dataRetorno)}` : " · sem retorno informado"}
+            {p.tipo === "substituicao" ? "Substituição de serviço (sem retorno)" : x.lado === "permuta" ? "Dia da permuta" : "Dia do retorno"}{p.servico ? ` · ${p.servico}` : ""} · {p.tipo === "substituicao" ? "dia" : "permuta"} {dataBRCurta(p.dataPermuta)}
+            {p.dataRetorno ? ` · retorno ${dataBRCurta(p.dataRetorno)}` : p.tipo === "substituicao" ? "" : " · sem retorno informado"}
+            {p.motivo && <> · <span title={p.motivo}>motivo: {p.motivo.length > 40 ? p.motivo.slice(0, 40) + "…" : p.motivo}</span></>}
             {pdf && <> · <a href={pdf} target="_blank" rel="noopener noreferrer" style={{ color: "#D4AF37" }}>PDF assinado</a></>}
             {!decidida && <> · <span style={{ color: sit.cor }}>{sit.txt}</span></>}
+            {p.avisos && p.avisos.length > 0 && <div style={{ color: "#fbbf24" }}>⚠ {p.avisos.join(" · ")}</div>}
+            {seloPdf(p)}
             {decidida && <> · <span style={{ color: x.estado === "aprovada" ? "#86efac" : "#fca5a5" }}>{x.estado === "aprovada" ? "aprovada" : "recusada"}</span></>}
           </div>
         </div>
