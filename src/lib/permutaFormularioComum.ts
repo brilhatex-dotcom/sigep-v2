@@ -119,6 +119,12 @@ export function lerLinhaPlanilha(o: Record<string, unknown>): LinhaLida {
     const c = normCab(k);
     const val = String(v ?? "").trim();
     if (!c || c.startsWith("_") || !val) continue;
+    /* PRIMEIRO as colunas que não são de militar: o título da coluna do PDF
+       ("CARREGUE AQUI O PDF … ASSINADA PELO SOLICITANTE") também tem a
+       palavra "solicitante" e não pode virar o nome de ninguém. */
+    if (c.includes("carimbo")) { if (!r.carimbo) r.carimbo = val; continue; }
+    if (c.includes("pdf") || c.includes("carregue") || /^https?:\/\//i.test(val)) { if (!r.pdf) r.pdf = val; continue; }
+    if (c.includes("e-mail") || c.includes("email")) { if (!r.email) r.email = val; continue; }
     const papel = c.includes("solicitante") ? "solicitante" : c.includes("solicitado") ? "solicitado" : null;
     if (papel) {
       const p = parte[papel];
@@ -128,10 +134,7 @@ export function lerLinhaPlanilha(o: Record<string, unknown>): LinhaLida {
       else if (!p.completo) p.completo = val;
       continue;
     }
-    if (!r.carimbo && c.includes("carimbo")) r.carimbo = val;
-    else if (!r.pdf && (c.includes("pdf") || c.includes("carregue"))) r.pdf = val;
-    else if (!r.email && (c.includes("e-mail") || c.includes("email"))) r.email = val;
-    else if (c.startsWith("havera") || c.startsWith("declar")) continue; // "Haverá retorno?" (Sim/Não), declaração
+    if (c.startsWith("havera") || c.startsWith("declar")) continue; // "Haverá retorno?" (Sim/Não), declaração
     else if (!r.dataRetorno && c.includes("retorno")) r.dataRetorno = dataDaPlanilha(val);
     else if (!r.dataPermuta && c.startsWith("data") && c.includes("perm")) r.dataPermuta = dataDaPlanilha(val);
     else if (!r.servico && c.startsWith("servico")) r.servico = val;
