@@ -198,8 +198,12 @@ const REPETIR_PDF_MS = 20 * 60 * 1000;
 function precisaDoPdf(p: PermutaFormulario): boolean {
   const l = p.pdfLeitura;
   if (l) {
-    if (l.estado !== "sem_acesso" && l.estado !== "erro") return false;
-    if (Date.now() - Date.parse(l.em || "") < REPETIR_PDF_MS) return false;
+    // lida antes de o PDF prevalecer, com divergência: lê uma vez de novo
+    const releitura = l.estado === "lido" && !l.versao && (p.divergencias?.length ?? 0) > 0;
+    if (!releitura) {
+      if (l.estado !== "sem_acesso" && l.estado !== "erro") return false;
+      if (Date.now() - Date.parse(l.em || "") < REPETIR_PDF_MS) return false;
+    }
   }
   if (!idArquivoDrive(p.pdf)) return false;
   return p.ladoPermuta?.estado === "pendente" || p.ladoRetorno?.estado === "pendente";
@@ -361,6 +365,10 @@ export async function identificar(
   const ok = await prisma.efetivo.findUnique({ where: { id: efetivoId }, select: { id: true } });
   if (!ok) return null;
   if (papel === "solicitante") p.solicitanteId = efetivoId; else p.solicitadoId = efetivoId;
+  p.manual = { ...(p.manual ?? {}), [papel]: true };
+  // escolhido à mão: os avisos antigos sobre esse policial já não valem
+  p.divergencias = (p.divergencias ?? []).filter((d) => !d.startsWith(papel));
+  p.avisos = (p.avisos ?? []).filter((d) => !d.startsWith(papel));
   await gravar(p);
   return p;
 }
@@ -375,7 +383,7 @@ export async function aplicarLeituraPdf(
 ): Promise<PermutaFormulario | null> {
   const p = await obter(id);
   if (!p) return null;
-  const reg: LeituraPdfPermuta = { em: new Date().toISOString(), estado, porImagem };
+  const reg: LeituraPdfPermuta = { em: new Date().toISOString(), estado, porImagem, versao: 2 };
   const div: string[] = [];
   if (leitura && estado === "lido") {
     const efetivo = await prisma.efetivo.findMany({
@@ -383,7 +391,6 @@ export async function aplicarLeituraPdf(
     });
     const cSte = militarConferido(leitura.solicitante, efetivo);
     const cSdo = militarConferido(leitura.solicitado, efetivo);
-    const idSte = cSte.id, idSdo = cSdo.id;
     if (cSte.aviso) div.push(`solicitante no PDF: ${cSte.aviso}`);
     if (cSdo.aviso) div.push(`solicitado no PDF: ${cSdo.aviso}`);
     Object.assign(reg, {
@@ -393,16 +400,31 @@ export async function aplicarLeituraPdf(
     if (leitura.tipo !== "desconhecido") p.tipo = leitura.tipo;
     if (!p.motivo && leitura.motivo) p.motivo = leitura.motivo;
 
-    if (idSte) {
-      if (!p.solicitanteId) { p.solicitanteId = idSte; if (!p.solicitanteTexto) p.solicitanteTexto = leitura.solicitante; }
-      else if (p.solicitanteId !== idSte) div.push(`solicitante no PDF: ${leitura.solicitante}`);
-    }
-    if (idSdo) {
-      if (!p.solicitadoId) { p.solicitadoId = idSdo; if (!p.solicitadoTexto) p.solicitadoTexto = leitura.solicitado; }
-      else if (p.solicitadoId !== idSdo) div.push(`solicitado no PDF: ${leitura.solicitado}`);
-    } else if (!p.solicitadoTexto && leitura.solicitado) {
-      p.solicitadoTexto = leitura.solicitado; // não reconhecido: ao menos o nome aparece
-    }
+    /* O PDF ASSINADO prevalece quando o nº/barra E o nome dele apontam para
+       o mesmo policial — é a prova mais forte que existe. A planilha (só o
+       nome, às vezes digitado errado) cede, e fica o aviso do que ela dizia.
+       Quem o escalante escolheu à mão ("quem é?" / ✎) não é trocado. */
+    const usarPdf = (papel: "solicitante" | "solicitado", c: { id: string; porBarra: boolean }, textoPdf: string) => {
+      const campoId = papel === "solicitante" ? "solicitanteId" : "solicitadoId";
+      const campoTxt = papel === "solicitante" ? "solicitanteTexto" : "solicitadoTexto";
+      const atual = String((p as any)[campoId] || "");
+      if (!c.id) {
+        if (!atual && !(p as any)[campoTxt] && textoPdf) (p as any)[campoTxt] = textoPdf; // ao menos o nome aparece
+        return;
+      }
+      if (!atual) { (p as any)[campoId] = c.id; if (!(p as any)[campoTxt]) (p as any)[campoTxt] = textoPdf; return; }
+      if (atual === c.id) return;
+      if (c.porBarra && !p.manual?.[papel]) {
+        div.push(`${papel} corrigido pelo PDF assinado (${textoPdf}) — a planilha dizia "${(p as any)[campoTxt] || "outro"}"`);
+        (p as any)[campoId] = c.id;
+        (p as any)[campoTxt] = textoPdf;
+      } else {
+        div.push(`${papel} no PDF: ${textoPdf}`);
+      }
+    };
+    usarPdf("solicitante", cSte, leitura.solicitante);
+    usarPdf("solicitado", cSdo, leitura.solicitado);
+
     if (leitura.dataPermuta && leitura.dataPermuta !== p.dataPermuta) div.push(`data no PDF: ${dataBRCurta(leitura.dataPermuta)}`);
     if (leitura.dataRetorno) {
       if (!p.dataRetorno) { p.dataRetorno = leitura.dataRetorno; p.ladoRetorno = ladoNovo(leitura.dataRetorno, hojeISO()); }

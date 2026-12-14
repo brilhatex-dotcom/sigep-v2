@@ -1324,6 +1324,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
   const [visivel, setVisivel] = useState(false);
   const [ocupado, setOcupado] = useState("");
   const [verDecididas, setVerDecididas] = useState(false);
+  const [trocando, setTrocando] = useState(""); // "<id da permuta>:<papel>" com o ✎ aberto
   const pedido = useRef(0);
 
   const carregar = useCallback(async () => {
@@ -1454,13 +1455,25 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
 
   /* funções (não componentes): o buscador "quem é?" não pode ser recriado a
      cada atualização da escala, senão perde o que está sendo digitado */
-  const militarPF = (id: string, texto: string, p: PermutaFormulario, papel: "solicitante" | "solicitado") =>
-    id ? <b style={{ color: "#fff" }}>{nomeDe(id, texto)}</b> : (
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-        <span style={{ color: "#fbbf24" }} title={texto ? "Nome da planilha não reconhecido no cadastro" : "A planilha não informa quem é"}>{texto ? `“${texto}” ⚠` : !p.pdfLeitura && linkSeguro(p.pdf) ? "⏳ aguardando o PDF" : "⚠ não informado na planilha"}</span>
-        <span style={{ minWidth: 180 }}><SeletorMilitar efetivo={efetivo} exclude={[]} onPick={(mid) => identificarMil(p, papel, mid)} placeholder="🔎 quem é?" /></span>
+  const militarPF = (id: string, texto: string, p: PermutaFormulario, papel: "solicitante" | "solicitado") => {
+    const chave = `${p.id}:${papel}`;
+    if (id && trocando !== chave) return (
+      <span>
+        <b style={{ color: "#fff" }}>{nomeDe(id, texto)}</b>
+        <button className="no-print" onClick={() => setTrocando(chave)} title="Trocar este policial"
+          style={{ background: "none", border: "none", color: "#94A3B8", cursor: "pointer", padding: "0 3px", fontSize: 12 }}>✎</button>
       </span>
     );
+    return (
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+        {id
+          ? <span style={{ color: "#94A3B8" }}>trocar {nomeDe(id, texto)} por:</span>
+          : <span style={{ color: "#fbbf24" }} title={texto ? "Nome da planilha não reconhecido no cadastro" : "A planilha não informa quem é"}>{texto ? `“${texto}” ⚠` : !p.pdfLeitura && linkSeguro(p.pdf) ? "⏳ aguardando o PDF" : "⚠ não informado na planilha"}</span>}
+        <span style={{ minWidth: 180 }}><SeletorMilitar efetivo={efetivo} exclude={[]} onPick={(mid) => { setTrocando(""); identificarMil(p, papel, mid); }} placeholder="🔎 quem é?" /></span>
+        {id && <button className="no-print" onClick={() => setTrocando("")} style={{ background: "none", border: "none", color: "#94A3B8", cursor: "pointer", fontSize: 12 }}>cancelar</button>}
+      </span>
+    );
+  };
 
   const linhaPF = (x: ItemPF, decidida?: boolean) => {
     const p = x.p;
