@@ -40,6 +40,7 @@ export type PermutaFormulario = {
   pdfLeitura?: LeituraPdfPermuta;
   divergencias?: string[];       // o que o PDF diz diferente da planilha
   avisos?: string[];             // identificação: nº/barra e nome não batem etc.
+  manual?: { solicitante?: boolean; solicitado?: boolean }; // escolhido à mão no "quem é?" / ✎
   servico?: string;              // serviço informado no formulário novo
   motivo?: string;
   ladoPermuta: LadoPermuta | null;
@@ -50,6 +51,7 @@ export type LeituraPdfPermuta = {
   em: string;
   estado: "lido" | "sem_texto" | "sem_acesso" | "erro";
   porImagem?: boolean;          // escaneado, lido por OCR
+  versao?: number;              // 2 = o PDF assinado (nº/barra + nome) prevalece sobre a planilha
   solicitanteTexto?: string;
   solicitadoTexto?: string;
   dataPermuta?: string;
