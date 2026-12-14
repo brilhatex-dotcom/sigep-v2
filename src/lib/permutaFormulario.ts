@@ -191,8 +191,16 @@ export type ResultadoRecebimento = {
 
 /* Ler o PDF só de quem ainda vai acontecer e ainda não foi lido. */
 const PDFS_POR_ENVIO = 15;
+/* "Sem acesso" (ou falha) não é para sempre: depois que a pasta dos PDFs é
+   liberada para a conta do script, o SIGEP volta a pedir — no máximo a cada
+   20 minutos por permuta, para não insistir à toa. */
+const REPETIR_PDF_MS = 20 * 60 * 1000;
 function precisaDoPdf(p: PermutaFormulario): boolean {
-  if (p.pdfLeitura) return false;
+  const l = p.pdfLeitura;
+  if (l) {
+    if (l.estado !== "sem_acesso" && l.estado !== "erro") return false;
+    if (Date.now() - Date.parse(l.em || "") < REPETIR_PDF_MS) return false;
+  }
   if (!idArquivoDrive(p.pdf)) return false;
   return p.ladoPermuta?.estado === "pendente" || p.ladoRetorno?.estado === "pendente";
 }
