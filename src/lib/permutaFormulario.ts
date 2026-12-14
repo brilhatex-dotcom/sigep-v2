@@ -209,9 +209,10 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
   // lê as linhas válidas
   const lidas = linhas.map((o) => ({ o, l: lerLinhaPlanilha(o) }))
     .filter(({ l }) => {
-      /* O SOLICITADO pode vir em branco (ex.: "Solicitação da FT"): entra
-         assim mesmo, e o escalante escolhe o substituto na tela. */
-      const ok = !!(l.dataPermuta && l.solicitante);
+      /* Os nomes podem vir em branco — o solicitado nas "Solicitação da FT",
+         e às vezes os dois, quando a planilha só é completada depois. Com a
+         data e o PDF assinado, a linha entra: os nomes saem do PDF. */
+      const ok = !!(l.dataPermuta && (l.solicitante || idArquivoDrive(l.pdf)));
       if (!ok) res.ignoradas++;
       return ok;
     })
@@ -244,6 +245,36 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
     ? await prisma.efetivo.findMany({ select: { id: true, postoGrad: true, numeroBarra: true, nomeGuerra: true, nome: true } })
     : [];
   for (const x of novas) {
+    /* MESMO PEDIDO, nomes digitados depois: mesma linha, mesmo PDF e mesma
+       data — completa a permuta que já chegou (que pode até já ter sido
+       aprovada), em vez de criar outra. */
+    if (x.linha && idArquivoDrive(x.l.pdf)) {
+      const mesmas = parse(await prisma.$queryRawUnsafe(
+        `SELECT dados FROM permuta_formulario WHERE aba = $1 AND linha = $2`, aba, x.linha))
+        .filter((a) => a.pdf === x.l.pdf && a.dataPermuta === x.l.dataPermuta);
+      if (mesmas.length) {
+        const a = mesmas[0];
+        let mudou = false;
+        const completar = (papel: "solicitante" | "solicitado", texto: string) => {
+          const campoTxt = papel === "solicitante" ? "solicitanteTexto" : "solicitadoTexto";
+          const campoId = papel === "solicitante" ? "solicitanteId" : "solicitadoId";
+          if (!texto || (a as any)[campoTxt] === texto) return;
+          (a as any)[campoTxt] = texto;
+          mudou = true;
+          if (!(a as any)[campoId]) {
+            const c = militarConferido(texto, efetivo);
+            (a as any)[campoId] = c.id;
+            if (c.aviso) a.avisos = [...(a.avisos ?? []), `${papel}: ${c.aviso}`];
+          }
+        };
+        completar("solicitante", x.l.solicitante);
+        completar("solicitado", x.l.solicitado);
+        if (x.l.dataRetorno && !a.dataRetorno) { a.dataRetorno = x.l.dataRetorno; a.ladoRetorno = ladoNovo(x.l.dataRetorno, hoje); mudou = true; }
+        if (mudou) { await gravar(a); res.atualizadas++; }
+        pedirPdf(a);
+        continue;
+      }
+    }
     /* A linha foi EDITADA na planilha (mesma linha, conteúdo novo): a versão
        antiga, se ainda não foi decidida, sai da fila. */
     if (x.linha) {
