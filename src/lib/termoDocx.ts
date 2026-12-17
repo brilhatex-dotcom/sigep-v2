@@ -1,3 +1,4 @@
+import { linhasOficio } from "./linhasOficio";
 import fs from "fs";
 import path from "path";
 import {
@@ -223,21 +224,23 @@ function cabecalhoPMMA() {
 }
 
 export async function gerarOficio(texto: string) {
-  const linhas = texto.split("\n");
-  const corpo = linhas.map((linha, i) => new Paragraph({
-    alignment: i === 0 ? AlignmentType.RIGHT : i >= linhas.length - 2 ? AlignmentType.CENTER : AlignmentType.JUSTIFIED,
-    spacing: { after: 65, line: 300 },
-    children: [i === linhas.length - 2 ? b(linha) : t(linha)],
+  const corpo = linhasOficio(texto).map(l => new Paragraph({
+    alignment: l.alinhamento === "center" ? AlignmentType.CENTER :
+      l.alinhamento === "justify" ? AlignmentType.JUSTIFIED : AlignmentType.LEFT,
+    spacing: { before:l.antes, after:l.depois, line:l.altura },
+    indent: { left:l.esquerda, firstLine:l.recuo },
+    keepNext:l.manter,
+    children: l.campo ? [b(l.campo), t(l.texto.slice(l.campo.length))] : [l.negrito ? b(l.texto) : t(l.texto)],
   }));
   const doc = new Document({
     styles: { default: { document: { run: { font: "Times New Roman", size: 24 } } } },
     sections: [{
-      properties: { page: { margin: { top: 850, bottom: 850, left: 1130, right: 1130 } } },
+      properties: { page: { margin: { top: 850, bottom: 850, left: 1701, right: 1134 } } },
       children: [
         cabecalhoPMMA(),
         pCenter("Rua do Sol, S/N, Cohab, Presidente Dutra-MA, CEP-65.760-000", { size: 16 }),
         pCenter("TELEFAX: (99) 98497-1918 (Permanência) — 18batalhaopmma@gmail.com", { size: 16 }),
-         new Paragraph({ text: "" }), ...corpo,
+         ...corpo,
       ],
     }],
   });
