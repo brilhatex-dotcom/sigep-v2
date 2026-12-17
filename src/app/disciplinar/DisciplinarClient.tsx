@@ -17,7 +17,10 @@ type Registro = {
   id: string; tipo: string; numero: string; encarregado: string; portaria: string;
   dataInstauracao: string; envolvido: string; objeto: string; prazo: string;
   status: string; obs: string; criadoEm: string; criadoPor: string;
+  escrivao: string; testemunhas: string; ofendido: string; especie: string;
 };
+// Manual de Sindicância da PMMA (2022), art. 3º
+const ESPECIES_SINDICANCIA = ["Investigativa", "Acusatória", "Especial", "Apuratória de bravura"];
 const STATUS = ["Em andamento", "Prorrogado", "Concluído", "Arquivado"];
 const STATUS_COR: Record<string, string> = {
   "Em andamento": "#3a2f10;#f3df9d", "Prorrogado": "#12233a;#8fc6ff",
@@ -26,6 +29,7 @@ const STATUS_COR: Record<string, string> = {
 const vazio = (tipo: string): Registro => ({
   id: "", tipo, numero: "", encarregado: "", portaria: "", dataInstauracao: "",
   envolvido: "", objeto: "", prazo: "", status: "Em andamento", obs: "", criadoEm: "", criadoPor: "",
+  escrivao: "", testemunhas: "", ofendido: "", especie: "",
 });
 function brData(iso: string) { return iso && iso.length >= 10 ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : iso || "—"; }
 
@@ -235,6 +239,27 @@ export default function DisciplinarClient({ tipo, tipoLabel, descricao, isAdmin 
             <label className="dsc-col2">Envolvido(s)
               <SeletorEfetivo value={form.envolvido} onChange={(v) => set("envolvido", v)} efetivo={efetivo} placeholder="busque o militar envolvido…" />
             </label>
+            {tipo !== "fatd" && (
+              <label>Escrivão
+                <SeletorEfetivo value={form.escrivao} onChange={(v) => set("escrivao", v)} efetivo={efetivo} placeholder="busque o escrivão…" />
+              </label>
+            )}
+            {tipo === "sindicancia" && (
+              <label>Espécie (Manual, art. 3º)
+                <select value={form.especie} onChange={(e) => set("especie", e.target.value)}>
+                  <option value="">—</option>
+                  {ESPECIES_SINDICANCIA.map((e) => <option key={e} value={e}>{e}</option>)}
+                </select>
+              </label>
+            )}
+            {tipo !== "fatd" && (
+              <label className="dsc-col2">Ofendido / denunciante<input value={form.ofendido} onChange={(e) => set("ofendido", e.target.value)} placeholder="quem fez a denúncia ou foi ofendido (se houver)" /></label>
+            )}
+            {tipo !== "fatd" && (
+              <label className="dsc-col2">Testemunhas / ouvidos (uma por linha)
+                <textarea rows={3} value={form.testemunhas} onChange={(e) => set("testemunhas", e.target.value)} placeholder={"Sd PM 338/22 Fulano\nCivil Maria da Silva"} />
+              </label>
+            )}
             <label className="dsc-col2">Objeto / resumo<textarea rows={2} value={form.objeto} onChange={(e) => set("objeto", e.target.value)} placeholder="fato apurado" /></label>
             <label className="dsc-col2">Observações<textarea rows={2} value={form.obs} onChange={(e) => set("obs", e.target.value)} /></label>
           </div>
@@ -286,6 +311,10 @@ export default function DisciplinarClient({ tipo, tipoLabel, descricao, isAdmin 
               <div className="dsc-linhas">
                 {r.encarregado && <div><b>Encarregado:</b> {r.encarregado}</div>}
                 {r.envolvido && <div><b>Envolvido:</b> {r.envolvido}</div>}
+                {r.escrivao && <div><b>Escrivão:</b> {r.escrivao}</div>}
+                {r.especie && <div><b>Espécie:</b> {r.especie}</div>}
+                {r.ofendido && <div><b>Ofendido/denunciante:</b> {r.ofendido}</div>}
+                {r.testemunhas && <div><b>Testemunhas:</b> {r.testemunhas.split("\n").join(" · ")}</div>}
                 {tipo !== "fatd" && r.portaria && <div><b>Portaria:</b> {r.portaria}</div>}
                 {(r.dataInstauracao || r.prazo) && <div><b>Instaurado:</b> {brData(r.dataInstauracao)}{r.prazo ? ` · Prazo: ${brData(r.prazo)}` : ""}</div>}
                 {r.objeto && <div className="dsc-obj"><b>Objeto:</b> {r.objeto}</div>}

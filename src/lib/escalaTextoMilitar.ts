@@ -48,7 +48,7 @@ const PALAVRAS_POSTO = new Set([
   "tc", "cel", "coronel", "pm", "n", "no", "nr", "num", "cmt", "subcmt", "adm",
 ]);
 
-function guerraDoTexto(t: string): string {
+export function guerraDoTexto(t: string): string {
   return norm(t).split(" ")
     .filter((w) => w && !/\d/.test(w) && !PALAVRAS_POSTO.has(w) && !/^qo[a-z]{0,3}$/.test(w))
     .join(" ");
