@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { temAcessoDisciplinar } from "@/lib/disciplinarAcesso";
 import { listar, criar, atualizar, remover } from "@/lib/disciplinarDb";
 
 export const dynamic = "force-dynamic";
@@ -15,14 +16,11 @@ export const dynamic = "force-dynamic";
    PUT ?id=...    -> atualiza (admin)  DELETE ?id=... -> remove (admin)
    ========================================================================= */
 
-function ehAdmin(perfil?: string | null): boolean {
-  const p = (perfil || "").toLowerCase();
-  return p !== "" && p !== "policial";
-}
 
 export async function GET(req: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
+  if (!(await temAcessoDisciplinar(session.user as any))) return NextResponse.json({ error: "Sem acesso ao Disciplinar" }, { status: 403 });
   const tipo = new URL(req.url).searchParams.get("tipo") || "";
   try {
     const itens = await listar(tipo || undefined);
@@ -36,7 +34,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
-  if (!ehAdmin((session.user as any).perfil)) return NextResponse.json({ error: "Apenas o admin" }, { status: 403 });
+  if (!(await temAcessoDisciplinar(session.user as any))) return NextResponse.json({ error: "Sem acesso ao Disciplinar" }, { status: 403 });
   try {
     const b = await req.json();
     const quem = String((session.user as any).name || (session.user as any).login || "—");
@@ -51,7 +49,7 @@ export async function POST(req: Request) {
 export async function PUT(req: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
-  if (!ehAdmin((session.user as any).perfil)) return NextResponse.json({ error: "Apenas o admin" }, { status: 403 });
+  if (!(await temAcessoDisciplinar(session.user as any))) return NextResponse.json({ error: "Sem acesso ao Disciplinar" }, { status: 403 });
   const id = new URL(req.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "id obrigatorio" }, { status: 400 });
   try {
@@ -68,7 +66,7 @@ export async function PUT(req: Request) {
 export async function DELETE(req: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
-  if (!ehAdmin((session.user as any).perfil)) return NextResponse.json({ error: "Apenas o admin" }, { status: 403 });
+  if (!(await temAcessoDisciplinar(session.user as any))) return NextResponse.json({ error: "Sem acesso ao Disciplinar" }, { status: 403 });
   const id = new URL(req.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "id obrigatorio" }, { status: 400 });
   try {

@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { usuarioDisciplinar } from "@/lib/disciplinarAcesso";
 import { buscar, confirmarEnvio, excluir, listarPasta, prepararEnvio, resumo } from "@/lib/acervoDisciplinarDb";
 
 export const dynamic = "force-dynamic";
 
-/* ACERVO DISCIPLINAR — só admin.
+/* ACERVO DISCIPLINAR — só quem tem acesso ao Disciplinar (lib/disciplinarAcesso).
    GET  ?pasta=<caminho>         → subpastas + arquivos da pasta (+ resumo na raiz)
    GET  ?q=<busca>               → arquivos achados
    POST { acao: "preparar", itens: [{ caminho, tamanho, tipo }] } → o que enviar (URL assinada) e o que pular
@@ -13,10 +12,7 @@ export const dynamic = "force-dynamic";
    DELETE ?id=<id>                                                  → exclui o arquivo */
 
 async function admin(): Promise<string | null> {
-  const s = await getServerSession(authOptions);
-  const u = s?.user as any;
-  if (!u || String(u.perfil ?? "").toLowerCase() !== "admin") return null;
-  return String(u.name || u.login || "admin");
+  return (await usuarioDisciplinar())?.nome ?? null;
 }
 
 export async function GET(req: Request) {

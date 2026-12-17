@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { temAcessoDisciplinar } from "@/lib/disciplinarAcesso";
 import { obterOuAtribuirNumero } from "@/lib/disciplinarDb";
 
 export const dynamic = "force-dynamic";
@@ -10,15 +11,11 @@ export const dynamic = "force-dynamic";
 
 const PECAS = ["instauracao", "prorrogacao", "escrivao"];
 
-function ehAdmin(perfil?: string | null): boolean {
-  const p = (perfil || "").toLowerCase();
-  return p !== "" && p !== "policial";
-}
 
 export async function POST(req: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
-  if (!ehAdmin((session.user as any).perfil)) return NextResponse.json({ error: "Apenas o admin" }, { status: 403 });
+  if (!(await temAcessoDisciplinar(session.user as any))) return NextResponse.json({ error: "Sem acesso ao Disciplinar" }, { status: 403 });
   try {
     const b = await req.json();
     const id = String(b?.id || "");

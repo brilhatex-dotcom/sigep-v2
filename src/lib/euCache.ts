@@ -10,6 +10,7 @@ export type DadosEu = {
   nomeExibicao?: string;
   lugar?: { noId: string; rotulo: string } | null;
   livroGraduado?: boolean;
+  disciplinar?: boolean;
 };
 
 const VALIDADE_MS = 5 * 60_000;

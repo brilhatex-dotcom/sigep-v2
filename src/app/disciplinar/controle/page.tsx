@@ -1,13 +1,13 @@
-import { exigirAdmin } from "@/lib/guard";
+import { exigirDisciplinar } from "@/lib/disciplinarAcesso";
 import AppShell from "@/components/AppShell";
 import ControleProcedimentosClient from "@/components/ControleProcedimentosClient";
 
 export const dynamic = "force-dynamic";
 
 /* CONTROLE DE PROCEDIMENTOS — rodízio dos encarregados, procedimentos do ano
-   e participações de cada pessoa. Só admin. */
+   e participações de cada pessoa. Só quem tem acesso ao Disciplinar. */
 export default async function ControleProcedimentosPage() {
-  const session = await exigirAdmin();
+  const session = await exigirDisciplinar();
   return (
     <AppShell userName={session.user.name ?? ""} perfil={session.user.perfil}>
       <div className="mx-auto max-w-6xl">

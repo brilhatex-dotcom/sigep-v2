@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { exigirAdmin } from "@/lib/guard";
+import { exigirDisciplinar } from "@/lib/disciplinarAcesso";
 import AppShell from "@/components/AppShell";
 import DisciplinarClient from "../DisciplinarClient";
 
@@ -13,10 +13,10 @@ const TIPOS: Record<string, { label: string; descricao: string }> = {
 };
 
 export default async function DisciplinarPage({ params }: { params: { tipo: string } }) {
-  const session = await exigirAdmin();
+  const session = await exigirDisciplinar();
   const info = TIPOS[params.tipo];
   if (!info) redirect("/disciplinar/fatd");
-  const isAdmin = (session.user.perfil ?? "").toLowerCase() === "admin";
+  const isAdmin = true; // quem entra aqui pode cadastrar e editar (lib/disciplinarAcesso)
 
   return (
     <AppShell userName={session.user.name ?? ""} perfil={session.user.perfil}>
