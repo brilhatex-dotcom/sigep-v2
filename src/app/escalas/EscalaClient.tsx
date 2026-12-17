@@ -108,6 +108,9 @@ type Escala = {
   joeRows?: JoeEscalaLinha[];
   // Observação/nota livre no rodapé (opcional; só aparece/imprime se preenchida).
   observacao?: string;
+  /* IDs que o quadro por equipes põe neste dia, mas que o escalante tirou de
+     propósito: o aviso "falta na folha" não volta a falar deles neste dia. */
+  quadroIgnorados?: string[];
   // Observação POR SEÇÃO: sai numa linha fina logo abaixo do bloco a que se
   // refere (ex.: uma nota da Rádio Patrulha fica embaixo da Rádio Patrulha).
   // Só ocupa espaço quando preenchida — a folha continua cabendo numa página.
@@ -3025,6 +3028,67 @@ export default function EscalaClient() {
     return nomes;
   }, [e, data, cadEff.afastamentos, nameToId]);
 
+  /* QUEM FALTA NA FOLHA: o quadro por equipes (equipe do dia) põe o militar
+     neste dia, mas a folha SALVA não tem o nome dele em lugar nenhum. Acontece
+     quando o dia foi salvo ANTES de o militar entrar no quadro (ex.: ao aprovar
+     uma permuta, ao mexer no mapa) — o preenchimento automático só completa
+     vagas VAZIAS, para não desfazer o que o escalante editou. O mapa mensal
+     mostra o quadro; a folha mostra o que foi salvo; aqui as duas são
+     conferidas e a diferença aparece, com o botão para incluir. */
+  const faltandoQuadro = useMemo(() => {
+    const salvo = escalas[data];
+    // só de hoje em diante: dia que já passou é registro, não se mexe nele
+    if (!salvo || data < toISO(new Date()) || e.tipo === "extraordinaria" || e.tipo === "joe") return [] as { id: string; nome: string; campo: string; ocupante: string }[];
+    const base = novaEscala(data, cadEff, nomeDe);
+    const naFolha = new Set<string>();
+    const marca = (sl?: Slot | null) => {
+      for (const v of [sl?.titular, sl?.permuta]) {
+        const n = semTags(String(v || "")).trim();
+        if (n) naFolha.add(idDe(n));
+      }
+    };
+    marca(e.cpuDeDia); marca(e.rpAdjunto); marca(e.rpMotorista); marca(e.ftGraduado); marca(e.ftMotorista);
+    for (const lista of [e.ftPatrulheiro, e.guardaPermanente, e.rpPatrulheiro, e.inteligencia, e.rotemMilitares]) asSlots(lista).forEach(marca);
+    const x = e.expediente;
+    if (x) {
+      marca(s2(x.cmt)); marca(s2(x.subcmt));
+      for (const lista of [x.cmtFt, x.subcmtFt, x.adm, x.p1, x.p3, x.p4, x.rondaEscolar, x.patrulha]) asSlots(lista).forEach(marca);
+    }
+    const ign = new Set(e.quadroIgnorados || []);
+    const out: { id: string; nome: string; campo: string; ocupante: string }[] = [];
+    const CAMPOS: (keyof Escala)[] = ["ftGraduado", "ftMotorista", "ftPatrulheiro", "rpAdjunto", "rpMotorista", "rpPatrulheiro", "guardaPermanente", "inteligencia", "rotemMilitares"];
+    for (const k of CAMPOS) {
+      for (const sl of asSlots((base as any)[k])) {
+        const nome = semTags(sl?.titular || "").trim();
+        if (!nome) continue;
+        const id = idDe(nome);
+        if (naFolha.has(id) || ign.has(id) || out.some((o) => o.id === id)) continue;
+        const vaga = (e as any)[k];
+        const ocupante = Array.isArray(vaga) ? "" : semTags(vaga?.titular || "").trim();
+        out.push({ id, nome, campo: String(k), ocupante });
+      }
+    }
+    return out;
+  }, [escalas, data, e, cadEff, nomeDe, idDe]);
+  const ROTULO_CAMPO: Record<string, string> = {
+    ftGraduado: "FT · Graduado", ftMotorista: "FT · Motorista", ftPatrulheiro: "FT · Patrulheiro",
+    rpAdjunto: "RP · Adjunto", rpMotorista: "RP · Motorista", rpPatrulheiro: "RP · Patrulheiro",
+    guardaPermanente: "Permanência", inteligencia: "Inteligência", rotemMilitares: "ROTEM",
+  };
+  const incluirDoQuadro = (f: { nome: string; campo: string }) => editE((d) => {
+    const k = f.campo as keyof Escala;
+    const v = (d as any)[k];
+    if (Array.isArray(v) || k === "ftPatrulheiro") {
+      const preenchidos = asSlots(v).filter((sl) => semTags(sl?.titular || "").trim());
+      (d as any)[k] = [...preenchidos, s(f.nome)];
+    } else if (!semTags(v?.titular || "").trim()) {
+      (d as any)[k] = s(f.nome);
+    }
+  });
+  const ignorarDoQuadro = (id: string) => editE((d) => {
+    d.quadroIgnorados = Array.from(new Set([...(d.quadroIgnorados || []), id]));
+  });
+
   const fimDeSemana = ehFimDeSemana(data);
   const ehExtra = e.tipo === "extraordinaria";
   const ehJoe = e.tipo === "joe";
@@ -3193,6 +3257,11 @@ export default function EscalaClient() {
               ⚠ {conflitosDoDia.length} conflito{conflitosDoDia.length > 1 ? "s" : ""} na folha
             </span>
           )}
+          {faltandoQuadro.length > 0 && (
+            <span className="st-chip falta" title="O quadro por equipes põe estes militares neste dia, mas a folha salva não tem o nome deles. Veja a lista abaixo.">
+              ⚠ {faltandoQuadro.length} do quadro fora da folha
+            </span>
+          )}
           {jmsNaFolha.length > 0 && (
             <span className="st-chip jms"
               title={jmsNaFolha.map((n) => `${n}: ${textoJms(jmsPorNome(n))}`).join("\n") + "\n\nSó aparece aqui: a escala impressa sai normal."}>
@@ -3201,6 +3270,24 @@ export default function EscalaClient() {
           )}
         </div>
       </div>
+
+      {faltandoQuadro.length > 0 && (
+        <div className="no-print falta-quadro" role="status">
+          <b>⚠ No quadro por equipes, a equipe deste dia tem {faltandoQuadro.length === 1 ? "um militar que não está" : `${faltandoQuadro.length} militares que não estão`} nesta folha:</b>
+          <span className="fq-ajuda">
+            O dia foi salvo antes de o militar entrar no quadro, e o SIGEP não muda sozinho uma folha que já tem nomes. Inclua, ou marque que ele saiu de propósito.
+          </span>
+          {faltandoQuadro.map((f) => (
+            <div key={f.id + f.campo} className="fq-linha">
+              <span><b>{f.nome}</b> · {ROTULO_CAMPO[f.campo] || f.campo}{f.ocupante ? <> — vaga ocupada por {f.ocupante}</> : null}</span>
+              <span className="fq-btns">
+                {!f.ocupante && <button onClick={() => incluirDoQuadro(f)}>+ Incluir na folha</button>}
+                <button className="sec" onClick={() => ignorarDoQuadro(f.id)} title="Não avisar mais deste militar neste dia">Saiu de propósito</button>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Aviso de carga/gravação. Fica no topo, em vermelho e sem sumir
           sozinho: se a tela não é a escala de verdade, o P/1 precisa saber
@@ -3665,6 +3752,13 @@ const CSS = `
 .st-chip.ok{ background:#10301f; color:#9fe6bd; border-color:#235b3c; }
 .st-chip.auto{ background:#16243a; color:#9fb0c7; border-color:#2b3f63; }
 .st-chip.conf{ background:#3a1414; color:#ffb3b3; border-color:#7a1f1f; font-weight:600; cursor:help; }
+.st-chip.falta{ background:#3a2a0c; color:#fcd34d; border-color:#92400e; font-weight:600; cursor:help; }
+.falta-quadro{ display:flex; flex-direction:column; gap:6px; margin:0 0 10px; padding:10px 12px; border-radius:10px; border:1px solid #b45309; background:#2a1d08; color:#fde68a; font-size:13px; }
+.falta-quadro .fq-ajuda{ color:#e7c98a; font-size:12px; }
+.falta-quadro .fq-linha{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:6px 8px; border-radius:8px; background:#1f1606; }
+.falta-quadro .fq-btns{ display:flex; gap:6px; }
+.falta-quadro button{ background:#D4AF37; color:#1a1200; border:none; border-radius:6px; padding:5px 10px; font-size:12px; font-weight:700; cursor:pointer; }
+.falta-quadro button.sec{ background:transparent; color:#fcd34d; border:1px solid #92400e; font-weight:600; }
 .st-chip.jms{ background:#3b1230; color:#f9a8d4; border-color:#9d174d; font-weight:600; cursor:help; }
 
 .btn{ background:#16243a; color:#E8EEF6; border:1px solid #2b3f63; border-radius:8px; padding:8px 12px; font-size:13px; cursor:pointer; }
