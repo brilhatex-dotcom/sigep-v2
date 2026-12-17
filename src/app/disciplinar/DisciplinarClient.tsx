@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import OficioSind, { type ModeloOficio } from "@/components/OficioSind";
 import FatdDoc, { type FatdRegistro } from "@/components/FatdDoc";
 import PortariaDoc, { type PortariaRegistro, type PortariaModelo } from "@/components/PortariaDoc";
 import TermoDoc, { type TermoRegistro, type TermoModelo, TERMO_LABEL } from "@/components/TermoDoc";
@@ -115,6 +116,7 @@ export default function DisciplinarClient({ tipo, tipoLabel, descricao, isAdmin 
   const [fCit, setFCit] = useState("");
   const [peca, setPeca] = useState<FatdRegistro | null>(null);
   const [portaria, setPortaria] = useState<{ reg: PortariaRegistro; modelo: PortariaModelo; numeroAuto: string } | null>(null);
+  const [oficio, setOficio] = useState<{reg: TermoRegistro; modelo: ModeloOficio} | null>(null);
   const [termoDoc, setTermoDoc] = useState<{ reg: TermoRegistro; modelo: TermoModelo } | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
 
@@ -394,7 +396,11 @@ export default function DisciplinarClient({ tipo, tipoLabel, descricao, isAdmin 
                     <span className="dsc-menu-wrap" onClick={(e) => e.stopPropagation()}>
                       <button className="peca" onClick={() => setMenuId((m) => (m === r.id ? null : r.id))} title="Gerar peças (PDF/Word)">📄 Peças ▾</button>
                       {menuId === r.id && (
-                        <div className="dsc-menu">
+                        <div className="dsc-menu" style={{maxHeight:"55vh",overflowY:"auto"}}>
+                          {tipo === "sindicancia" && <>
+                            <button onClick={() => { setOficio({reg:r, modelo:"solicitacao"}); setMenuId(null); }}>Ofício de solicitação de apresentação</button>
+                            <button onClick={() => { setOficio({reg:r, modelo:"apresentacao"}); setMenuId(null); }}>Ofício de apresentação</button>
+                          </>}
                           <button onClick={() => abrirPortaria(r, "instauracao")}>Portaria de instauração</button>
                           <button onClick={() => abrirPortaria(r, "prorrogacao")}>Portaria de prorrogação de prazo</button>
                           {(tipo === "ipm" || tipo === "sindicancia") && (
@@ -473,6 +479,7 @@ export default function DisciplinarClient({ tipo, tipoLabel, descricao, isAdmin 
 
       {peca && <FatdDoc reg={peca} mil={dadosDocFatd(peca.envolvido, efetivo)} enc={dadosDocFatd(peca.encarregado || chefeP1, efetivo)} chefeP1={chefeP1} comandante={comandante} onFechar={() => setPeca(null)} />}
       {portaria && <PortariaDoc reg={portaria.reg} comandante={comandante} modelo={portaria.modelo} numeroAuto={portaria.numeroAuto} onFechar={() => setPortaria(null)} />}
+      {oficio && <OficioSind {...oficio} comandante={comandante} fechar={() => setOficio(null)} />}
       {termoDoc && <TermoDoc reg={termoDoc.reg} modelo={termoDoc.modelo} comandante={comandante} onFechar={() => setTermoDoc(null)} />}
     </div>
   );
