@@ -77,23 +77,7 @@ export async function gerarTermoDocx(reg: TermoReg, modelo: TermoModelo, chefes:
   const numRef = (reg.portaria || "").replace(/port(aria)?\.?\s*/i, "").trim() || (reg.numero || "").trim() || `______/${ANO}`;
   const dataExt = `Aos ______ dias do mês de ____________________ do ano de ${ANO}, nesta cidade de Presidente Dutra, Estado do Maranhão, na sede do 18º Batalhão de Polícia Militar,`;
 
-  const imgPmma = imagem("brasoes/pmma-190.jpg", 26, 22);
-  const imgMa = imagem("brasoes/armas-ma.png", 16, 16);
-  const imgBpm = imagem("brasoes/brasao-18bpm.png", 22, 22);
-  const org = [
-    "ESTADO DO MARANHÃO", "SECRETARIA DE ESTADO DA SEGURANÇA PÚBLICA",
-    "POLÍCIA MILITAR DO MARANHÃO", "COMANDO DO POLICIAMENTO DE ÁREA I/2",
-    "18º BATALHÃO DE POLÍCIA MILITAR",
-  ].map((x) => pCenter(x, { bold: true, size: 22 }));
-  const cabecalho = new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE }, borders: SEM_BORDA,
-    rows: [new TableRow({ children: [
-      new TableCell({ width: { size: 24, type: WidthType.PERCENTAGE }, borders: SEM_BORDA, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: imgPmma ? [imgPmma] : [] })] }),
-      new TableCell({ width: { size: 52, type: WidthType.PERCENTAGE }, borders: SEM_BORDA, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: imgMa ? [imgMa] : [] }), ...org] }),
-      new TableCell({ width: { size: 24, type: WidthType.PERCENTAGE }, borders: SEM_BORDA, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: imgBpm ? [imgBpm] : [] })] }),
-    ] })],
-  });
-
+  const cabecalho = cabecalhoPMMA();
   const epigrafe = pCenter(`${proc} · Portaria nº ${numRef}${reg.objeto?.trim() ? ` — apuração de: ${reg.objeto}` : ""}`, { size: 18 });
 
   let corpo: Paragraph[] = [];
@@ -210,6 +194,50 @@ export async function gerarTermoDocx(reg: TermoReg, modelo: TermoModelo, chefes:
         pCenter("Rua do Sol, S/N, Cohab, Presidente Dutra-MA, CEP-65.760-000", { size: 16 }),
         pCenter("TELEFAX: (99) 98497-1918 (Permanência) — 18batalhaopmma@gmail.com", { size: 16 }),
         epigrafe, new Paragraph({ text: "" }), ...corpo,
+      ],
+    }],
+  });
+
+  return Packer.toBuffer(doc);
+}
+
+function cabecalhoPMMA() {
+  const imgPmma = imagem("brasoes/pmma-190.jpg", 26, 22);
+  const imgMa = imagem("brasoes/armas-ma.png", 16, 16);
+  const imgBpm = imagem("brasoes/brasao-18bpm.png", 22, 22);
+  const org = [
+    "ESTADO DO MARANHÃO", "SECRETARIA DE ESTADO DA SEGURANÇA PÚBLICA",
+    "POLÍCIA MILITAR DO MARANHÃO", "COMANDO DO POLICIAMENTO DE ÁREA I/2",
+    "18º BATALHÃO DE POLÍCIA MILITAR",
+  ].map((x) => pCenter(x, { bold: true, size: 22 }));
+  const cabecalho = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE }, borders: SEM_BORDA,
+    rows: [new TableRow({ children: [
+      new TableCell({ width: { size: 24, type: WidthType.PERCENTAGE }, borders: SEM_BORDA, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: imgPmma ? [imgPmma] : [] })] }),
+      new TableCell({ width: { size: 52, type: WidthType.PERCENTAGE }, borders: SEM_BORDA, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: imgMa ? [imgMa] : [] }), ...org] }),
+      new TableCell({ width: { size: 24, type: WidthType.PERCENTAGE }, borders: SEM_BORDA, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: imgBpm ? [imgBpm] : [] })] }),
+    ] })],
+  });
+
+  return cabecalho;
+}
+
+export async function gerarOficio(texto: string) {
+  const linhas = texto.split("\n");
+  const corpo = linhas.map((linha, i) => new Paragraph({
+    alignment: i === 0 ? AlignmentType.RIGHT : i >= linhas.length - 2 ? AlignmentType.CENTER : AlignmentType.JUSTIFIED,
+    spacing: { after: 65, line: 300 },
+    children: [i === linhas.length - 2 ? b(linha) : t(linha)],
+  }));
+  const doc = new Document({
+    styles: { default: { document: { run: { font: "Times New Roman", size: 24 } } } },
+    sections: [{
+      properties: { page: { margin: { top: 850, bottom: 850, left: 1130, right: 1130 } } },
+      children: [
+        cabecalhoPMMA(),
+        pCenter("Rua do Sol, S/N, Cohab, Presidente Dutra-MA, CEP-65.760-000", { size: 16 }),
+        pCenter("TELEFAX: (99) 98497-1918 (Permanência) — 18batalhaopmma@gmail.com", { size: 16 }),
+         new Paragraph({ text: "" }), ...corpo,
       ],
     }],
   });
