@@ -199,6 +199,15 @@ export async function obterOuAtribuirNumero(id: string, peca: string): Promise<s
   return numero;
 }
 
+/* Chave para comparar números: "1/2021", "001/2021" e "001/2021 – 18º BPM" são o mesmo. */
+export function chaveNumero(numero: string): string {
+  const t = String(numero || "").trim().toLowerCase();
+  const m = /(\d+)\s*[\/.-]\s*(\d{4}|\d{2})(?!\d)/.exec(t);
+  if (!m) return t;
+  const ano = m[2].length === 2 ? `20${m[2]}` : m[2];
+  return `${Number(m[1])}/${ano}`;
+}
+
 /* Importa em lote (histórico). Pula os que já existem com o MESMO tipo+número,
    para poder colar de novo sem duplicar. Devolve quantos entraram/pularam. */
 export async function importar(tipo: string, itens: any[], criadoPor: string): Promise<{ criados: number; pulados: number }> {
@@ -206,12 +215,12 @@ export async function importar(tipo: string, itens: any[], criadoPor: string): P
   const TIPOS = ["fatd", "sindicancia", "ips", "ipm"];
   const t = TIPOS.includes(tipo) ? tipo : "fatd";
   const existentes: any[] = await prisma.$queryRawUnsafe(`SELECT numero FROM disciplinar_procedimento WHERE tipo = $1`, t);
-  const vistos = new Set(existentes.map((r) => (r.numero || "").trim().toLowerCase()).filter(Boolean));
+  const vistos = new Set(existentes.map((r) => chaveNumero(r.numero)).filter(Boolean));
   let criados = 0, pulados = 0;
   for (const it of Array.isArray(itens) ? itens : []) {
     const reg = normaliza({ ...it, tipo: t });
     reg.criadoPor = criadoPor || "importação";
-    const chave = reg.numero.trim().toLowerCase();
+    const chave = chaveNumero(reg.numero);
     if (!reg.numero && !reg.envolvido && !reg.objeto) continue; // linha vazia
     if (chave && vistos.has(chave)) { pulados++; continue; }
     await inserir(reg);

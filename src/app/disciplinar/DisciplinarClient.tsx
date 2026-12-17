@@ -7,6 +7,7 @@ import TermoDoc, { type TermoRegistro, type TermoModelo, TERMO_LABEL } from "@/c
 import SeletorEfetivo, { type MilitarLite, refMilitar } from "@/components/SeletorEfetivo";
 import { dadosDoTexto } from "@/lib/refMilitar";
 import { avisar, confirmar } from "@/components/Avisos";
+import PassoAPassoDisciplinar from "@/components/PassoAPassoDisciplinar";
 
 /* Modulo Disciplinar (FATD / Sindicancia / IPS / IPM). Para cada tipo:
    uma AREA DE CONTROLE no topo (criar novo + ver os passados) com os campos de
@@ -20,6 +21,7 @@ type Registro = {
   escrivao: string; testemunhas: string; ofendido: string; especie: string;
 };
 // Manual de Sindicância da PMMA (2022), art. 3º
+const MESES_CURTOS = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
 const ESPECIES_SINDICANCIA = ["Investigativa", "Acusatória", "Especial", "Apuratória de bravura"];
 const STATUS = ["Em andamento", "Prorrogado", "Concluído", "Arquivado"];
 const STATUS_COR: Record<string, string> = {
@@ -62,7 +64,30 @@ function dataParaISO(v: string): string {
 }
 // Parseia o texto colado (Excel = TAB; aceita ; também). Colunas por posição:
 // Número | Envolvido | Objeto | Encarregado | Portaria | Data | Status
-function parseImport(texto: string, statusPadrao: string) {
+// Também aceita o arquivo do levantamento (JSON): uma lista de procedimentos,
+// cada um com "tipo" — só entram os do tipo desta aba.
+const CAMPOS_JSON = ["numero", "envolvido", "objeto", "encarregado", "portaria", "dataInstauracao", "status", "obs", "escrivao", "testemunhas", "ofendido", "especie", "prazo"];
+function parseJson(texto: string, tipo: string, statusPadrao: string): any[] | null {
+  const t = texto.trim();
+  if (!t.startsWith("[") && !t.startsWith("{")) return null;
+  try {
+    const bruto = JSON.parse(t);
+    const lista: any[] = Array.isArray(bruto) ? bruto : Array.isArray(bruto?.procedimentos) ? bruto.procedimentos : [];
+    return lista
+      .filter((x) => x && typeof x === "object" && (!x.tipo || String(x.tipo) === tipo))
+      .map((x) => {
+        const o: any = {};
+        for (const c of CAMPOS_JSON) o[c] = String(x[c] ?? "").trim();
+        o.dataInstauracao = dataParaISO(o.dataInstauracao);
+        o.status = o.status || statusPadrao;
+        return o;
+      })
+      .filter((o) => o.numero || o.envolvido || o.objeto);
+  } catch { return []; }
+}
+function parseImport(texto: string, statusPadrao: string, tipo = "") {
+  const json = parseJson(texto, tipo, statusPadrao);
+  if (json) return json;
   return texto.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((linha) => {
     const c = linha.includes("\t") ? linha.split("\t") : linha.split(";");
     const g = (i: number) => (c[i] || "").trim();
@@ -82,6 +107,12 @@ export default function DisciplinarClient({ tipo, tipoLabel, descricao, isAdmin 
   const [form, setForm] = useState<Registro | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [filtro, setFiltro] = useState("");
+  const [fAno, setFAno] = useState("");
+  const [fMes, setFMes] = useState(0);
+  const [fPres, setFPres] = useState("");
+  const [fEsc, setFEsc] = useState("");
+  const [fPol, setFPol] = useState("");
+  const [fCit, setFCit] = useState("");
   const [peca, setPeca] = useState<FatdRegistro | null>(null);
   const [portaria, setPortaria] = useState<{ reg: PortariaRegistro; modelo: PortariaModelo; numeroAuto: string } | null>(null);
   const [termoDoc, setTermoDoc] = useState<{ reg: TermoRegistro; modelo: TermoModelo } | null>(null);
@@ -158,7 +189,13 @@ export default function DisciplinarClient({ tipo, tipoLabel, descricao, isAdmin 
     } catch { setPortaria({ reg: { ...r, tipo }, modelo, numeroAuto: "" }); }
   };
 
-  const previaImport = parseImport(impTexto, impStatus);
+  const previaImport = parseImport(impTexto, impStatus, tipo);
+  const lerArquivoImport = (f: File | undefined) => {
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => { setImpTexto(String(r.result || "")); setImpMsg(null); };
+    r.readAsText(f, "utf-8");
+  };
   const importar = async () => {
     if (previaImport.length === 0) { setImpMsg("Cole ao menos uma linha."); return; }
     setImportando(true); setImpMsg(null);
@@ -176,9 +213,32 @@ export default function DisciplinarClient({ tipo, tipoLabel, descricao, isAdmin 
   };
 
   const termo = filtro.trim().toLowerCase();
-  const visiveis = termo
-    ? itens.filter((r) => `${r.numero} ${r.encarregado} ${r.envolvido} ${r.objeto} ${r.status}`.toLowerCase().includes(termo))
-    : itens;
+  // filtros do topo: ano, mês, presidente/encarregado, escrivão, policial, citado
+  const anoDe = (r: Registro): string => {
+    if (/^\d{4}/.test(r.dataInstauracao)) return r.dataInstauracao.slice(0, 4);
+    const m = /[\/-](\d{4}|\d{2})\s*$/.exec(r.numero || "");
+    return m ? (m[1].length === 2 ? `20${m[1]}` : m[1]) : "";
+  };
+  const mesDe = (r: Registro): number => (/^\d{4}-\d{2}/.test(r.dataInstauracao) ? Number(r.dataInstauracao.slice(5, 7)) : 0);
+  const citadosDe = (r: Registro): string[] => [...(r.testemunhas || "").split("\n"), r.ofendido].map((x) => (x || "").trim()).filter(Boolean);
+  const distintos = (lista: string[]) => Array.from(new Set(lista.map((x) => x.trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const opAnos = Array.from(new Set(itens.map(anoDe).filter(Boolean))).sort().reverse();
+  const opPresidentes = distintos(itens.map((r) => r.encarregado));
+  const opEscrivaes = distintos(itens.map((r) => r.escrivao));
+  const opPoliciais = distintos(itens.map((r) => r.envolvido));
+  const opCitados = distintos(itens.flatMap(citadosDe));
+  const visiveis = itens.filter((r) => {
+    if (fAno && anoDe(r) !== fAno) return false;
+    if (fMes && mesDe(r) !== fMes) return false;
+    if (fPres && r.encarregado.trim() !== fPres) return false;
+    if (fEsc && (r.escrivao || "").trim() !== fEsc) return false;
+    if (fPol && r.envolvido.trim() !== fPol) return false;
+    if (fCit && !citadosDe(r).includes(fCit)) return false;
+    if (termo && !`${r.numero} ${r.encarregado} ${r.envolvido} ${r.objeto} ${r.status} ${r.escrivao} ${r.testemunhas} ${r.ofendido}`.toLowerCase().includes(termo)) return false;
+    return true;
+  });
+  const filtrando = !!(fAno || fMes || fPres || fEsc || fPol || fCit || termo);
+  const limparFiltros = () => { setFAno(""); setFMes(0); setFPres(""); setFEsc(""); setFPol(""); setFCit(""); setFiltro(""); };
   const emAndamento = itens.filter((r) => r.status === "Em andamento" || r.status === "Prorrogado").length;
 
   const cor = (s: string) => { const [bg, fg] = (STATUS_COR[s] || "#22262b;#9aa6b2").split(";"); return { background: bg, color: fg }; };
@@ -200,10 +260,56 @@ export default function DisciplinarClient({ tipo, tipoLabel, descricao, isAdmin 
         )}
       </div>
 
+      <PassoAPassoDisciplinar tipo={tipo} />
+
+      <div className="dsc-filtros">
+        <label>Ano
+          <select value={fAno} onChange={(e) => setFAno(e.target.value)}>
+            <option value="">Todos</option>
+            {opAnos.map((a) => <option key={a} value={a}>{a}</option>)}
+          </select>
+        </label>
+        <label>Mês
+          <select value={fMes} onChange={(e) => setFMes(Number(e.target.value))}>
+            <option value={0}>Todos</option>
+            {MESES_CURTOS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+          </select>
+        </label>
+        <label>{tipo === "fatd" ? "Autoridade" : "Presidente / encarregado"}
+          <select value={fPres} onChange={(e) => setFPres(e.target.value)}>
+            <option value="">Todos</option>
+            {opPresidentes.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+        </label>
+        {tipo !== "fatd" && (
+          <label>Escrivão
+            <select value={fEsc} onChange={(e) => setFEsc(e.target.value)}>
+              <option value="">Todos</option>
+              {opEscrivaes.map((x) => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </label>
+        )}
+        <label>Policial envolvido
+          <select value={fPol} onChange={(e) => setFPol(e.target.value)}>
+            <option value="">Todos</option>
+            {opPoliciais.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+        </label>
+        {tipo !== "fatd" && (
+          <label>Citado / testemunha
+            <select value={fCit} onChange={(e) => setFCit(e.target.value)}>
+              <option value="">Todos</option>
+              {opCitados.map((x) => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </label>
+        )}
+        {filtrando && <button className="dsc-limpar" onClick={limparFiltros}>✕ limpar filtros</button>}
+      </div>
+
       <div className="dsc-controle">
-        <div className="dsc-stat"><b>{itens.length}</b> no total</div>
+        <div className="dsc-stat"><b>{filtrando ? `${visiveis.length} de ${itens.length}` : itens.length}</b> {filtrando ? "com os filtros" : "no total"}</div>
         <div className="dsc-stat"><b>{emAndamento}</b> em andamento</div>
-        <input className="dsc-busca" value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Buscar por número, encarregado, envolvido..." />
+        <input className="dsc-busca" value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Buscar por número, nome, objeto..." />
         <button className="dsc-refresh" onClick={carregar} title="Atualizar">⟳</button>
       </div>
 
@@ -337,6 +443,10 @@ export default function DisciplinarClient({ tipo, tipoLabel, descricao, isAdmin 
               Cole direto do Excel/planilha (uma linha por procedimento). As colunas, <b>nesta ordem</b>, separadas por TAB (Excel) ou ponto-e-vírgula:
             </p>
             <div className="dsc-imp-cols">Número&nbsp;•&nbsp;Envolvido&nbsp;•&nbsp;Objeto&nbsp;•&nbsp;Encarregado&nbsp;•&nbsp;Portaria&nbsp;•&nbsp;Data(DD/MM/AAAA)&nbsp;•&nbsp;Status</div>
+            <label className="dsc-imp-arq">
+              📄 Ou escolha o arquivo do levantamento (.json) — entram só os de {tipoLabel}
+              <input type="file" accept=".json,application/json,.txt" onChange={(e) => { lerArquivoImport(e.target.files?.[0]); e.target.value = ""; }} />
+            </label>
             <textarea
               className="dsc-imp-txt" rows={9} value={impTexto}
               onChange={(e) => setImpTexto(e.target.value)}
@@ -348,7 +458,7 @@ export default function DisciplinarClient({ tipo, tipoLabel, descricao, isAdmin 
                   {STATUS.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </label>
-              <span className="dsc-imp-conta">{previaImport.length} linha(s) detectada(s)</span>
+              <span className="dsc-imp-conta">{previaImport.length} {impTexto.trim().startsWith("[") || impTexto.trim().startsWith("{") ? `procedimento(s) de ${tipoLabel} no arquivo` : "linha(s) detectada(s)"}</span>
             </div>
             {impMsg && <div className="dsc-imp-msg">{impMsg}</div>}
             <div className="dsc-form-btns">
@@ -383,6 +493,8 @@ const CSS = `
 .dsc-modal-h button{ background:none; border:none; color:#94a3b8; font-size:16px; cursor:pointer; }
 .dsc-imp-ajuda{ font-size:12.5px; color:#9fb4d4; margin:0 0 8px; }
 .dsc-imp-cols{ font-size:12px; color:#f3df9d; background:#0a1626; border:1px solid #28395a; border-radius:8px; padding:7px 10px; margin-bottom:10px; }
+.dsc-imp-arq{ display:flex; flex-direction:column; gap:6px; margin:0 0 10px; padding:10px 12px; border:1px dashed #D4AF37; border-radius:8px; color:#f3df9d; font-size:12.5px; cursor:pointer; }
+.dsc-imp-arq input{ color:#E8EEF6; font-size:12px; }
 .dsc-imp-txt{ width:100%; box-sizing:border-box; background:#0a1626; color:#E8EEF6; border:1px solid #28395a; border-radius:8px; padding:9px 11px; font-size:12.5px; font-family:ui-monospace,Menlo,Consolas,monospace; resize:vertical; }
 .dsc-imp-linha{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin:10px 0; flex-wrap:wrap; }
 .dsc-imp-linha label{ font-size:12px; color:#94a3b8; display:flex; align-items:center; gap:6px; }
@@ -391,6 +503,10 @@ const CSS = `
 .dsc-imp-msg{ font-size:12.5px; color:#cfe6d6; background:#12351f; border:1px solid #1f5a34; border-radius:8px; padding:8px 10px; margin-bottom:10px; }
 .dsc-controle{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px; padding:10px 12px; background:#0F1B2D; border:1px solid #1d2c44; border-radius:10px; }
 .dsc-stat{ font-size:13px; color:#9fb4d4; } .dsc-stat b{ color:#fff; }
+.dsc-filtros{ display:flex; flex-wrap:wrap; gap:8px 10px; align-items:flex-end; margin:0 0 10px; padding:10px 12px; border:1px solid #1e2f4d; border-radius:12px; background:#0c1a2d; }
+.dsc-filtros label{ display:flex; flex-direction:column; gap:3px; font-size:11px; color:#94A3B8; min-width:130px; flex:1 1 150px; max-width:260px; }
+.dsc-filtros select{ background:#0a1626; color:#E8EEF6; border:1px solid #28395a; border-radius:8px; padding:6px 8px; font-size:12.5px; }
+.dsc-limpar{ background:none; border:1px solid #3a4a66; color:#cdd9ea; border-radius:8px; padding:6px 10px; font-size:12px; cursor:pointer; }
 .dsc-busca{ flex:1; min-width:200px; background:#0a1626; color:#E8EEF6; border:1px solid #28395a; border-radius:8px; padding:7px 10px; font-size:13px; }
 .dsc-refresh{ background:#0a1626; color:#cdd9ea; border:1px solid #28395a; border-radius:8px; width:34px; height:34px; cursor:pointer; font-size:15px; }
 .dsc-refresh:hover{ border-color:#D4AF37; color:#fff; }
