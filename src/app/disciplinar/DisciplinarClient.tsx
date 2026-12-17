@@ -64,7 +64,30 @@ function dataParaISO(v: string): string {
 }
 // Parseia o texto colado (Excel = TAB; aceita ; também). Colunas por posição:
 // Número | Envolvido | Objeto | Encarregado | Portaria | Data | Status
-function parseImport(texto: string, statusPadrao: string) {
+// Também aceita o arquivo do levantamento (JSON): uma lista de procedimentos,
+// cada um com "tipo" — só entram os do tipo desta aba.
+const CAMPOS_JSON = ["numero", "envolvido", "objeto", "encarregado", "portaria", "dataInstauracao", "status", "obs", "escrivao", "testemunhas", "ofendido", "especie", "prazo"];
+function parseJson(texto: string, tipo: string, statusPadrao: string): any[] | null {
+  const t = texto.trim();
+  if (!t.startsWith("[") && !t.startsWith("{")) return null;
+  try {
+    const bruto = JSON.parse(t);
+    const lista: any[] = Array.isArray(bruto) ? bruto : Array.isArray(bruto?.procedimentos) ? bruto.procedimentos : [];
+    return lista
+      .filter((x) => x && typeof x === "object" && (!x.tipo || String(x.tipo) === tipo))
+      .map((x) => {
+        const o: any = {};
+        for (const c of CAMPOS_JSON) o[c] = String(x[c] ?? "").trim();
+        o.dataInstauracao = dataParaISO(o.dataInstauracao);
+        o.status = o.status || statusPadrao;
+        return o;
+      })
+      .filter((o) => o.numero || o.envolvido || o.objeto);
+  } catch { return []; }
+}
+function parseImport(texto: string, statusPadrao: string, tipo = "") {
+  const json = parseJson(texto, tipo, statusPadrao);
+  if (json) return json;
   return texto.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((linha) => {
     const c = linha.includes("\t") ? linha.split("\t") : linha.split(";");
     const g = (i: number) => (c[i] || "").trim();
@@ -166,7 +189,13 @@ export default function DisciplinarClient({ tipo, tipoLabel, descricao, isAdmin 
     } catch { setPortaria({ reg: { ...r, tipo }, modelo, numeroAuto: "" }); }
   };
 
-  const previaImport = parseImport(impTexto, impStatus);
+  const previaImport = parseImport(impTexto, impStatus, tipo);
+  const lerArquivoImport = (f: File | undefined) => {
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => { setImpTexto(String(r.result || "")); setImpMsg(null); };
+    r.readAsText(f, "utf-8");
+  };
   const importar = async () => {
     if (previaImport.length === 0) { setImpMsg("Cole ao menos uma linha."); return; }
     setImportando(true); setImpMsg(null);
@@ -414,6 +443,10 @@ export default function DisciplinarClient({ tipo, tipoLabel, descricao, isAdmin 
               Cole direto do Excel/planilha (uma linha por procedimento). As colunas, <b>nesta ordem</b>, separadas por TAB (Excel) ou ponto-e-vírgula:
             </p>
             <div className="dsc-imp-cols">Número&nbsp;•&nbsp;Envolvido&nbsp;•&nbsp;Objeto&nbsp;•&nbsp;Encarregado&nbsp;•&nbsp;Portaria&nbsp;•&nbsp;Data(DD/MM/AAAA)&nbsp;•&nbsp;Status</div>
+            <label className="dsc-imp-arq">
+              📄 Ou escolha o arquivo do levantamento (.json) — entram só os de {tipoLabel}
+              <input type="file" accept=".json,application/json,.txt" onChange={(e) => { lerArquivoImport(e.target.files?.[0]); e.target.value = ""; }} />
+            </label>
             <textarea
               className="dsc-imp-txt" rows={9} value={impTexto}
               onChange={(e) => setImpTexto(e.target.value)}
@@ -425,7 +458,7 @@ export default function DisciplinarClient({ tipo, tipoLabel, descricao, isAdmin 
                   {STATUS.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </label>
-              <span className="dsc-imp-conta">{previaImport.length} linha(s) detectada(s)</span>
+              <span className="dsc-imp-conta">{previaImport.length} {impTexto.trim().startsWith("[") || impTexto.trim().startsWith("{") ? `procedimento(s) de ${tipoLabel} no arquivo` : "linha(s) detectada(s)"}</span>
             </div>
             {impMsg && <div className="dsc-imp-msg">{impMsg}</div>}
             <div className="dsc-form-btns">
@@ -460,6 +493,8 @@ const CSS = `
 .dsc-modal-h button{ background:none; border:none; color:#94a3b8; font-size:16px; cursor:pointer; }
 .dsc-imp-ajuda{ font-size:12.5px; color:#9fb4d4; margin:0 0 8px; }
 .dsc-imp-cols{ font-size:12px; color:#f3df9d; background:#0a1626; border:1px solid #28395a; border-radius:8px; padding:7px 10px; margin-bottom:10px; }
+.dsc-imp-arq{ display:flex; flex-direction:column; gap:6px; margin:0 0 10px; padding:10px 12px; border:1px dashed #D4AF37; border-radius:8px; color:#f3df9d; font-size:12.5px; cursor:pointer; }
+.dsc-imp-arq input{ color:#E8EEF6; font-size:12px; }
 .dsc-imp-txt{ width:100%; box-sizing:border-box; background:#0a1626; color:#E8EEF6; border:1px solid #28395a; border-radius:8px; padding:9px 11px; font-size:12.5px; font-family:ui-monospace,Menlo,Consolas,monospace; resize:vertical; }
 .dsc-imp-linha{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin:10px 0; flex-wrap:wrap; }
 .dsc-imp-linha label{ font-size:12px; color:#94a3b8; display:flex; align-items:center; gap:6px; }
