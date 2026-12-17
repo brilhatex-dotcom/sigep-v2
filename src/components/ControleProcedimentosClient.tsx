@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Printer, Upload, Search, Loader2, UserSearch, Lightbulb, X } from "lucide-react";
+import { Printer, Upload, Search, Loader2, UserSearch, X } from "lucide-react";
 import { avisar } from "@/components/Avisos";
 import { imprimirElemento } from "@/lib/imprimir";
 
@@ -17,7 +17,7 @@ type Registro = {
 };
 type Mapa = {
   ano: number; anos: number[]; rodizio: Linha[]; totalMes: number[];
-  sugestao: { rotulo: string; total: number; ultimo: string }[]; procedimentos: Registro[];
+  procedimentos: Registro[];
 };
 type Participacao = { papel: string; registro: Registro };
 
@@ -29,7 +29,6 @@ const TIPOS: { id: string; rotulo: string }[] = [
 const ROTULO_TIPO: Record<string, string> = { ipm: "IPM", sindicancia: "Sindicância", ips: "IPS", fatd: "FATD" };
 
 function brData(iso: string) { return iso && iso.length >= 10 ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "—"; }
-function mesAno(m: string) { return /^\d{4}-\d{2}$/.test(m) ? `${MESES[Number(m.slice(5)) - 1]}/${m.slice(0, 4)}` : "nunca"; }
 
 export default function ControleProcedimentosClient() {
   const [ano, setAno] = useState(new Date().getFullYear());
@@ -184,15 +183,6 @@ export default function ControleProcedimentosClient() {
                 </tr>
               </tfoot>
             </table>
-          </div>
-        )}
-        {mapa && mapa.sugestao.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-white/10 px-4 py-3 text-xs text-[#cdd9ea]">
-            <Lightbulb className="h-4 w-4 text-[#D4AF37]" />
-            <span className="font-semibold">Próximos no rodízio (menos procedimentos no ano e mais tempo sem presidir):</span>
-            {mapa.sugestao.map((s) => (
-              <span key={s.rotulo} className="rounded-full bg-white/5 px-2.5 py-1">{s.rotulo} · {s.total} no ano · último: {mesAno(s.ultimo)}</span>
-            ))}
           </div>
         )}
       </section>

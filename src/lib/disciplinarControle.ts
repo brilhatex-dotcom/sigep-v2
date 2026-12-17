@@ -112,7 +112,9 @@ export async function importarControleDocx(buf: Buffer): Promise<{ anos: number[
   return { anos: Array.from(anos).sort(), marcas, pessoas: pessoas.size };
 }
 
-/* ---------------- o mapa ---------------- */
+/* ---------------- o mapa ----------------
+   Só mostra quem presidiu e quantas vezes: a ESCOLHA do próximo encarregado
+   é do P/1 e do Comando — o sistema não sugere ninguém. */
 
 export type ItemMes = { id: string; tipo: string; numero: string; objeto: string; envolvido: string };
 export type LinhaRodizio = {
@@ -174,9 +176,6 @@ export async function mapaDoAno(ano: number, tipos: string[]) {
 
   const rodizio = Array.from(linhas.values()).sort((a, b) => a.rotulo.localeCompare(b.rotulo, "pt-BR"));
   const totalMes = Array.from({ length: 12 }, (_, i) => rodizio.reduce((s, l) => s + l.meses[i].qtd, 0));
-  // sugestão: quem tem menos no ano e está há mais tempo sem presidir
-  const sugestao = [...rodizio].sort((a, b) => a.total - b.total || a.ultimo.localeCompare(b.ultimo)).slice(0, 5)
-    .map((l) => ({ rotulo: l.rotulo, total: l.total, ultimo: l.ultimo }));
 
   const procedimentos = registros
     .map((r) => ({ r, d: mesDe(r.dataInstauracao) }))
@@ -184,7 +183,7 @@ export async function mapaDoAno(ano: number, tipos: string[]) {
     .sort((a, b) => (a.r.dataInstauracao || "").localeCompare(b.r.dataInstauracao || ""))
     .map((x) => x.r);
 
-  return { anos: Array.from(anosSet).sort((a, b) => b - a), rodizio, totalMes, sugestao, procedimentos };
+  return { anos: Array.from(anosSet).sort((a, b) => b - a), rodizio, totalMes, procedimentos };
 }
 
 /* ---------------- participações de uma pessoa ---------------- */
