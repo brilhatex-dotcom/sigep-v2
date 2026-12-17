@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { usuarioDisciplinar } from "@/lib/disciplinarAcesso";
 import { importarControleDocx, mapaDoAno, participacoes } from "@/lib/disciplinarControle";
 
 export const dynamic = "force-dynamic";
 
-/* CONTROLE DE PROCEDIMENTOS — só admin.
+/* CONTROLE DE PROCEDIMENTOS — só quem tem acesso ao Disciplinar.
    GET ?ano=2026&tipos=ipm,sindicancia → rodízio do ano, sugestão, procedimentos do ano
    GET ?pessoa=<texto>                 → participações da pessoa
    POST (multipart, campo "arquivo")   → importa o CONTROLE antigo (.docx) */
@@ -13,8 +12,7 @@ export const dynamic = "force-dynamic";
 const TIPOS = ["ipm", "sindicancia", "ips", "fatd"];
 
 async function ehAdmin(): Promise<boolean> {
-  const s = await getServerSession(authOptions);
-  return String((s?.user as any)?.perfil ?? "").toLowerCase() === "admin";
+  return !!(await usuarioDisciplinar());
 }
 
 export async function GET(req: Request) {

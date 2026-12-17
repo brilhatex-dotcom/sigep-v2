@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { lugarDoUsuario } from "@/lib/lugarUsuario";
 import { temAcessoLivro } from "@/lib/livroGraduadoServidor";
+import { temAcessoDisciplinar } from "@/lib/disciplinarAcesso";
 
 export const dynamic = "force-dynamic";
 
@@ -83,7 +84,11 @@ export async function GET() {
     let livroGraduado = false;
     try { livroGraduado = await temAcessoLivro(session.user as any); } catch {}
 
-    return NextResponse.json({ efetivoId, temFoto, fotoH, nomeExibicao, lugar, livroGraduado });
+    // Disciplinar: só os encargos de comando e do P/1 (lib/disciplinarAcesso)
+    let disciplinar = false;
+    try { disciplinar = await temAcessoDisciplinar(session.user as any); } catch {}
+
+    return NextResponse.json({ efetivoId, temFoto, fotoH, nomeExibicao, lugar, livroGraduado, disciplinar });
   } catch (err) {
     console.error("[GET /api/eu]", err);
     return NextResponse.json({ efetivoId: null, temFoto: false });

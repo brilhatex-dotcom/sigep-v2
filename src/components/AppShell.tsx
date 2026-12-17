@@ -84,6 +84,7 @@ type Item = {
   lugarOk?: boolean;      // liberado também para Cmt/Sargenteante de lugar (escopo da lotação)
   soLugar?: boolean;      // aparece SOMENTE para Cmt/Sargenteante de lugar
   soLivro?: boolean;      // aparece SOMENTE para quem tem acesso ao Livro do Graduado
+  soDisc?: boolean;       // aparece SOMENTE para quem tem acesso ao Disciplinar (encargo)
 };
 /* Cada seção tem um tom próprio. Com 43 itens numa coluna só, tudo no mesmo
    cinza vira uma parede de texto: a cor no ícone dá ao olho um ponto de apoio
@@ -150,12 +151,12 @@ const NAV: Secao[] = [
     titulo: "Disciplinar",
     cor: "#F87171",
     itens: [
-      { rotulo: "FATD", href: "/disciplinar/fatd", Icone: Gavel, disponivel: true, adminOnly: true },
-      { rotulo: "Sindicância", href: "/disciplinar/sindicancia", Icone: Search, disponivel: true, adminOnly: true },
-      { rotulo: "IPS", href: "/disciplinar/ips", Icone: Siren, disponivel: true, adminOnly: true },
-      { rotulo: "IPM", href: "/disciplinar/ipm", Icone: Scale, disponivel: true, adminOnly: true },
-      { rotulo: "Controle", href: "/disciplinar/controle", Icone: LayoutGrid, disponivel: true, adminOnly: true },
-      { rotulo: "Acervo", href: "/disciplinar/acervo", Icone: FolderOpen, disponivel: true, adminOnly: true },
+      { rotulo: "FATD", href: "/disciplinar/fatd", Icone: Gavel, disponivel: true, soDisc: true },
+      { rotulo: "Sindicância", href: "/disciplinar/sindicancia", Icone: Search, disponivel: true, soDisc: true },
+      { rotulo: "IPS", href: "/disciplinar/ips", Icone: Siren, disponivel: true, soDisc: true },
+      { rotulo: "IPM", href: "/disciplinar/ipm", Icone: Scale, disponivel: true, soDisc: true },
+      { rotulo: "Controle", href: "/disciplinar/controle", Icone: LayoutGrid, disponivel: true, soDisc: true },
+      { rotulo: "Acervo", href: "/disciplinar/acervo", Icone: FolderOpen, disponivel: true, soDisc: true },
     ],
   },
   {
@@ -290,6 +291,7 @@ export default function AppShell({
   const [meuNome, setMeuNome] = useState<string>("");
   const [meuLugar, setMeuLugar] = useState<{ noId: string; rotulo: string } | null>(null);
   const [meuLivro, setMeuLivro] = useState(false);
+  const [meuDisc, setMeuDisc] = useState(false);
   useEffect(() => {
     let vivo = true;
     const aplicar = (d: DadosEu) => {
@@ -300,6 +302,7 @@ export default function AppShell({
       setMeuNome(d.nomeExibicao || "");
       setMeuLugar(d.lugar ?? null);
       setMeuLivro(!!d.livroGraduado);
+      setMeuDisc(!!d.disciplinar);
     };
     // Já buscado nesta aba (lib/euCache): mostra na hora, sem ir ao servidor
     // a cada tela; só busca de novo quando a cópia vence.
@@ -330,6 +333,7 @@ export default function AppShell({
       itens: secao.itens
         .filter((item) => {
           if (item.soLivro) return meuLivro;               // só quem tem acesso ao Livro do Graduado
+          if (item.soDisc) return meuDisc;                 // só Cmt, Subcmt, Cmt FT, P/1 (encargos)
           if (item.soLugar) return souLugar;               // só comando de lugar
           return admin ? !item.policialOnly : (!item.adminOnly || (souLugar && item.lugarOk));
         })
