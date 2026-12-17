@@ -18,6 +18,11 @@ export type Registro = {
   id: string; tipo: string; numero: string; encarregado: string; portaria: string;
   dataInstauracao: string; envolvido: string; objeto: string; prazo: string;
   status: string; obs: string; criadoEm: string; criadoPor: string;
+  // detalhes do controle (coluna "detalhes", JSON): quem mais participou
+  escrivao: string;
+  testemunhas: string;   // uma por linha
+  ofendido: string;      // ofendido / denunciante
+  especie: string;       // sindicância: investigativa, acusatória, especial, apuratória de bravura
 };
 
 const CONFIG_CHAVE = "disciplinar";
@@ -48,6 +53,8 @@ function garantir(): Promise<void> {
     await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS disc_proc_tipo_idx ON disciplinar_procedimento (tipo)`);
     // coluna com os números já atribuídos a cada peça deste procedimento (JSON)
     await prisma.$executeRawUnsafe(`ALTER TABLE disciplinar_procedimento ADD COLUMN IF NOT EXISTS numeros text NOT NULL DEFAULT '{}'`);
+    // escrivão, testemunhas, ofendido, espécie (JSON) — o mapa de controle
+    await prisma.$executeRawUnsafe(`ALTER TABLE disciplinar_procedimento ADD COLUMN IF NOT EXISTS detalhes text NOT NULL DEFAULT '{}'`);
     // contador para numeração automática (chave = "<peca>_<ano>", valor sequencial)
     await prisma.$executeRawUnsafe(`
       CREATE TABLE IF NOT EXISTS disciplinar_contador (
@@ -88,11 +95,20 @@ export function normaliza(b: any, base?: Registro): Registro {
     objeto: s(b?.objeto), prazo: s(b?.prazo), status: s(b?.status) || "Em andamento", obs: s(b?.obs),
     criadoEm: base?.criadoEm || s(b?.criadoEm ?? b?.criado_em) || new Date().toISOString(),
     criadoPor: base?.criadoPor || s(b?.criadoPor ?? b?.criado_por),
+    escrivao: s(b?.escrivao), testemunhas: String(b?.testemunhas ?? "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean).join("\n"),
+    ofendido: s(b?.ofendido), especie: s(b?.especie),
   };
 }
 
+function detalhesDe(reg: Registro): string {
+  return JSON.stringify({ escrivao: reg.escrivao, testemunhas: reg.testemunhas, ofendido: reg.ofendido, especie: reg.especie });
+}
+
 function daLinha(r: any): Registro {
+  let d: any = {};
+  try { d = JSON.parse(r.detalhes || "{}") || {}; } catch { d = {}; }
   return {
+    escrivao: s(d.escrivao), testemunhas: String(d.testemunhas ?? ""), ofendido: s(d.ofendido), especie: s(d.especie),
     id: r.id, tipo: r.tipo, numero: r.numero, encarregado: r.encarregado, portaria: r.portaria,
     dataInstauracao: r.data_instauracao, envolvido: r.envolvido, objeto: r.objeto, prazo: r.prazo,
     status: r.status, obs: r.obs, criadoEm: r.criado_em, criadoPor: r.criado_por,
@@ -103,10 +119,10 @@ async function inserir(reg: Registro, ignorarConflito = false): Promise<void> {
   const conflito = ignorarConflito ? "ON CONFLICT (id) DO NOTHING" : "";
   await prisma.$executeRawUnsafe(
     `INSERT INTO disciplinar_procedimento
-       (id,tipo,numero,encarregado,portaria,data_instauracao,envolvido,objeto,prazo,status,obs,criado_em,criado_por)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ${conflito}`,
+       (id,tipo,numero,encarregado,portaria,data_instauracao,envolvido,objeto,prazo,status,obs,criado_em,criado_por,detalhes)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ${conflito}`,
     reg.id, reg.tipo, reg.numero, reg.encarregado, reg.portaria, reg.dataInstauracao,
-    reg.envolvido, reg.objeto, reg.prazo, reg.status, reg.obs, reg.criadoEm, reg.criadoPor,
+    reg.envolvido, reg.objeto, reg.prazo, reg.status, reg.obs, reg.criadoEm, reg.criadoPor, detalhesDe(reg),
   );
 }
 
@@ -141,10 +157,10 @@ export async function atualizar(id: string, b: any): Promise<boolean> {
   await prisma.$executeRawUnsafe(
     `UPDATE disciplinar_procedimento SET
        numero=$2, encarregado=$3, portaria=$4, data_instauracao=$5, envolvido=$6,
-       objeto=$7, prazo=$8, status=$9, obs=$10
+       objeto=$7, prazo=$8, status=$9, obs=$10, detalhes=$11
      WHERE id=$1`,
     id, reg.numero, reg.encarregado, reg.portaria, reg.dataInstauracao, reg.envolvido,
-    reg.objeto, reg.prazo, reg.status, reg.obs,
+    reg.objeto, reg.prazo, reg.status, reg.obs, detalhesDe(reg),
   );
   return true;
 }
