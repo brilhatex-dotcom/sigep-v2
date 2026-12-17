@@ -342,16 +342,17 @@ export default function RequerimentoDetalhe({
             <Receipt className="h-4 w-4 text-[#D4AF37]" /> GRU da taxa de aquisição de PCE
           </h2>
           <p className="mb-4 text-[12px] text-[#94A3B8]">
-            Anexo obrigatório: cópia da GRU e do comprovante de pagamento. Emita no PagTesouro com os
-            dados abaixo — pagamento exclusivo no Banco do Brasil.
+            Anexo obrigatório: cópia da GRU e do comprovante de pagamento. No PagTesouro, em
+            &ldquo;Pagamento de GRU&rdquo;, escolha (1), (2) e (3), clique em Avançar e preencha o resto com os dados abaixo.
           </p>
           <dl className="mb-4 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
             {[
-              ["(1) Unidade Gestora (UG)", `${GRU_TAXA_PCE.ug} — ${GRU_TAXA_PCE.ugNome}`],
-              ["(2) Código de recolhimento", `${GRU_TAXA_PCE.codigoRecolhimento} — ${GRU_TAXA_PCE.codigoNome}`],
-              ["(3) Número de referência", `${GRU_TAXA_PCE.referencia} — ${GRU_TAXA_PCE.referenciaNome}`],
-              ["(4) Competência", competenciaAtual()],
-              ["(5) Valor", `R$ ${GRU_TAXA_PCE.valor}`],
+              ["(1) Órgão arrecadador", `${GRU_TAXA_PCE.orgao} — ${GRU_TAXA_PCE.orgaoNome}`],
+              ["(2) Unidade gestora arrecadadora", `${GRU_TAXA_PCE.ug} — ${GRU_TAXA_PCE.ugNome}`],
+              ["(3) Serviço", `${GRU_TAXA_PCE.servico} — ${GRU_TAXA_PCE.servicoNome}`],
+              ["(4) Número de referência", `${GRU_TAXA_PCE.referencia} — ${GRU_TAXA_PCE.referenciaNome}`],
+              ["(5) Competência", competenciaAtual()],
+              ["(6) Valor", `R$ ${GRU_TAXA_PCE.valor}`],
               ["Contribuinte", [dados.nomeCompleto, dados.cpf ? `CPF ${dados.cpf}` : ""].filter(Boolean).join(" · ") || "—"],
             ].map(([rotulo, valor]) => (
               <div key={rotulo}>

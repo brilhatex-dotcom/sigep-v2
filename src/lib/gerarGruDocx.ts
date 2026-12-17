@@ -60,19 +60,19 @@ function quadroGru(nome: string, cpf: string, competencia: string): Table {
 
   // linhas da direita: [rótulo, marca vermelha, valor]
   const direita: [string, number | null, string][] = [
-    ["Código de Recolhimento", 2, G.codigoRecolhimento],
-    ["Número de Referência", 3, G.referencia],
-    ["Competência", 4, competencia],
+    ["Código de Recolhimento", 3, G.codigoRecolhimento],
+    ["Número de Referência", 4, G.referencia],
+    ["Competência", 5, competencia],
     ["Vencimento", null, ""],
     ["CNPJ ou CPF do Contribuinte", null, cpf],
-    ["UG / Gestão", 1, `${G.ug} / ${G.gestao}`],
-    ["(=) Valor do Principal", 5, G.valor],
+    ["UG / Gestão", 2, `${G.ug} / ${G.gestao}`],
+    ["(=) Valor do Principal", 6, G.valor],
     ["(-) Desconto/Abatimento", null, ""],
     ["(-) Outras deduções", null, ""],
     ["(+) Mora / Multa", null, ""],
     ["(+) Juros / Encargos", null, ""],
     ["(+) Outros Acréscimos", null, ""],
-    ["(=) Valor Total", 5, G.valor],
+    ["(=) Valor Total", 6, G.valor],
   ];
 
   // blocos da esquerda: começam na linha indicada e ocupam `span` linhas
@@ -95,7 +95,7 @@ function quadroGru(nome: string, cpf: string, competencia: string): Table {
     5: {
       span: 1,
       conteudo: [
-        par([run("Nome da Unidade Favorecida:", { size: 16 }), marca(1, 16)]),
+        par([run("Nome da Unidade Favorecida:", { size: 16 }), marca(2, 16)]),
         par([run(G.ugNomeGuia, { bold: true, size: 18 })]),
       ],
     },
@@ -130,16 +130,17 @@ function quadroGru(nome: string, cpf: string, competencia: string): Table {
   return new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: linhas });
 }
 
-// "(1) Unid. Gestora Arrecadadora | Fundo do exército | 167086"
+// Os campos do PagTesouro ("Pagamento de GRU"), na ordem em que o site pede
 function tabelaCampos(competencia: string): Table {
   const larg = [10, 34, 38, 18];
   const cab = ["Ord.", "Campo", "Nome", "Código"];
   const linhas: [number, string, string, string][] = [
-    [1, "Unid. Gestora Arrecadadora", G.ugNome, G.ug],
-    [2, "Código de Recolhimento", G.codigoNome, G.codigoRecolhimento],
-    [3, "Número de Referência", G.referenciaNome, G.referencia],
-    [4, "Competência", `Mês / Ano (${competencia})`, ""],
-    [5, "Valor correspondente (R$)", G.valor, ""],
+    [1, "Órgão Arrecadador", G.orgaoNome, G.orgao],
+    [2, "Unid. Gestora Arrecadadora", G.ugNome, G.ug],
+    [3, "Serviço", G.servicoNome, G.servico],
+    [4, "Número de Referência", G.referenciaNome, G.referencia],
+    [5, "Competência", `Mês / Ano (${competencia})`, ""],
+    [6, "Valor correspondente (R$)", G.valor, ""],
   ];
   const c = (text: string, w: number, opt: { bold?: boolean; color?: string; center?: boolean } = {}) =>
     celula([par([run(text || " ", { bold: opt.bold, color: opt.color, size: 22 })],
@@ -182,9 +183,11 @@ export async function gerarGruDocx(d: DadosGru): Promise<Buffer> {
         tabelaCampos(competencia),
         espaco(),
         espaco(),
-        par([run("Pagamento exclusivo Banco do Brasil", { size: 22 })]),
+        par([run("Como emitir, no site do Tesouro Nacional (PagTesouro — Pagamento de GRU):", { bold: true, size: 22 })]),
+        par([run(`1. Escolha o Órgão Arrecadador ${G.orgao}, a Unidade Gestora Arrecadadora ${G.ug} e o Serviço ${G.servico} — itens (1), (2) e (3) — e clique em Avançar.`, { size: 20 })]),
+        par([run(`2. Preencha o CPF e o nome de quem paga, o Número de Referência ${G.referencia}, a competência ${competencia}, o vencimento e o valor de R$ ${G.valor} — itens (4), (5) e (6).`, { size: 20 })]),
+        par([run("3. Clique em Iniciar Pagamento e escolha a forma de pagamento oferecida pelo site.", { size: 20 })]),
         espaco(),
-        par([run("O preenchimento será no site da Secretaria do Tesouro Nacional", { size: 22 })]),
         new Paragraph({
           children: [new ExternalHyperlink({
             link: G.site,
