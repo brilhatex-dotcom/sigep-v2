@@ -63,6 +63,7 @@ import {
   Table2,
   Loader2,
   Library,
+  FolderOpen,
 } from "lucide-react";
 import Relogio from "@/components/Relogio";
 import BuscaGlobal from "@/components/BuscaGlobal";
@@ -152,6 +153,7 @@ const NAV: Secao[] = [
       { rotulo: "Sindicância", href: "/disciplinar/sindicancia", Icone: Search, disponivel: true, adminOnly: true },
       { rotulo: "IPS", href: "/disciplinar/ips", Icone: Siren, disponivel: true, adminOnly: true },
       { rotulo: "IPM", href: "/disciplinar/ipm", Icone: Scale, disponivel: true, adminOnly: true },
+      { rotulo: "Acervo", href: "/disciplinar/acervo", Icone: FolderOpen, disponivel: true, adminOnly: true },
     ],
   },
   {
