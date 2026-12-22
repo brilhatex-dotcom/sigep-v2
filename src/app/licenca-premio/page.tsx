@@ -146,11 +146,9 @@ export default async function LicencaPremioPage({
   ).length;
   const totalPracas = totalMilitares - totalOficiais;
 
-  // Numeracao CONTINUA dos memorandos: as ferias ocupam 1..N (militares do
-  // plano MAIS as ferias avulsas do ano, intercaladas na ordem em que foram
-  // cadastradas); a Licenca-Premio segue logo em seguida (N+1 em diante — ex.:
-  // ferias terminando em 108, LP comeca em 109).
-  const baseNumeroMemorando = (acertou ? numeracaoPedido : await numeracaoDoAno(anoSelecionado)).ultimo;
+  // Numero do memorando de cada um: a fila unica do ano, com as ferias
+  // (lib/filaMemorandos).
+  const numerosMemorando = (acertou ? numeracaoPedido : await numeracaoDoAno(anoSelecionado)).licencas;
 
   const isAdmin = (session.user.perfil ?? "").toLowerCase() === "admin";
 
@@ -172,7 +170,7 @@ export default async function LicencaPremioPage({
           totalOficiais={totalOficiais}
           totalPracas={totalPracas}
           idsJaAlocados={ids}
-          baseNumeroMemorando={baseNumeroMemorando}
+          numerosMemorando={numerosMemorando}
           isAdmin={isAdmin}
         />
       </div>

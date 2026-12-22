@@ -9,7 +9,7 @@
    · FATD: o fluxo do Formulário de Apuração de Transgressão Disciplinar,
      com o Regulamento Disciplinar do Exército (aplicado à PMMA pelo art.
      166 da Lei nº 6.513/1995, como lembra o próprio Manual).
-   · IPS: ainda sem roteiro — falta a norma da PMMA que regula a IPS.
+   · IPS: Portaria nº 080/2025-GCG, de 11/11/2025 (Instruções Gerais da IPS).
    Cada passo diz O QUE fazer, QUEM faz, o PRAZO (quando há) e o MODELO.
    ========================================================================= */
 
@@ -142,8 +142,15 @@ export const ROTEIROS: Record<string, Roteiro> = {
 
   ips: {
     titulo: "IPS — Investigação Preliminar Sumária",
-    fonte: "—",
-    aviso: "Para montar o passo a passo da IPS sem inventar, preciso da norma da PMMA que a regula (portaria ou instrução). Mande o arquivo que eu monto igual aos outros.",
-    passos: [],
+    fonte: "Portaria nº 080/2025-GCG, de 11/11/2025",
+    resumoPrazos: ["15 dias corridos do recebimento do despacho", "+ 15 dias, uma vez só, pedidos 72 horas antes"],
+    passos: [
+      { titulo: "Despacho de instauração", oQue: "Serve para fato sem autoria ou sem prova mínima. O comandante instaura por despacho (não por portaria), registra o número e não precisa publicar.", quem: "Comandante", modelo: "Anexo B da Portaria 080/2025", base: "arts. 1º a 4º", dica: "Se já há indício de autoria e prova, a IPS é dispensada: abra direto o FATD, a sindicância ou o IPM." },
+      { titulo: "Oficial responsável", oQue: "As diligências são feitas só por oficial. Ele pode ter um escrivão, se o comandante quiser.", quem: "Comandante", base: "art. 5º", dica: "O militar investigado não deve ser avisado de que existe a IPS." },
+      { titulo: "Diligências", oQue: "Identificar possíveis autores, ir ao local, buscar imagens, exames, escalas, fotos e documentos.", quem: "Oficial responsável", prazo: "15 dias corridos", base: "arts. 6º e 7º" },
+      { titulo: "Oitivas: em regra, não", oQue: "É proibido ouvir pessoas na IPS. Só em caso excepcional, sem outra prova possível, e com pedido escrito autorizado pelo comandante.", quem: "Oficial responsável", base: "art. 7º, §§ 1º e 2º" },
+      { titulo: "Relatório", oQue: "Conta o fato, as diligências e os indícios, e opina: arquivar ou abrir FATD, sindicância, IPM ou conselho.", quem: "Oficial responsável", modelo: "Modelo de Relatório da Portaria 080/2025", base: "art. 9º" },
+      { titulo: "Remessa e solução", oQue: "O oficial entrega os autos por ofício e o comandante decide: arquiva, manda abrir o procedimento ou representa ao Comando-Geral.", quem: "Comandante", base: "arts. 10 e 11" },
+    ],
   },
 };

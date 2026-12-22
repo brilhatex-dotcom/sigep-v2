@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { montarFila, type Fila } from "@/lib/filaMemorandos";
 
 /* Carrega do banco os dados do ano e monta a fila unica dos memorandos de
-   ferias (plano por equipes + avulsas intercaladas). A regra de ordenacao fica
+   ferias (plano por equipes + avulsas intercaladas) e de licenca-premio. A regra de ordenacao fica
    em lib/filaMemorandos; aqui so buscamos os dados. */
 
 export const CHAVE_AVULSAS = "ferias_avulsas";
@@ -47,13 +47,15 @@ export function ancoraDaAvulsa(a: AvulsaBruta): string {
 }
 
 export async function numeracaoDoAno(ano: string): Promise<NumeracaoAno> {
-  const [equipes, membros, todasAvulsas] = await Promise.all([
+  const [equipes, membros, todasAvulsas, equipesLp, membrosLp] = await Promise.all([
     prisma.equipeFerias.findMany({ where: { anoGozo: ano } }),
     prisma.membroFerias.findMany({ where: { anoGozo: ano } }),
     carregarAvulsas(),
+    prisma.equipeLicencaPremio.findMany({ where: { anoGozo: ano } }),
+    prisma.membroLicencaPremio.findMany({ where: { anoGozo: ano } }),
   ]);
 
-  const ids = Array.from(new Set(membros.map((m) => m.idPmma)));
+  const ids = Array.from(new Set([...membros, ...membrosLp].map((m) => m.idPmma)));
   const fichas = ids.length
     ? await prisma.efetivo.findMany({
         where: { id: { in: ids } },
@@ -61,20 +63,23 @@ export async function numeracaoDoAno(ano: string): Promise<NumeracaoAno> {
       })
     : [];
   const mapaFicha = new Map(fichas.map((f) => [f.id, f]));
+  const comFicha = (m: { idPmma: string; numeroEquipe: string }) => ({
+    idPmma: m.idPmma,
+    numeroEquipe: m.numeroEquipe,
+    postoGrad: mapaFicha.get(m.idPmma)?.postoGrad ?? null,
+    nome: mapaFicha.get(m.idPmma)?.nome ?? null,
+    dataPromocao: mapaFicha.get(m.idPmma)?.dataPromocao ?? null,
+    numeroBarra: mapaFicha.get(m.idPmma)?.numeroBarra ?? null,
+  });
 
   return montarFila(
     equipes.map((e) => ({ numeroEquipe: e.numeroEquipe, periodo1Inicio: e.periodo1Inicio })),
-    membros.map((m) => ({
-      idPmma: m.idPmma,
-      numeroEquipe: m.numeroEquipe,
-      postoGrad: mapaFicha.get(m.idPmma)?.postoGrad ?? null,
-      nome: mapaFicha.get(m.idPmma)?.nome ?? null,
-      dataPromocao: mapaFicha.get(m.idPmma)?.dataPromocao ?? null,
-      numeroBarra: mapaFicha.get(m.idPmma)?.numeroBarra ?? null,
-    })),
+    membros.map(comFicha),
     todasAvulsas
       .filter((a) => anoDaAvulsa(a) === ano)
       .map((a) => ({ id: a.id, ancora: ancoraDaAvulsa(a) })),
     ano,
+    equipesLp.map((e) => ({ numeroEquipe: e.numeroEquipe, periodoInicio: e.periodoInicio })),
+    membrosLp.map((m) => ({ ...comFicha(m), membroId: m.id })),
   );
 }

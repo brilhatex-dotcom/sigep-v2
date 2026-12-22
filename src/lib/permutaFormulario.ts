@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "crypto";
+import { enviarParaEfetivos } from "@/lib/push";
 import { prisma } from "@/lib/prisma";
 import { hojeBR } from "@/lib/datas";
 import { militarConferido } from "@/lib/escalaTextoMilitar";
@@ -337,6 +338,29 @@ export async function pedidosParaOSino(): Promise<AvisoPermuta[]> {
 
 /* Para o policial: a decisão do pedido dele (some depois de vista, e no fim
    do dia do serviço). */
+function textoDaDecisao(p: PermutaFormulario, lado: "permuta" | "retorno", estado: string, data: string, ehTitular: boolean): string {
+  const dia = dataBRCurta(data);
+  const disp = ehDispensa(p);
+  const que = disp ? `Sua dispensa do dia ${dia}` : lado === "retorno" ? `O retorno da sua permuta, dia ${dia},` : `Sua permuta do dia ${dia}`;
+  const fim = estado !== "aprovada" ? "" : disp || ehTitular ? " Você está fora do serviço nesse dia." : " Você tira o serviço nesse dia.";
+  const res = estado === "aprovada" ? "foi APROVAD" : estado === "recusada" ? "foi RECUSAD" : "foi CANCELAD";
+  return `${que} ${res}${lado === "retorno" && !disp ? "O" : "A"}.${fim}${estado === "aprovada" ? "" : " Procure o P/1."}`;
+}
+
+/* O mesmo texto do sino, na hora, no celular dos dois policiais. */
+export async function pushDaDecisao(p: PermutaFormulario, lado: "permuta" | "retorno"): Promise<void> {
+  const l = lado === "permuta" ? p.ladoPermuta : p.ladoRetorno;
+  const data = lado === "permuta" ? p.dataPermuta : p.dataRetorno;
+  if (!l || !DECIDIDOS.includes(l.estado) || !data || data < hojeISO()) return;
+  const titular = lado === "permuta" ? p.solicitanteId : p.solicitadoId;
+  const oque = ehDispensa(p) ? "Dispensa" : lado === "retorno" ? "Retorno de permuta" : "Permuta";
+  await Promise.all(Array.from(new Set([p.solicitanteId, p.solicitadoId])).filter(Boolean).map((id) => enviarParaEfetivos([id], {
+    title: `${oque} de ${dataBRCurta(data)}`,
+    body: textoDaDecisao(p, lado, l.estado, data, id === titular),
+    url: "/meu-mapa", tag: `pf-${p.id}-${lado}`,
+  })));
+}
+
 export async function decisoesParaOSino(militarId: string): Promise<AvisoPermuta[]> {
   if (!militarId) return [];
   const hoje = hojeISO();
@@ -346,15 +370,7 @@ export async function decisoesParaOSino(militarId: string): Promise<AvisoPermuta
     if (p.solicitanteId !== militarId && p.solicitadoId !== militarId) continue;
     const ver = (lado: "permuta" | "retorno", l: LadoPermuta | null, data: string, titularId: string) => {
       if (!l?.em || l.em < limite || data < hoje || !DECIDIDOS.includes(l.estado) || l.vistos?.includes(militarId)) return;
-      const dia = dataBRCurta(data);
-      const disp = ehDispensa(p);
-      const que = disp ? `Sua dispensa do dia ${dia}` : lado === "retorno" ? `O retorno da sua permuta, dia ${dia},` : `Sua permuta do dia ${dia}`;
-      const fim = l.estado !== "aprovada" ? "" : disp || titularId === militarId ? " Você está fora do serviço nesse dia." : " Você tira o serviço nesse dia.";
-      const res = l.estado === "aprovada" ? "foi APROVAD" : l.estado === "recusada" ? "foi RECUSAD" : "foi CANCELAD";
-      out.push({
-        id: `pfd:${l.estado}:${p.id}:${lado}:${l.em}`, em: l.em, data,
-        texto: `${que} ${res}${lado === "retorno" && !disp ? "O" : "A"}.${fim}${l.estado === "aprovada" ? "" : " Procure o P/1."}`,
-      });
+      out.push({ id: `pfd:${l.estado}:${p.id}:${lado}:${l.em}`, em: l.em, data, texto: textoDaDecisao(p, lado, l.estado, data, titularId === militarId) });
     };
     ver("permuta", p.ladoPermuta, p.dataPermuta, p.solicitanteId);
     ver("retorno", p.ladoRetorno, p.dataRetorno, p.solicitadoId);

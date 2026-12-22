@@ -105,7 +105,7 @@ export default function LicencaPremio({
   totalOficiais,
   totalPracas,
   idsJaAlocados,
-  baseNumeroMemorando,
+  numerosMemorando,
   isAdmin,
   onTrocarAno,
   onAtualizar,
@@ -117,7 +117,7 @@ export default function LicencaPremio({
   totalOficiais: number;
   totalPracas: number;
   idsJaAlocados: string[];
-  baseNumeroMemorando: number;
+  numerosMemorando: Record<string, number>;
   isAdmin: boolean;
   onTrocarAno: (ano: string) => void;
   onAtualizar: () => void;
@@ -342,25 +342,6 @@ export default function LicencaPremio({
     </button>
   );
 
-  // Numeracao CONTINUA do memorando: a Licenca-Premio segue logo apos as
-  // ferias. `baseNumeroMemorando` = total de militares do plano de ferias do
-  // ano (ex.: 107); assim o 1º militar da LP recebe 108, o 2º 109, e assim por
-  // diante — uma unica listagem corrida entre os dois memorandos.
-  const mapaNumeroGlobal = useMemo(() => {
-    const mapa = new Map<string, number>();
-    let seq = baseNumeroMemorando;
-    const equipesOrdenadas = [...equipes].sort(
-      (a, b) => Number(a.numeroEquipe) - Number(b.numeroEquipe)
-    );
-    for (const eq of equipesOrdenadas) {
-      for (const m of eq.membros) {
-        seq += 1;
-        mapa.set(m.membroId, seq);
-      }
-    }
-    return mapa;
-  }, [equipes, baseNumeroMemorando]);
-
   function abrirAssinarLote(e: EquipeLicencaView) {
     setSelAss(new Set(filtrarMembros(e.membros).map((m) => m.efetivoId)));
     setSenhaAss(""); setAssMsg(""); setAssinarLote(true);
@@ -391,10 +372,11 @@ export default function LicencaPremio({
   }
 
   function abrirMemorando(m: MembroEquipeLicenca, e: EquipeLicencaView) {
-    const numeroGlobal = mapaNumeroGlobal.get(m.membroId) ?? baseNumeroMemorando + 1;
+    // calculado no servidor (lib/filaMemorandos): a mesma fila das ferias
+    const n = numerosMemorando[m.membroId];
     setMemInfo({ efetivoId: m.efetivoId });
     setMemorando({
-      numero: String(numeroGlobal),
+      numero: n ? String(n).padStart(3, "0") : "____",
       postoGrad: m.postoGrad ?? "",
       numeroBarra: m.numeroBarra ?? "",
       nome: m.nome ?? "",

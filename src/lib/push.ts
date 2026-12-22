@@ -36,19 +36,27 @@ export async function enviarParaLogin(login: string, n: Notificacao) {
     return { enviadas: 0, removidas: 0 };
   }
 
-  const inscricoes = await prisma.pushSubscription.findMany({ where: { login } });
+  return entregar(await prisma.pushSubscription.findMany({ where: { login } }), n);
+}
+
+type Inscricao = { id: string; endpoint: string; p256dh: string; auth: string };
+
+/* Entrega em paralelo, em lotes, e com limite de tempo por aparelho: um celular
+   que não responde não segura o aviso dos outros. */
+async function entregar(inscricoes: Inscricao[], n: Notificacao) {
   const payload = JSON.stringify(n);
   let enviadas = 0;
   let removidas = 0;
 
-  for (const s of inscricoes) {
+  const um = async (s: Inscricao) => {
     try {
       await webpush.sendNotification(
         {
           endpoint: s.endpoint,
           keys: { p256dh: s.p256dh, auth: s.auth },
         },
-        payload
+        payload,
+        { timeout: 4000 }
       );
       enviadas++;
     } catch (err: any) {
@@ -63,21 +71,36 @@ export async function enviarParaLogin(login: string, n: Notificacao) {
         console.error("[push] falha ao enviar:", code, err?.body || err?.message);
       }
     }
-  }
+  };
+  for (let i = 0; i < inscricoes.length; i += 25) await Promise.all(inscricoes.slice(i, i + 25).map(um));
 
   return { enviadas, removidas };
 }
 
 /* Envia para varios logins de uma vez (util para avisos em massa). */
 export async function enviarParaVarios(logins: string[], n: Notificacao) {
-  let enviadas = 0;
-  let removidas = 0;
-  for (const login of logins) {
-    const r = await enviarParaLogin(login, n);
-    enviadas += r.enviadas;
-    removidas += r.removidas;
+  garantirConfig();
+  if (!configurado) {
+    console.error("[push] VAPID nao configurado (faltam env vars).");
+    return { enviadas: 0, removidas: 0 };
   }
-  return { enviadas, removidas };
+  if (!logins.length) return { enviadas: 0, removidas: 0 };
+  return entregar(await prisma.pushSubscription.findMany({ where: { login: { in: logins } } }), n);
+}
+
+/* Envia para policiais pelo ID da ficha. Quem chama deve ESPERAR (await): na
+   Vercel, o que sobra para depois da resposta pode não rodar. Nunca lança erro:
+   o aviso no celular é um extra, e não pode derrubar a gravação. */
+export async function enviarParaEfetivos(ids: (string | null | undefined)[], n: Notificacao) {
+  try {
+    const alvo = Array.from(new Set(ids.filter((x): x is string => !!x)));
+    if (!alvo.length) return { enviadas: 0, removidas: 0 };
+    const us = await prisma.usuario.findMany({ where: { refEfetivo: { in: alvo } }, select: { login: true } });
+    return await enviarParaVarios(us.map((u) => u.login), n);
+  } catch (e) {
+    console.error("[push] efetivos", e);
+    return { enviadas: 0, removidas: 0 };
+  }
 }
 
 /* Envia uma notificacao para TODOS os admins (perfil admin) — util para

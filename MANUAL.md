@@ -377,6 +377,8 @@ Módulos de **FATD**, **Sindicância**, **IPS** e **IPM**. Em cada um você inst
 
 Documentos de conformidade: aviso de privacidade, política de retenção e descarte, base legal do tratamento dos dados.
 
+**Backup externo:** *Baixar backup agora* salva uma cópia de **todas as tabelas** do banco num arquivo `.json.gz`. A cópia por e-mail sai toda segunda-feira; embaixo dos botões aparece quando foi a última. Não entram as **senhas** nem os **arquivos** (PDFs, fotos e acervo), que ficam no Cloudflare R2. CPF, dados bancários e as conversas do chat vão cifrados: para reconstruir o sistema é preciso guardar também o `NEXTAUTH_SECRET` da Vercel. A reconstrução é feita num banco vazio com `scripts/restaurar-backup.mjs`.
+
 ### Auditoria
 
 Registro do que foi feito no sistema e por quem. Use quando precisar apurar uma alteração.

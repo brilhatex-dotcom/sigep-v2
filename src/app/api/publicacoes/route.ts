@@ -4,6 +4,8 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { chaveEscopada, chaveLeitura } from "@/lib/escalaEscopo";
 import { papelNoLugar } from "@/lib/comandoLugar";
+import { enviarParaEfetivos } from "@/lib/push";
+import { hojeISO } from "@/lib/permutaFormulario";
 import crypto from "crypto";
 
 export const dynamic = "force-dynamic";
@@ -32,8 +34,33 @@ type Registro = {
   publicadoEm: string; publicadoPor: string;
   status?: Status; aprovadoPor?: string | null; aprovadoEm?: string | null;
   versao?: number; // 1, 2, 3... por dia. A MAIOR do dia é a que vigora.
+  servico?: string[]; // IDs de quem tira o serviço nesse dia (para o aviso no celular)
   escala: any; brasoes?: any; chefe?: any;
 };
+
+/* AVISO NO CELULAR de quem está de serviço no dia. Publicou de novo a mesma
+   folha: só avisa quem ENTROU ou SAIU, para não repetir a todos a cada acerto. */
+async function avisarServico(r: Registro, lista: Registro[]) {
+  if (!r.servico?.length || r.dataEscala < hojeISO() || (r.status || "autorizada") !== "autorizada") return;
+  const grupo = (t: string) => (t === "joe" || t === "extraordinaria" ? t : "dia");
+  const anterior = lista
+    .filter((x) => x.id !== r.id && x.dataEscala === r.dataEscala && grupo(x.tipo) === grupo(r.tipo)
+      && (x.status || "autorizada") === "autorizada" && (x.versao || 1) < (r.versao || 1) && x.servico)
+    .sort((a, b) => (b.versao || 1) - (a.versao || 1))[0];
+  const antes = anterior?.servico ?? [];
+  const dia = r.dataEscala.split("-").reverse().join("/");
+  const semana = new Date(r.dataEscala + "T12:00:00Z").toLocaleDateString("pt-BR", { weekday: "long", timeZone: "UTC" });
+  const nome = r.tipo === "joe" ? "Escala da JOE" : r.tipo === "extraordinaria" ? "Escala extraordinária" : "Escala de serviço";
+  const base = { url: "/minha-escala", tag: `escala-${r.dataEscala}-${grupo(r.tipo)}` };
+  await Promise.all([
+    enviarParaEfetivos(r.servico.filter((id) => !antes.includes(id)), {
+      ...base, title: `${nome} de ${dia}`, body: `Você está de serviço em ${dia} (${semana}). Toque para ver a escala.`,
+    }),
+    enviarParaEfetivos(antes.filter((id) => !r.servico!.includes(id)), {
+      ...base, title: `${nome} de ${dia} mudou`, body: `Você saiu da escala de ${dia} (${semana}). Toque para conferir.`,
+    }),
+  ]);
+}
 
 /* Republicação do mesmo dia: a ÚLTIMA publicada é a que VIGORA; as anteriores
    ficam no arquivo como histórico ("substituída"). Vale para admin e policial. */
@@ -150,10 +177,12 @@ export async function POST(req: Request) {
       publicadoEm: new Date().toISOString(),
       publicadoPor: String(u?.name || u?.login || "—"),
       status, aprovadoPor, aprovadoEm, versao,
+      servico: Array.isArray(b.servico) ? b.servico.filter((x: unknown) => typeof x === "string" && x).slice(0, 300) : undefined,
       escala: b.escala, brasoes: b.brasoes || null, chefe: b.chefe || null,
     };
     lista.unshift(registro);
     await salvar(lista, ctx.chave);
+    await avisarServico(registro, lista);
     return NextResponse.json({ ok: true, id: registro.id, status, versao });
   } catch (err) {
     console.error("[POST /api/publicacoes]", err);
@@ -186,6 +215,7 @@ export async function PATCH(req: Request) {
     p.aprovadoEm = new Date().toISOString();
   }
   await salvar(lista, ctx.chave);
+  if (acao === "aprovar") await avisarServico(p, lista);
   return NextResponse.json({ ok: true, status: p.status });
 }
 

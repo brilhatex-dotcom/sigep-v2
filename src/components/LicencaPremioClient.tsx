@@ -11,7 +11,7 @@ export default function LicencaPremioClient(props: {
   totalOficiais: number;
   totalPracas: number;
   idsJaAlocados: string[];
-  baseNumeroMemorando: number;
+  numerosMemorando: Record<string, number>;
   isAdmin: boolean;
 }) {
   const router = useRouter();

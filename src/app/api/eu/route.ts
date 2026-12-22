@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { lugarDoUsuario } from "@/lib/lugarUsuario";
 import { temAcessoLivro } from "@/lib/livroGraduadoServidor";
 import { temAcessoDisciplinar } from "@/lib/disciplinarAcesso";
+import { meusProcedimentos } from "@/lib/autosAcesso";
 
 export const dynamic = "force-dynamic";
 
@@ -88,7 +89,11 @@ export async function GET() {
     let disciplinar = false;
     try { disciplinar = await temAcessoDisciplinar(session.user as any); } catch {}
 
-    return NextResponse.json({ efetivoId, temFoto, fotoH, nomeExibicao, lugar, livroGraduado, disciplinar });
+    // Encarregado ou escrivão de algum procedimento: vê a aba "Meus procedimentos"
+    let meusAutos = false;
+    try { meusAutos = (await meusProcedimentos(efetivoId)).length > 0; } catch {}
+
+    return NextResponse.json({ efetivoId, temFoto, fotoH, nomeExibicao, lugar, livroGraduado, disciplinar, meusAutos });
   } catch (err) {
     console.error("[GET /api/eu]", err);
     return NextResponse.json({ efetivoId: null, temFoto: false });

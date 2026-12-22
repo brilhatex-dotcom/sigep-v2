@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { gerarBackup } from "@/lib/backup";
+import { anotarEnvio, compactar, gerarBackup, nomeDoBackup, totalDoBackup } from "@/lib/backup";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 /* GET /api/backup/email -> envia o backup por e-mail (cópia externa automática).
    Autoriza de duas formas:
@@ -32,6 +33,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
   }
   if (!smtpConfigurado()) {
+    await anotarEnvio({ em: new Date().toISOString(), ok: false, erro: "e-mail não configurado na Vercel" });
     return NextResponse.json({
       ok: false,
       configurado: false,
@@ -41,9 +43,10 @@ export async function GET(req: Request) {
   }
   try {
     const dump = await gerarBackup();
-    const total = Object.values(dump.contagem).reduce((a, b) => a + b, 0);
+    const total = totalDoBackup(dump);
+    const nTabelas = Object.keys(dump.contagem).length;
     const dataStr = dump.geradoEm.slice(0, 10);
-    const conteudo = Buffer.from(JSON.stringify(dump, null, 2), "utf-8");
+    const conteudo = compactar(dump);
 
     // import dinâmico para não pesar o bundle quando o backup não é usado
     const nodemailer = (await import("nodemailer")).default;
@@ -60,15 +63,20 @@ export async function GET(req: Request) {
       from: `"SIGEP-18º BPM" <${process.env.EMAIL_USER}>`,
       to: para,
       subject: `Backup SIGEP-18º BPM — ${dataStr}`,
-      text: `Backup automático do SIGEP-18º BPM gerado em ${dump.geradoEm}.\n${total} registros no total.\nGuarde este arquivo em local seguro (cópia externa ao provedor do banco).`,
+      text: `Backup automático do SIGEP-18º BPM gerado em ${dump.geradoEm}.\n${nTabelas} tabelas, ${total} registros no total.\n${dump.erros.length ? `ATENÇÃO: não foi possível copiar: ${dump.erros.join("; ")}\n` : ""}Guarde este arquivo em local seguro (cópia externa ao provedor do banco).`,
       attachments: [
-        { filename: `sigep-18bpm-backup-${dataStr}.json`, content: conteudo, contentType: "application/json" },
+        { filename: nomeDoBackup(dump), content: conteudo, contentType: "application/gzip" },
       ],
     });
 
-    return NextResponse.json({ ok: true, enviadoPara: para, registros: total });
+    await anotarEnvio({
+      em: dump.geradoEm, ok: dump.erros.length === 0, registros: total, tabelas: nTabelas, bytes: conteudo.length,
+      ...(dump.erros.length ? { erro: `enviado, mas sem copiar ${dump.erros.length} tabela(s)` } : {}),
+    });
+    return NextResponse.json({ ok: true, enviadoPara: para, registros: total, tabelas: nTabelas, falhas: dump.erros.length });
   } catch (err) {
     console.error("[GET /api/backup/email]", err);
+    await anotarEnvio({ em: new Date().toISOString(), ok: false, erro: "o envio falhou" });
     return NextResponse.json({ error: "Falha ao enviar o backup por e-mail" }, { status: 500 });
   }
 }

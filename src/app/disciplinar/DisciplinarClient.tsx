@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import OficioSind, { type ModeloOficio } from "@/components/OficioSind";
 import FatdDoc, { type FatdRegistro } from "@/components/FatdDoc";
 import PortariaDoc, { type PortariaRegistro, type PortariaModelo } from "@/components/PortariaDoc";
@@ -170,7 +171,7 @@ export default function DisciplinarClient({ tipo, tipoLabel, descricao, isAdmin 
     finally { setSalvando(false); }
   };
   const remover = async (id: string) => {
-    if (!await confirmar("Remover este procedimento?", { rotuloOk: "Remover", perigo: true })) return;
+    if (!await confirmar("Remover este procedimento? As peças feitas no passo a passo dele também são apagadas.", { rotuloOk: "Remover", perigo: true })) return;
     try {
       const r = await fetch(`/api/disciplinar?id=${encodeURIComponent(id)}`, { method: "DELETE" });
       if (!r.ok) throw new Error();
@@ -393,6 +394,9 @@ export default function DisciplinarClient({ tipo, tipoLabel, descricao, isAdmin 
                   {tipo === "fatd" ? (
                     <button className="peca" onClick={() => setPeca(r)} title="Gerar FATD (PDF/Word)">📄 FATD</button>
                   ) : (
+                    <Link className="dsc-autos" href={`/disciplinar/autos/${r.id}`} title="A sequência das peças, já preenchidas">🧭 Passo a passo</Link>
+                  )}
+                  {tipo !== "fatd" && (
                     <span className="dsc-menu-wrap" onClick={(e) => e.stopPropagation()}>
                       <button className="peca" onClick={() => setMenuId((m) => (m === r.id ? null : r.id))} title="Gerar peças (PDF/Word)">📄 Peças ▾</button>
                       {menuId === r.id && (
@@ -486,6 +490,8 @@ export default function DisciplinarClient({ tipo, tipoLabel, descricao, isAdmin 
 }
 
 const CSS = `
+.dsc-autos{ background:#D4AF37; color:#1a1205; border-radius:8px; padding:5px 10px; font-size:12px; font-weight:700; white-space:nowrap; text-decoration:none; }
+.dsc-autos:hover{ filter:brightness(1.1); }
 .dsc-wrap{ color:#cdd9ea; }
 .dsc-top{ display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
 .dsc-tit{ font-size:20px; font-weight:800; color:#fff; margin:0; }

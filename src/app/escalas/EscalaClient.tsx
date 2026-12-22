@@ -3413,11 +3413,16 @@ export default function EscalaClient() {
     } else {
       if (!await confirmar(`Publicar a escala de ${brCurto(data)} no arquivo de Publicações?`)) return;
     }
+    // quem tira o serviço nesse dia recebe o aviso no celular
+    const nomes = e.tipo === "joe" ? (e.joeRows || []).map((l) => l.nome)
+      : e.tipo === "extraordinaria" ? (e.extraReforco || []).map((l) => l.nome)
+      : CAMPOS_SLOT_PERMUTA.flatMap((c) => asSlots((e as any)[c]).map(quemServe));
+    const servico = Array.from(new Set(nomes.map((n) => (n ? idDe(n) : "")).filter((id) => efMap[id])));
     try {
       const r = await fetch("/api/publicacoes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ escala: e, brasoes, chefe }),
+        body: JSON.stringify({ escala: e, brasoes, chefe, servico }),
       });
       if (!r.ok) throw new Error("HTTP " + r.status);
       avisar("Escala publicada no arquivo. ✅  Veja em Escalas → Publicações.");

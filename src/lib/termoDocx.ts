@@ -1,4 +1,5 @@
 import { linhasOficio } from "./linhasOficio";
+import { blocosDe, juntoDaAssinatura, medidas, rotuloDe } from "./pecas/base";
 import fs from "fs";
 import path from "path";
 import {
@@ -202,21 +203,25 @@ export async function gerarTermoDocx(reg: TermoReg, modelo: TermoModelo, chefes:
   return Packer.toBuffer(doc);
 }
 
-function cabecalhoPMMA() {
+/* `col`: largura das 3 colunas em % (as peças do passo a passo usam o meio mais
+   largo, para cada linha do cabeçalho caber inteira também fora do Word). */
+function cabecalhoPMMA(comandoGeral = false, col?: [number, number, number]) {
+  const [e, m, d] = col ?? [24, 52, 24];
   const imgPmma = imagem("brasoes/pmma-190.jpg", 26, 22);
   const imgMa = imagem("brasoes/armas-ma.png", 16, 16);
   const imgBpm = imagem("brasoes/brasao-18bpm.png", 22, 22);
   const org = [
     "ESTADO DO MARANHÃO", "SECRETARIA DE ESTADO DA SEGURANÇA PÚBLICA",
-    "POLÍCIA MILITAR DO MARANHÃO", "COMANDO DO POLICIAMENTO DE ÁREA I/2",
-    "18º BATALHÃO DE POLÍCIA MILITAR",
+    "POLÍCIA MILITAR DO MARANHÃO",
+    ...(comandoGeral ? ["COMANDO-GERAL"] : ["COMANDO DO POLICIAMENTO DE ÁREA I/2", "18º BATALHÃO DE POLÍCIA MILITAR"]),
   ].map((x) => pCenter(x, { bold: true, size: 22 }));
   const cabecalho = new Table({
     width: { size: 100, type: WidthType.PERCENTAGE }, borders: SEM_BORDA,
+    ...(col ? { columnWidths: col.map((c) => Math.round(c * 90.71)), margins: { left: 0, right: 0 } } : {}),
     rows: [new TableRow({ children: [
-      new TableCell({ width: { size: 24, type: WidthType.PERCENTAGE }, borders: SEM_BORDA, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: imgPmma ? [imgPmma] : [] })] }),
-      new TableCell({ width: { size: 52, type: WidthType.PERCENTAGE }, borders: SEM_BORDA, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: imgMa ? [imgMa] : [] }), ...org] }),
-      new TableCell({ width: { size: 24, type: WidthType.PERCENTAGE }, borders: SEM_BORDA, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: imgBpm ? [imgBpm] : [] })] }),
+      new TableCell({ width: { size: e, type: WidthType.PERCENTAGE }, borders: SEM_BORDA, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: imgPmma ? [imgPmma] : [] })] }),
+      new TableCell({ width: { size: m, type: WidthType.PERCENTAGE }, borders: SEM_BORDA, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: imgMa ? [imgMa] : [] }), ...org] }),
+      new TableCell({ width: { size: d, type: WidthType.PERCENTAGE }, borders: SEM_BORDA, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: imgBpm ? [imgBpm] : [] })] }),
     ] })],
   });
 
@@ -245,5 +250,60 @@ export async function gerarOficio(texto: string) {
     }],
   });
 
+  return Packer.toBuffer(doc);
+}
+
+/* Peça do passo a passo (lib/pecas): os mesmos blocos e medidas da tela. */
+export async function gerarPecaDocx(texto: string, cabecalho?: "comando-geral"): Promise<Buffer> {
+  const alin = { center: AlignmentType.CENTER, justify: AlignmentType.JUSTIFIED, left: AlignmentType.LEFT } as const;
+  const borda = { style: BorderStyle.SINGLE, size: 4, color: "000000" };
+  const corpo: (Paragraph | Table)[] = [];
+  const blocos = blocosDe(texto);
+  for (const [i, bl] of Array.from(blocos.entries())) {
+    const gruda = juntoDaAssinatura(blocos, i);
+    if (bl.t === "vazio") corpo.push(new Paragraph({ text: "", keepNext: gruda }));
+    else if (bl.t === "tabela") {
+      const cols = Math.max(...bl.linhas.map((l) => l.length));
+      corpo.push(new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        rows: bl.linhas.map((l, i) => new TableRow({ cantSplit: true, tableHeader: i === 0, children: Array.from({ length: cols }, (_, c) => new TableCell({
+          borders: { top: borda, bottom: borda, left: borda, right: borda }, margins: { top: 40, bottom: 40, left: 80, right: 80 },
+          verticalAlign: VerticalAlign.CENTER, children: [pCenter(l[c] || "", { bold: i === 0, size: 22 })],
+        })) })),
+      }), new Paragraph({ text: "", spacing: { after: 80 } }));
+    } else if (bl.t === "assina") {
+      corpo.push(new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE }, borders: SEM_BORDA,
+        rows: [new TableRow({ cantSplit: true, children: bl.quem.map((q) => new TableCell({
+          width: { size: Math.floor(100 / bl.quem.length), type: WidthType.PERCENTAGE }, borders: SEM_BORDA,
+          children: [
+            new Paragraph({ spacing: { before: 480 }, alignment: AlignmentType.CENTER, children: [t(bl.quem.length > 1 ? "_".repeat(30) : "_".repeat(42))] }),
+            pCenter(q.nome, { bold: true, size: 24 }), pCenter(q.papel, { size: 24 }),
+          ],
+        })) })],
+      }));
+    } else {
+      const m = medidas(bl.t), r = bl.t === "direita" ? rotuloDe(bl.x) : "";
+      corpo.push(new Paragraph({
+        alignment: alin[m.alinhar], spacing: { line: m.altura, after: m.depois }, indent: { left: m.esquerda, firstLine: m.recuo },
+        keepNext: bl.t === "titulo" || gruda, children: r ? [b(r), t(bl.x.slice(r.length))] : [m.negrito ? b(bl.x) : t(bl.x)],
+      }));
+    }
+  }
+  corpo.push(new Paragraph({ text: "" }));
+  const doc = new Document({
+    styles: { default: { document: { run: { font: "Times New Roman", size: 24 } } } },
+    sections: [{
+      properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 850, bottom: 850, left: 1701, right: 1134 } } },
+      children: [
+        cabecalhoPMMA(cabecalho === "comando-geral", [18, 64, 18]),
+        ...(cabecalho ? [] : [
+          pCenter("Rua do Sol, S/N, Cohab, Presidente Dutra-MA, CEP-65.760-000", { size: 16 }),
+          pCenter("TELEFAX: (99) 98497-1918 (Permanência) — 18batalhaopmma@gmail.com", { size: 16 }),
+        ]),
+        new Paragraph({ text: "" }), ...corpo,
+      ],
+    }],
+  });
   return Packer.toBuffer(doc);
 }

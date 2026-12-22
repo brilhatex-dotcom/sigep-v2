@@ -792,8 +792,7 @@ export default function PlanoFerias({
   // (lib/numeracaoMemorandos): percorre as equipes em ordem e atribui um numero
   // sequencial a cada militar do plano inteiro, sem reiniciar quando muda de
   // equipe, INTERCALANDO as ferias avulsas na altura em que foram cadastradas.
-  // As FERIAS ocupam a primeira parte da sequencia e a Licenca-Premio CONTINUA
-  // logo em seguida, formando uma unica listagem corrida entre os memorandos.
+  // A Licenca-Premio entra na mesma fila (a partir de 2027, por data de inicio).
   const mapaNumeroGlobal = useMemo(
     () => new Map(Object.entries(numerosMemorando)),
     [numerosMemorando]

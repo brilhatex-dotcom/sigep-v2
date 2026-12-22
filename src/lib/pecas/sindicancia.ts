@@ -1,0 +1,447 @@
+import {
+  type Dados, type Peca, CMT, acusado, aosDias, assina, cmt, comDados, dataLonga, enc, esc, localData, maiusc,
+  objeto, oficio, quartel, temEscrivao, v,
+} from "./base";
+
+/* Os 38 modelos do Manual de Sindicância da PMMA (MPAD-PMMA-001-2022,
+   Apêndices I a XXXVIII), na ordem em que se usam. */
+
+const F1 = "1. Abertura", F2 = "2. Avisar o sindicado", F3 = "3. Ouvir e juntar provas",
+  F4 = "4. Prazo e imprevistos", F5 = "5. Encerramento", F6 = "6. Solução do comandante";
+
+const SIND = "Sindicante";
+const num = (d: Dados) => v(d.numero, "nº da sindicância");
+const sind = (d: Dados) => `> SINDICÂNCIA Nº ${num(d)}`;
+const of = (d: Dados, bloco: string[], corpo: string[]) => oficio(d, "SIND", bloco, corpo, enc(d), SIND);
+const quemLavra = (d: Dados) => (temEscrivao(d) ? assina(esc(d), "Escrivão") : assina(enc(d), SIND));
+const calendario = [
+  "| ORD | GRAD | NOME | LOCAL | DATA | HORÁRIO |",
+  "| 01 | [grad] | [nome] | [local] | [data] | [hora] |",
+  "| 02 | [grad] | [nome] | [local] | [data] | [hora] |",
+];
+const DIREITOS = "lhe será assegurado ampla defesa e contraditório, em especial, o direito de acompanhar o processo, apresentar defesa prévia e alegações finais, arrolar testemunhas, assistir aos depoimentos, solicitar reinquirições, requerer perícias, juntar documentos, obter cópias de peças dos autos, formular quesitos em carta precatória e em prova pericial e requerer o que entender necessário ao exercício de seu direito de defesa podendo, para tal, designar um seu defensor para promover sua defesa técnica.";
+const cargo = "O Comandante do 18º Batalhão de Polícia Militar, no uso das suas atribuições legais";
+const assinaCmt = (d: Dados) => assina(cmt(d), CMT);
+const presentes = (d: Dados) => `presente ${enc(d)}, Sindicante${temEscrivao(d) ? `, comigo, ${esc(d)}, servindo de escrivão` : ""}`;
+const digitei = (d: Dados) => (temEscrivao(d) ? "e por mim, escrivão, que o digitei" : "e por mim, que o digitei");
+
+export const PECAS_SINDICANCIA: Peca[] = [
+  /* ---------- 1. abertura ---------- */
+  {
+    id: "delegacao", fase: F1, titulo: "Portaria de delegação", quem: "autoridade", modelo: "Apêndice II", fonte: "manual", base: "art. 14",
+    oque: "É o começo de tudo: o comandante manda apurar e escolhe o sindicante. Precisa sair publicada em boletim.",
+    texto: (d) => [
+      "# PORTARIA DE DELEGAÇÃO", sind(d), "",
+      "O Comandante do 18º Batalhão de Polícia Militar, no uso de suas atribuições legais, com fulcro no art. 9º do MPAD-PMMA-01-2022.",
+      "> RESOLVE",
+      `Art. 1º Designar como Encarregado de Sindicância o ${comDados(d.encarregado, "posto/graduação e nome")}, do 18º BPM, delegando-lhe as atribuições de autoridade administrativa que me são conferidas, para apurar os fatos ocorridos no dia [data do fato], quando por volta das [hora], ${d.envolvido.nome ? `o ${comDados(d.envolvido, "nome")}` : "o [posto/graduação e nome do sindicado, se houver]"}, teria, em tese, ${objeto(d)}.`,
+      ...(temEscrivao(d) ? [`Art. 2º Designar para atuar como escrivão ad hoc o ${esc(d)}.`] : ["Art. 2º [Designar para atuar como escrivão ad hoc o posto/grad e nome — apague este artigo se não houver escrivão]."]),
+      "Art. 3º A presente Sindicância deverá ser concluída no prazo de 30 (trinta) dias, em conformidade com o art. 55, do MPAD-PMMA-01-2022.",
+      "Art. 4º Determinar ao Sindicante que adote as seguintes providências: Qualificar, inquirir, conhecer e acarear, se for o caso, os envolvidos e demais testemunhas, juntando cópia das fichas individuais e certidões de assentamentos dos policiais envolvidos.",
+      "Art. 5º Instruem a presente portaria, como anexos: [citar os anexos].",
+      "Art. 6º Esta Portaria entrará em vigor a partir da data do recebimento pelo Sindicante, com fulcro no art. 55, § 1º, do MPAD-PMMA-01-2022, devendo os órgãos competentes adotarem as providências complementares.",
+      "", quartel(d), assinaCmt(d),
+    ].join("\n"),
+  },
+  {
+    id: "instauracao", fase: F1, titulo: "Portaria de instauração", quem: "encarregado", modelo: "Apêndice III", fonte: "manual", base: "art. 15, I",
+    prazo: "os 30 dias contam do recebimento",
+    oque: "Primeira peça do sindicante. Ao receber a delegação já publicada, ele declara aberta a sindicância.",
+    texto: (d) => [
+      "# PORTARIA DE INSTAURAÇÃO", sind(d), "", "",
+      `Tendo-me sido delegadas pelo Sr. ${cmt(d)}, ${CMT}, as atribuições de autoridade administrativa que lhe competem, para apurar os fatos narrados na portaria de delegação, instauro a presente sindicância.`,
+      "", quartel(d), assina(enc(d), SIND),
+    ].join("\n"),
+  },
+  {
+    id: "copia_dp", fase: F1, titulo: "Cópia da portaria à Diretoria de Pessoal", quem: "encarregado", modelo: "Ofício (o Manual pede, mas não traz modelo)", fonte: "18bpm", base: "art. 15, II",
+    prazo: "5 dias corridos",
+    oque: "Avisar a Diretoria de Pessoal que a sindicância começou, mandando a cópia da portaria de instauração por meio eletrônico.",
+    texto: (d) => of(d, [`Do: ${enc(d)}, Sindicante.`, "Ao: Sr. Cel QOPM Diretor de Pessoal da PMMA.", "Assunto: Informação.", "Anexo: Cópia da Portaria de Instauração."], [
+      `Tendo sido designado pelo Sr. ${cmt(d)}, ${CMT}, através da Portaria de Delegação nº ${v(d.portaria, "nº da portaria")}, para proceder à Sindicância nº ${num(d)}, informo a Vossa Senhoria, para fins de controle, que os trabalhos tiveram início no dia ${v(d.dataPortaria, "data do início")}, e remeto cópia da portaria de instauração, nos termos do art. 15, inciso II, do MPAD-PMMA-01-2022.`,
+    ]),
+  },
+  {
+    id: "abertura", fase: F1, titulo: "Termo de abertura", quem: "encarregado", modelo: "Apêndice IX", fonte: "manual", base: "art. 15, III",
+    oque: "Registra o dia em que os trabalhos começaram. As folhas dos autos são numeradas e rubricadas a partir daqui.",
+    texto: (d) => ["# TERMO DE ABERTURA", "", "",
+      `${aosDias(d.hoje)}, nesta cidade de Presidente Dutra – MA, no Quartel do 18º BPM, faço a abertura dos trabalhos atinentes à presente Sindicância, do que, para constar, lavrei o presente termo.`,
+      "", assina(enc(d), SIND)].join("\n"),
+  },
+  {
+    id: "juntada_delegacao", fase: F1, titulo: "Juntada da portaria de delegação", quem: "escrivao", modelo: "Apêndice X", fonte: "manual", base: "art. 15, III",
+    oque: "Coloca nos autos a portaria de delegação e os documentos que vieram com ela. Sem escrivão, quem assina é o sindicante.",
+    texto: (d) => ["# JUNTADA", "", "",
+      `${aosDias(d.hoje)}, nesta cidade de Presidente Dutra – MA, no Quartel do 18º BPM, faço juntada aos autos da presente Sindicância, dos documentos de folhas [nº] a [nº], do que, para constar, lavrei o presente termo.`,
+      "", quemLavra(d)].join("\n"),
+  },
+  {
+    id: "capa", fase: F1, titulo: "Capa e autuação", quem: "escrivao", modelo: "Apêndice I", fonte: "manual", base: "art. 15, IV",
+    oque: "É a capa dos autos: número, quem apura, quem é apurado e o resumo do fato. Fica na frente de tudo.",
+    texto: (d) => [`# SINDICÂNCIA Nº ${num(d)}`, "",
+      `~ SINDICANTE: ${enc(d)}`,
+      ...(temEscrivao(d) ? [`~ ESCRIVÃO: ${esc(d)}`] : []),
+      `~ SINDICADO(S): ${v(d.envolvido.nome, "sindicado, se houver")}`,
+      `~ OBJETO: Apurar os fatos supostamente ocorridos no dia [data do fato], na cidade de [cidade], ${objeto(d)}.`,
+      "", "# AUTUAÇÃO", "",
+      `${aosDias(d.hoje)}, nesta cidade de Presidente Dutra-MA, no Quartel do 18º BPM, autuo a Portaria nº ${v(d.portaria, "nº da portaria")}, de ${v(d.dataPortaria, "data da portaria")} e demais documentos que a este junto e me foram entregues ${temEscrivao(d) ? "pelo Encarregado da presente Sindicância" : "pela Autoridade Delegante"}; do que para constar lavrei o presente termo.`,
+      "", quemLavra(d)].join("\n"),
+  },
+  {
+    id: "designacao_escrivao", fase: F1, titulo: "Designação de escrivão", quem: "encarregado", modelo: "Apêndice XI", fonte: "manual", base: "arts. 12 e 15, V",
+    quando: "Só nos casos de maior complexidade, e se a portaria de delegação ainda não tiver designado.",
+    oque: "O sindicante escolhe quem vai ajudá-lo a escrever e organizar os autos.",
+    texto: (d) => ["# DESIGNAÇÃO DE ESCRIVÃO", "", "",
+      `Nos termos do artigo 12 c/c 15, inciso V, do MPAD-PMMA-01-2022, designo o ${esc(d)}, para exercer o encargo de Escrivão na Sindicância nº ${num(d)}, lavrando-se o respectivo termo de compromisso.`,
+      "", localData(d), assina(enc(d), SIND)].join("\n"),
+  },
+  {
+    id: "compromisso_escrivao", fase: F1, titulo: "Compromisso do escrivão", quem: "encarregado", modelo: "Apêndice XII", fonte: "manual", base: "art. 12", semEscrivao: "opcional",
+    oque: "O escrivão promete cumprir fielmente o encargo. Assinam os dois.",
+    texto: (d) => ["# COMPROMISSO DO ESCRIVÃO", "", "",
+      `${aosDias(d.hoje)}, em razão de ter sido designado para exercer o encargo de escrivão, o ${esc(d)} prestou, perante este Sindicante, o compromisso de cumprir fielmente a legislação e as normas contidas no MPAD-PMMA-01-2022, durante o exercício do encargo, do que, para constar, lavrei o presente termo que vai assinado por mim e por ele.`,
+      "", assina(enc(d), SIND), assina(esc(d), "Escrivão")].join("\n"),
+  },
+  {
+    id: "despacho", fase: F1, titulo: "Despacho ao escrivão", quem: "encarregado", modelo: "Apêndice XIII", fonte: "manual", semEscrivao: "opcional", repete: true,
+    oque: "O sindicante diz ao escrivão o que fazer. Sem escrivão não há despacho, porque ninguém despacha para si mesmo.",
+    texto: (d) => ["# DESPACHO", "",
+      "Determino ao Senhor escrivão que autue a presente Portaria e seus anexos, bem como:",
+      "1. Oficie ao(s) comandante(s) do(s) sindicado(s) informando da submissão de seu(s) comandado(s) ao presente processo, o calendário inicial de audiências e solicitando a apresentação do(s) mesmo(s), bem como, a remessa das suas fichas individuais e assentamentos.",
+      "2. Oficie ao(s) denunciante(s) e às testemunhas, intimando-os para se fazerem presentes no Quartel do 18º BPM, designando data e horário para tal.",
+      "3. [Outros].",
+      "", localData(d), assina(enc(d), SIND)].join("\n"),
+  },
+  {
+    id: "certidao_juntada", fase: F1, titulo: "Certidão e juntada", quem: "escrivao", modelo: "Apêndice XIV", fonte: "manual", semEscrivao: "opcional", repete: true,
+    oque: "O escrivão certifica que cumpriu o despacho e junta os documentos. As duas podem ir na mesma folha.",
+    texto: (d) => ["# CERTIDÃO", "",
+      `Certifico que foi providenciado conforme despacho exarado pelo Senhor ${enc(d)}, sindicante.`,
+      localData(d), assina(esc(d), "Escrivão"), "", "# JUNTADA", "",
+      `${aosDias(d.hoje)}, faço juntada aos presentes autos dos documentos de folhas [nº] a [nº], do que, para constar, lavrei o presente termo.`,
+      assina(esc(d), "Escrivão")].join("\n"),
+  },
+
+  /* ---------- 2. avisar o sindicado ---------- */
+  {
+    id: "com_comandante", fase: F2, titulo: "Ofício ao comandante do sindicado", quem: "encarregado", modelo: "Apêndice XV", fonte: "manual", base: "arts. 15, VI e 56, § 1º",
+    oque: "A primeira notificação passa pelo comandante do sindicado: informa o fato, pede a ficha individual e os assentamentos e já manda o calendário das oitivas.",
+    texto: (d) => of(d, [`Do: ${enc(d)}, Sindicante.`, `Ao: Sr. ${cmt(d)}, ${CMT}.`, "Assunto: Apresentação de oficial/praça PM.", `Anexo: Portaria de sindicância ${v(d.portaria, "nº da portaria")}.`], [
+      `Informo a Vossa Senhoria que o ${acusado(d)} está sendo acusado da prática dos fatos objeto da sindicância ${num(d)}.`,
+      "Por oportuno solicito de Vossa Senhoria que se digne em remeter a este Sindicante a ficha individual e os assentamentos do referido militar; que faça a entrega do ofício nº [ofício da notificação prévia] a ele e o apresente nos dias e horários, conforme calendário de audiências abaixo:",
+      "~ Calendário de depoimentos:", ...calendario,
+    ]),
+  },
+  {
+    id: "notificacao_previa", fase: F2, titulo: "Notificação prévia do sindicado", quem: "encarregado", modelo: "Apêndice XVI", fonte: "manual", base: "arts. 56 e 57", repete: true, pessoa: "Quem é o sindicado?",
+    prazo: "defesa prévia: 3 dias úteis",
+    oque: "O sindicado fica sabendo do fato e dos direitos dele. Do recebimento contam 3 dias úteis para a defesa prévia. Peça o “recebi” com data na segunda via.",
+    texto: (d) => of(d, [`Do: ${enc(d)}, Sindicante.`, `Ao: ${acusado(d)}.`, "Assunto: Notificação prévia.", `Anexo: Portaria de sindicância ${v(d.portaria, "nº da portaria")}.`], [
+      `Informo a Vossa Senhoria que figura como Sindicado na Sindicância nº ${num(d)}, processo administrativo no qual ${DIREITOS}`,
+      "Por oportuno informo que as audiências iniciais ocorrerão conforme o calendário abaixo.",
+      "~ Calendário de depoimentos:", ...calendario,
+    ]),
+  },
+  {
+    id: "certidao_defesa", fase: F2, titulo: "Certidão: não apresentou defesa prévia", quem: "encarregado", modelo: "Apêndice XXX", fonte: "manual", base: "art. 57, § 3º",
+    quando: "Só se os 3 dias úteis passarem sem a defesa prévia.",
+    oque: "Deixa registrado que o prazo foi dado e o sindicado não apresentou a defesa.",
+    texto: (d) => ["# CERTIDÃO", "",
+      "Certifico que nesta data se encerrou o prazo concedido ao sindicado para que apresentasse sua defesa prévia, sem que ele o fizesse, motivo pelo qual lavrei a presente certidão.",
+      "", localData(d), assina(enc(d), SIND)].join("\n"),
+  },
+  {
+    id: "testemunha_sindicado", fase: F2, titulo: "Testemunha que passou a sindicado", quem: "encarregado", modelo: "Apêndice XVII", fonte: "manual", repete: true, pessoa: "Quem passou a sindicado?",
+    quando: "Só se, durante a apuração, uma testemunha passar a ser suspeita do fato.",
+    oque: "A pessoa precisa ser avisada da mudança e ganha os mesmos direitos de defesa.",
+    texto: (d) => of(d, [`Do: ${enc(d)}, Sindicante.`, `Ao: ${v(d.pessoa, "posto/graduação e nome do sindicado")}.`, "Assunto: Notificação prévia.", `Anexo: Portaria de sindicância ${v(d.portaria, "nº da portaria")}.`], [
+      `1. Venho, por meio deste, notificar Vossa Senhoria que, a partir da data de recebimento deste documento, passará à condição de sindicado na sindicância nº ${num(d)}, processo administrativo no qual ${DIREITOS}`,
+    ]),
+  },
+
+  /* ---------- 3. ouvir e juntar ---------- */
+  {
+    id: "apresentacao_testemunha", fase: F3, titulo: "Pedir a apresentação de testemunha militar", quem: "encarregado", modelo: "Apêndice XVIII", fonte: "manual", base: "art. 23", repete: true,
+    prazo: "avise o sindicado 3 dias úteis antes",
+    quando: "Quando houver testemunha policial militar.",
+    oque: "Militar não é intimado direto: pede-se ao comandante dele que o apresente no dia e na hora.",
+    texto: (d) => of(d, [`Do: ${enc(d)}, Sindicante.`, "Ao: Sr. [posto e nome do comandante da testemunha].", "Assunto: Apresentação de oficial/praça PM.", `Ref.: Sindicância nº ${num(d)}.`], [
+      `Tendo sido designado pelo Senhor ${cmt(d)} para proceder à sindicância da referência, solicito de Vossa Senhoria que se digne em adotar as medidas necessárias para apresentar o(s) policial(is) abaixo relacionado(s), para prestarem depoimento na condição de testemunha, no Quartel do 18º BPM, no(s) dia(s) e horário(s) abaixo relacionado(s).`,
+      ...calendario,
+    ]),
+  },
+  {
+    id: "intimacao_civil", fase: F3, titulo: "Intimação de testemunha civil", quem: "encarregado", modelo: "Apêndice XIX", fonte: "manual", base: "arts. 21 a 24", repete: true, pessoa: "Quem será intimado?",
+    prazo: "avise o sindicado 3 dias úteis antes",
+    quando: "Quando houver testemunha ou denunciante civil.",
+    oque: "Convite formal para o civil prestar depoimento. Guarde a via com a assinatura de quem recebeu.",
+    texto: (d) => [
+      `~ Ofício nº ${d.oficio} – SIND`, localData(d),
+      "~ A Sua Senhoria o(a) Senhor(a)", `~ ${v(d.pessoa, "nome da testemunha")}`, "~ [Endereço completo]", "~ NESTA.", "",
+      "~ Assunto: Intimação para testemunhar em processo administrativo.", "", "Prezado(a) Senhor(a),",
+      `Na forma da legislação vigente, solicito de Vossa Senhoria que compareça, para prestar depoimento, como testemunha, no âmbito de processo administrativo (Sindicância nº ${num(d)}), no dia [data], no Quartel do 18º BPM, às [hora]h.`,
+      "", assina(enc(d), SIND)].join("\n"),
+  },
+  {
+    id: "precatoria", fase: F3, titulo: "Carta precatória", quem: "encarregado", modelo: "Apêndice XX", fonte: "manual", base: "art. 36", repete: true, pessoa: "Quem será ouvido fora?",
+    quando: "Só quando a pessoa mora ou serve em outra cidade.",
+    oque: "Pede a outra unidade que ouça a pessoa por você. Vai direto do sindicante para lá, com a portaria e as perguntas em anexo.",
+    texto: (d) => [
+      `~ Ofício nº ${d.oficio} – SIND`, localData(d),
+      "~ A Sua Senhoria/Excelência o(a) Senhor(a)", "~ [Nome]", "~ [Cargo]", "~ [Endereço completo]", "~ [CIDADE]", "",
+      "~ Assunto: Carta precatória.", "~ Anexo: cópia da portaria e rol de perguntas", "", "Senhor Comandante/chefe,",
+      "Com os cumprimentos de estilo, sirvo-me do presente para solicitar de Vossa Senhoria/Excelência que designe um oficial desta Unidade/Corporação, para tomar por termos o(s) depoimento(s) da(s) testemunha(s) abaixo relacionada, conforme rol de perguntas em anexo.",
+      "| NOME | ENDEREÇO | TELEFONE |", `| ${v(d.pessoa, "nome")} | [endereço] | [telefone] |`,
+      "Solicito-vos, ainda, que o respectivo termo seja remetido a este Sindicante para os endereços Rua do Sol, S/N, Cohab, Presidente Dutra-MA, CEP 65.760-000 e [endereço eletrônico], respectivamente.",
+      "Cordialmente/respeitosamente.", assina(enc(d), SIND)].join("\n"),
+  },
+  {
+    id: "depoimento", fase: F3, titulo: "Termo de depoimento", quem: "escrivao", modelo: "Apêndice XXII", fonte: "manual", base: "arts. 18 a 27", repete: true, pessoa: "Quem vai depor?",
+    prazo: "das 8h às 18h, até 4 horas seguidas",
+    oque: "Um termo para cada pessoa, nesta ordem: 1º denunciante ou ofendido; 2º testemunhas dele; 3º testemunhas do sindicado. O sindicado fica por último, no interrogatório.",
+    texto: (d) => [`# TERMO DE DEPOIMENTO QUE PRESTA ${maiusc(v(d.pessoa, "nome de quem depõe"))}`, "",
+      `~ ${aosDias(d.hoje)}, nesta cidade de Presidente Dutra-MA, no Quartel do 18º BPM, ${presentes(d)}, presente o Sindicado e seu advogado, compareceu ${v(d.pessoa, "nome de quem depõe")}, [qualificar: naturalidade, estado civil, profissão, RG, CPF, endereço e telefone] que, após prestar o compromisso de dizer a verdade e ser alertada sobre o conteúdo do art. 346 do Código Penal Militar, que trata do crime de falso testemunho e falsa perícia e, sendo informado do objeto da sindicância, lhe foi PERGUNTADO sobre tais fatos, no que RESPONDEU [consignar aqui as perguntas e respostas].`,
+      `~ Dada a palavra ao sindicado e ao seu advogado [consignar aqui as perguntas do acusado/advogado e as respostas da testemunha]. PERGUNTADO se tinha algo mais a declarar, RESPONDEU que [resposta]. E como nada mais disse, nem lhe foi perguntado, dei por encerrado o presente termo, que foi iniciado às [hora] horas e encerrado às [hora] horas e que depois de lido e achado conforme vai devidamente assinado pelo Sindicante, pelo Sindicado, pelo Declarante, pelo advogado ${digitei(d)}.`,
+      "",
+      `@@ ${maiusc(enc(d))} | Sindicante ;; ${temEscrivao(d) ? `${maiusc(esc(d))} | Escrivão` : `${maiusc(v(d.pessoa, "nome de quem depõe"))} | Testemunha`}`,
+      temEscrivao(d) ? `@@ ${maiusc(v(d.pessoa, "nome de quem depõe"))} | Testemunha ;; ${maiusc(v(d.envolvido.nome, "sindicado"))} | Acusado` : `@ ${maiusc(v(d.envolvido.nome, "sindicado"))} | Acusado`,
+      "@ [nome do advogado] | Advogado – OAB [nº]"].join("\n"),
+  },
+  {
+    id: "interrogatorio", fase: F3, titulo: "Qualificação e interrogatório do sindicado", quem: "escrivao", modelo: "Apêndice XXIII", fonte: "manual", base: "arts. 18 e 31 a 34", repete: true, pessoa: "Quem é o sindicado?",
+    oque: "O sindicado é ouvido por último, depois de todas as testemunhas. O termo leva duas testemunhas instrumentárias.",
+    texto: (d) => [`# TERMO DE QUALIFICAÇÃO E INTERROGATÓRIO DE ${maiusc(acusado(d))}`, "",
+      `~ ${aosDias(d.hoje)}, nesta cidade de Presidente Dutra-MA, no Quartel do 18º BPM, ${presentes(d)}, compareceu o Sindicado ${acusado(d)}, [qualificar: naturalidade, estado civil, filiação, RG, CPF, onde serve, endereço e telefone], acompanhado de seu advogado. PERGUNTADO sobre os fatos que deram origem à presente sindicância RESPONDEU [consignar aqui as perguntas e respostas].`,
+      `~ Dada a palavra ao seu advogado este [consignar aqui as perguntas do advogado e as respostas do acusado]. PERGUNTADO se tinha algo mais a declarar, RESPONDEU que [resposta]. E como nada mais disse, nem lhe foi perguntado, dei por encerrado o presente termo, que foi iniciado às [hora] horas e encerrado às [hora] horas e que depois de lido e achado conforme vai devidamente assinado pelo Sindicante, pelo Sindicado, pelo advogado, pelas testemunhas instrumentárias ${digitei(d)}.`,
+      "",
+      temEscrivao(d) ? `@@ ${maiusc(enc(d))} | Sindicante ;; ${maiusc(esc(d))} | Escrivão` : `@ ${maiusc(enc(d))} | Sindicante`,
+      `@@ ${maiusc(acusado(d))} | Acusado ;; [nome do advogado] | Advogado – OAB [nº]`,
+      "@@ [nome] | Testemunha instrumentária ;; [nome] | Testemunha instrumentária"].join("\n"),
+  },
+  {
+    id: "acareacao", fase: F3, titulo: "Termo de acareação", quem: "escrivao", modelo: "Apêndice XXV", fonte: "manual", base: "art. 35", repete: true,
+    quando: "Só se os depoimentos se contradizem em ponto importante.",
+    oque: "Coloca frente a frente quem disse coisas diferentes, para explicarem a divergência.",
+    texto: (d) => ["# TERMO DE ACAREAÇÃO", "",
+      `~ ${aosDias(d.hoje)}, nesta cidade de Presidente Dutra-MA, no quartel do 18º BPM, presentes [nomear os presentes: acareados, sindicado, advogados], já inquiridos nestes autos, à vista das divergências existentes nos seus depoimentos, nos pontos [citar os pontos divergentes e as folhas onde estão seus depoimentos nos autos], reperguntadas às mesmas testemunhas, uma em face da outra e demais presentes, para explicarem as ditas divergências. E depois de lidos perante eles os depoimentos referidos nas partes divergentes, foi declarado o seguinte [relatar aqui os depoimentos de cada uma em face da outra]. E como nada mais declararam, lavrei o presente termo, que depois de lido e achado conforme, assinam juntamente com este sindicante.`,
+      assina(enc(d), SIND), "@ [nome] | Acareado A", "@ [nome] | Acareado B",
+      assina(v(d.envolvido.nome, "sindicado"), "Sindicado"), "@ [nome do advogado presente] | Advogado"].join("\n"),
+  },
+  {
+    id: "juntada_recebidos", fase: F3, titulo: "Juntada de documentos recebidos", quem: "encarregado", modelo: "Apêndice XXXI", fonte: "manual", base: "art. 15, VII", repete: true,
+    quando: "A cada documento que chegar (ficha individual, laudo, defesa…).",
+    oque: "Pode ser escrita à mão ou por carimbo no próprio documento. Documento que você expediu não precisa de termo de juntada.",
+    texto: (d) => ["", "", `> Junte-se aos autos em ${d.hoje.split("-").reverse().join("/")}`, "", assina(enc(d), SIND)].join("\n"),
+  },
+  {
+    id: "insanidade", fase: F3, titulo: "Incidente de insanidade mental", quem: "encarregado", modelo: "Apêndice XXXII", fonte: "manual", base: "arts. 45 a 47",
+    quando: "Só se houver dúvida razoável sobre a saúde mental do sindicado, ou pedido da defesa.",
+    oque: "Encaminha o sindicado à Junta Militar de Saúde, com o rol de perguntas que ela deve responder.",
+    texto: (d) => [of(d, [`Do: ${enc(d)}, Sindicante.`, "Ao: Sr. [posto e nome do Presidente da JMS].", "Assunto: Incidente de insanidade mental.", `Ref.: Sindicância nº ${num(d)}.`, "Anexo: Rol de perguntas, portaria de instauração da sindicância e resumo dos fatos objeto do processo."], [
+      `Tendo sido designado pelo Senhor ${cmt(d)}, para proceder à sindicância da referência e, tendo sido instaurado um incidente de insanidade mental, [suscitado pela defesa OU de ofício pelo sindicante], submeto o ${acusado(d)} a essa JMS, para que avalie a condição de saúde do supracitado militar e emita laudo, nos termos do artigo 45 do MPAD-PMMA-01-2022.`,
+      "Solicito ainda que V. Senhoria remeta a este Sindicante o histórico de saúde e comparecimento do Sindicado nessa JMS.",
+    ]), "", "# ROL DE PERGUNTAS",
+      "~ I - se o acusado sofre de doença mental, de desenvolvimento mental incompleto ou de retardo mental;",
+      "~ II - se no momento em que praticou as condutas que lhes estão sendo imputadas, se achava em algum dos estados referidos no inciso anterior;",
+      "~ III - se, em virtude das circunstâncias referidas nos incisos antecedentes, possuía o acusado capacidade de entender o caráter ilícito, imoral, antiético, desonroso ou indecoroso do fato ou de se determinar de acordo com esse entendimento;",
+      "~ IV - se a doença ou deficiência mental do acusado, não lhe suprimindo, diminui-lhe, entretanto, consideravelmente, a capacidade de entendimento da ilicitude, da imoralidade, da falta de ética, da desonra ou da falta de decoro da(s) conduta(s) praticada(s) por ocasião do(s) fato(s) ou a sua capacidade de autodeterminação, quando o(s) praticou;",
+      "~ V - se a enfermidade mental é superveniente ao cometimento dos fatos;",
+      "~ VI - se o acusado está ou não em condições de responder ao processo administrativo;",
+      "~ VII - Relacione outras informações que achar pertinentes ao processo."].join("\n"),
+  },
+  {
+    id: "encerra_volume", fase: F3, titulo: "Encerramento de volume", quem: "encarregado", modelo: "Apêndice XXVI", fonte: "manual", base: "art. 15, X", repete: true,
+    quando: "Só quando os autos chegarem a 200 folhas.",
+    oque: "Fecha o volume cheio. Em seguida, abra o próximo com o termo de abertura de volume.",
+    texto: (d) => [sind(d), "# TERMO DE ENCERRAMENTO DE VOLUME", "", "",
+      `${aosDias(d.hoje)}, nesta cidade de Presidente Dutra-MA, no quartel do 18º BPM, faço o encerramento do [PRIMEIRO] volume, desta sindicância, contendo [nº] folhas, do que, para constar, lavrei o presente termo.`,
+      "", assina(enc(d), SIND)].join("\n"),
+  },
+  {
+    id: "abre_volume", fase: F3, titulo: "Abertura de volume", quem: "escrivao", modelo: "Apêndice XXVII", fonte: "manual", base: "art. 15, XI", repete: true,
+    quando: "Só depois de encerrar o volume anterior.",
+    oque: "Começa o volume seguinte. Escreva o número por extenso e em maiúsculas: SEGUNDO VOLUME.",
+    texto: (d) => [sind(d), "# TERMO DE ABERTURA DE VOLUME", "", "",
+      `${aosDias(d.hoje)}, nesta cidade de Presidente Dutra-MA, no quartel do 18º BPM, faço a abertura do [SEGUNDO VOLUME] da Sindicância nº ${num(d)}, do que, para constar, lavrei o presente termo.`,
+      "", quemLavra(d)].join("\n"),
+  },
+
+  /* ---------- 4. prazo e imprevistos ---------- */
+  {
+    id: "pedido_prorrogacao", fase: F4, titulo: "Pedido de prorrogação de prazo", quem: "encarregado", modelo: "Apêndice XXI", fonte: "manual", base: "art. 55, § 3º", repete: true,
+    prazo: "pedir até 5 dias antes do fim",
+    quando: "Só se os 30 dias não forem bastar (no máximo duas vezes).",
+    oque: "Explique o motivo: força maior, complexidade, extrema dificuldade ou perícia pendente. Sem resposta até o fim do prazo, presume-se atendido.",
+    texto: (d) => of(d, [`Do: ${enc(d)}, Sindicante.`, `Ao: Sr. ${cmt(d)}, ${CMT}.`, "Assunto: Prorrogação de prazo de sindicância.", `Anexo: Portaria de sindicância nº ${v(d.portaria, "nº da portaria")}.`], [
+      `Tendo sido designado por Vossa Senhoria para proceder à Sindicância ${num(d)} e, considerando que [relatar aqui os argumentos que fundamentam o pedido de prorrogação] impossibilitaram a conclusão dos trabalhos no prazo inicialmente previsto, solicito de Vossa Senhoria que se digne em conceder a este Sindicante trinta dias de prorrogação de prazo para conclusão do referido processo administrativo.`,
+      "Tal solicitação encontra arrimo no artigo 55, § 3º do MPAD-PMMA-01-2022.",
+    ]),
+  },
+  {
+    id: "portaria_prorrogacao", fase: F4, titulo: "Portaria de prorrogação", quem: "autoridade", modelo: "Apêndice V", fonte: "manual", base: "art. 55, § 3º", repete: true,
+    quando: "Quando o comandante conceder a prorrogação.",
+    oque: "Concede mais 30 dias. Publique em boletim e junte a cópia aos autos.",
+    texto: (d) => ["# PORTARIA DE PRORROGAÇÃO DE PRAZO", sind(d), "",
+      `${cargo}, com fulcro no art. 55, § 3º do MPAD-PMMA-01-2022.`,
+      "CONSIDERANDO o teor do Ofício nº [nº do ofício]-SIND, de [data do ofício].", "> RESOLVE",
+      `Art. 1º Conceder ao ${comDados(d.encarregado, "posto/graduação e nome")}, 30 (trinta) dias de prorrogação de prazo, a contar de [data], para conclusão da Sindicância nº ${num(d)}.`,
+      "Art. 2º Esta Portaria entra em vigor em [data].", "", quartel(d), assinaCmt(d)].join("\n"),
+  },
+  {
+    id: "pedido_substituicao", fase: F4, titulo: "Pedido de substituição do sindicante", quem: "encarregado", modelo: "Apêndice XXIV", fonte: "manual", base: "art. 43",
+    quando: "Só se o sindicante não puder continuar (por exemplo, se aparecer indício contra alguém de posto superior ao dele).",
+    oque: "O sindicante informa o impedimento e pede que outro seja indicado.",
+    texto: (d) => of(d, [`Do: ${enc(d)}, Sindicante.`, `Ao: Sr. ${cmt(d)}, ${CMT}.`, "Assunto: Substituição de sindicante."], [
+      `Tendo sido designado por Vossa Senhoria para proceder à sindicância nº ${num(d)} e tendo constatado que [informar aqui os motivos], solicito de Vossa Senhoria que se digne, SMJ, em indicar um outro oficial/praça para me substituir neste encargo.`,
+    ]),
+  },
+  {
+    id: "portaria_substituicao", fase: F4, titulo: "Portaria de substituição", quem: "autoridade", modelo: "Apêndice VI", fonte: "manual",
+    quando: "Só se o sindicante ou o escrivão for trocado.",
+    oque: "Designa o novo sindicante. Depois, troque o nome também no cadastro do procedimento: o acesso passa para ele.",
+    texto: (d) => ["# PORTARIA DE SUBSTITUIÇÃO DE SINDICANTE", sind(d), "", `${cargo} e,`,
+      "CONSIDERANDO [relato dos motivos ensejadores da substituição, citando os documentos que a provocaram]", "> RESOLVE",
+      `Art. 1º Designar como encarregado da Sindicância nº ${num(d)}, [posto/graduação e nome do novo sindicante], matrícula nº [matrícula], ID nº [ID], do [unidade], em substituição ao ${comDados(d.encarregado, "posto/graduação e nome")}, do 18º BPM.`,
+      "", quartel(d), assinaCmt(d)].join("\n"),
+  },
+  {
+    id: "sobrestamento", fase: F4, titulo: "Portaria de sobrestamento", quem: "autoridade", modelo: "Apêndice VII", fonte: "manual", repete: true,
+    quando: "Só se for preciso parar a sindicância por um tempo (decisão judicial, insanidade mental e outros).",
+    oque: "Suspende o andamento e o prazo. Deixe só uma das duas opções do § 1º.",
+    texto: (d) => ["# PORTARIA DE SOBRESTAMENTO", sind(d), "", `${cargo} e,`,
+      "CONSIDERANDO [relato das razões ensejadoras do sobrestamento]", "> RESOLVE",
+      `Art. 1º Sobrestar a Sindicância nº ${num(d)}, pelo prazo de [nº] dias corridos, devendo o Sindicante prosseguir no feito a partir do dia seguinte ao encerramento deste prazo.`,
+      "> [ou — apague a opção que não usar]",
+      `Art. 1º Sobrestar a Sindicância nº ${num(d)}, até que cessem os motivos ensejadores do sobrestamento, devendo o Sindicante prosseguir no feito a partir do dia seguinte à cessação dos referidos motivos, data a partir da qual deverão ser retomados os prazos para a conclusão da Sindicância.`,
+      "Art. 2º Esta Portaria entrará em vigor a partir da data de sua publicação.", "", quartel(d), assinaCmt(d)].join("\n"),
+  },
+  {
+    id: "sem_efeito", fase: F4, titulo: "Portaria de tornar sem efeito", quem: "autoridade", modelo: "Apêndice VIII", fonte: "manual",
+    quando: "Só se a portaria de delegação precisar ser desfeita.",
+    oque: "Desfaz a delegação e manda recolher os autos em 5 dias corridos.",
+    texto: (d) => ["# PORTARIA DE TORNAR SEM EFEITO", sind(d), "", `${cargo} e,`,
+      "CONSIDERANDO [relato dos motivos]", "> RESOLVE",
+      `Art. 1º Tornar sem efeito a Portaria de Delegação de Sindicância ${v(d.portaria, "nº da portaria")}, pelos motivos supraalinhados, devendo o Sindicante remeter os autos integrais do processo à [Diretoria de Pessoal ou à seção administrativa correspondente], no prazo de cinco dias corridos.`,
+      "Art. 2º Esta Portaria entrará em vigor a partir da data de sua publicação.", "", quartel(d), assinaCmt(d)].join("\n"),
+  },
+  {
+    id: "anulacao", fase: F4, titulo: "Portaria de anulação", quem: "autoridade", modelo: "Apêndice IV", fonte: "manual",
+    quando: "Só se a sindicância tiver um vício que não dá para corrigir.",
+    oque: "Anula a sindicância inteira, com os motivos escritos (art. 54 da Lei nº 9.784/99 e Súmulas 346 e 473 do STF).",
+    texto: (d) => ["# PORTARIA DE ANULAÇÃO", sind(d), "", `${cargo} e,`,
+      "CONSIDERANDO [breve relato das razões que originaram a anulação]", "> RESOLVE",
+      `Art. 1º Anular a Sindicância nº ${num(d)}, de ${v(d.dataPortaria, "data")}, na qual figura como sindicado o ${v(d.envolvido.nome, "sindicado")}, matrícula nº ${v(d.envolvido.matricula, "matrícula")}, do 18º BPM;`,
+      "Art. 2º Esta Portaria entrará em vigor a partir da data de sua publicação.", "", quartel(d), assinaCmt(d)].join("\n"),
+  },
+
+  /* ---------- 5. encerramento ---------- */
+  {
+    id: "encerra_instrucao", fase: F5, titulo: "Termo de encerramento da instrução", quem: "encarregado", modelo: "Apêndice XXVIII", fonte: "manual", base: "art. 15, XII",
+    oque: "Diz que acabou a coleta de provas. Só lavre depois de ouvir todo mundo.",
+    texto: (d) => [sind(d), "# TERMO DE ENCERRAMENTO DE INSTRUÇÃO", "", "",
+      `${aosDias(d.hoje)}, nesta cidade de Presidente Dutra-MA, no quartel do 18º BPM, encerro a instrução do presente processo/procedimento, do que, para constar, lavrei o presente termo.`,
+      "", assina(enc(d), SIND)].join("\n"),
+  },
+  {
+    id: "notif_alegacoes", fase: F5, titulo: "Notificação para alegações finais", quem: "encarregado", modelo: "Apêndice XXIX", fonte: "manual", base: "art. 57, § 2º", repete: true, pessoa: "Quem é o sindicado?",
+    prazo: "alegações: 5 dias corridos",
+    oque: "O sindicado pode ver os autos e escrever a defesa final. Conte 5 dias corridos do recebimento.",
+    texto: (d) => of(d, [`Do: ${enc(d)}, Sindicante.`, `Ao: Sr. ${acusado(d)}.`, "Assunto: Notificação para alegações finais.", `Ref.: Sindicância nº ${num(d)}.`], [
+      "1. Notifico Vossa Senhoria para, querendo, no prazo de cinco dias corridos, apresentar alegações finais por escrito.",
+      "2. Informo, ainda, que os autos da Sindicância se encontram à sua disposição para vista no [indicar local, período e horários].",
+    ]),
+  },
+  {
+    id: "certidao_alegacoes", fase: F5, titulo: "Certidão: não apresentou alegações finais", quem: "encarregado", modelo: "Apêndice XXX", fonte: "manual", base: "art. 57, § 3º",
+    quando: "Só se os 5 dias passarem sem as alegações.",
+    oque: "Registra que o prazo foi dado e não foi usado. É um documento separado da certidão da defesa prévia.",
+    texto: (d) => ["# CERTIDÃO", "",
+      "Certifico que nesta data se encerrou o prazo concedido ao sindicado para que apresentasse suas alegações finais, sem que ele o fizesse, motivo pelo qual lavrei a presente certidão.",
+      "", localData(d), assina(enc(d), SIND)].join("\n"),
+  },
+  {
+    id: "relatorio", fase: F5, titulo: "Relatório", quem: "encarregado", modelo: "Apêndice XXXIII", fonte: "manual", base: "art. 15, XIII a XV",
+    oque: "A peça mais importante do sindicante: conta o que foi feito, o que ficou provado e dá o parecer. Não copie trechos de depoimento: cite o número da folha.",
+    texto: (d) => ["# RELATÓRIO", "", "~ 1 INTRODUÇÃO",
+      `A presente sindicância foi instaurada por determinação do Senhor ${cmt(d)}, ${CMT}, através da Portaria ${v(d.portaria, "nº da portaria")}, com a finalidade de apurar a notícia de fatos supostamente ocorridos no dia [data], por volta das [hora], na [endereço da ocorrência], ocasião em que o ${d.envolvido.nome ? comDados(d.envolvido, "acusado") : "[posto/graduação, nome completo e matrícula do acusado]"}, teria, em tese, ${objeto(d)} [referenciar os documentos que noticiaram o fato].`,
+      "", "~ 2 DILIGÊNCIAS REALIZADAS",
+      `Com o escopo de reunir elementos probatórios que pudessem esclarecer o fato objeto da presente Sindicância, este Sindicante${temEscrivao(d) ? ", juntamente com o Escrivão, realizaram" : " realizou"} as diligências necessárias e possíveis.`,
+      "Foram feitas as comunicações de praxe ao acusado, ao seu comandante e ao defensor, restando-lhe assegurado o devido processo legal, ampla defesa e contraditório.",
+      "O acusado [ofereceu / não ofereceu] defesa prévia (fls. [nº]) e [ofereceu / não ofereceu] alegações finais (fls. [nº]).",
+      "Foram ouvidas a vítima (fls. [nº]), as testemunhas (fls. [nº]) e o acusado (fls. [nº]).",
+      "Deixou-se de ouvir [indicar aqui quem não pôde ser ouvido no processo, indicando os motivos — ou apague].",
+      "Realizou-se as seguintes perícias: [relacionar as perícias e as fls. onde se encontram — ou apague].",
+      "Foi feita acareação entre [indicar quem foi acareado e as fls. — ou apague].",
+      "Juntou-se aos autos os seguintes documentos: [relacionar os documentos mais importantes e as fls. onde se encontram].",
+      "", "~ 3 DOS FATOS",
+      "Da análise de todas as peças que compõem a presente Sindicância, restou apurado que [relatar todo o fato, com data, horário, local, citar as partes envolvidas, descrevendo objetos, danos, valores, indicando as circunstâncias e as consequências do fato].",
+      "", "~ 4 CONCLUSÃO",
+      "Em face do exposto e do que dos autos consta e conforme análise de todo o conjunto probatório, verifica-se que o fato objeto da presente sindicância não se constitui em transgressão disciplinar nem há indícios de crime militar ou comum, visto que [fundamentar aqui seu parecer]. Em consequência, sou de parecer que os presentes autos sejam arquivados.",
+      "> [OU — apague a conclusão que não usar]",
+      "Em face do exposto e do que dos autos consta e conforme análise de todo o conjunto probatório, verifica-se que o fato objeto da presente sindicância se constitui em transgressão disciplinar praticada pelo [posto/grad. e nome], visto que [fundamentar aqui seu parecer]. Por outro lado, constata-se indícios de crime [militar e/ou comum] praticados por [posto/grad. e nome], uma vez que [fundamentar aqui seu parecer]. Em consequência, sou de parecer que [medidas a serem adotadas].",
+      "", localData(d), assina(enc(d), SIND)].join("\n"),
+  },
+  {
+    id: "encerramento", fase: F5, titulo: "Termo de encerramento", quem: "encarregado", modelo: "Apêndice XXXIV", fonte: "manual", base: "art. 15, XVI",
+    oque: "Última folha do trabalho do sindicante, depois do relatório.",
+    texto: (d) => [sind(d), "# TERMO DE ENCERRAMENTO", "", "",
+      `${aosDias(d.hoje)}, nesta cidade de Presidente Dutra-MA, no quartel do 18º BPM, encerro os trabalhos atinentes à presente sindicância, do que, para constar, lavrei o presente termo.`,
+      "", assina(enc(d), SIND)].join("\n"),
+  },
+  {
+    id: "remessa", fase: F5, titulo: "Ofício de remessa dos autos", quem: "encarregado", modelo: "Apêndice XXXV", fonte: "manual", base: "art. 16", prazo: "5 dias",
+    oque: "Entrega os autos ao comandante: uma via em papel e outra em PDF.",
+    texto: (d) => of(d, [`Do: ${enc(d)}, Sindicante.`, `Ao: Sr. ${cmt(d)}, ${CMT}.`, "Assunto: Remessa de Sindicância.", `Anexo: 01 (uma) via física e original dos autos da Sindicância ${num(d)}, com [nº] folhas e uma via integral dos autos em mídia, no formato PDF.`], [
+      "Senhor Comandante,",
+      `Na forma de estilo e com base no artigo 16 do MPAD-PMMA-01-2022, remeto a Vossa Senhoria os autos de Sindicância ${num(d)}, para as providências cabíveis.`,
+    ]),
+  },
+
+  /* ---------- 6. solução ---------- */
+  {
+    id: "diligencias", fase: F6, titulo: "Diligências complementares", quem: "autoridade", modelo: "Apêndice XXXVI", fonte: "manual", base: "art. 51", prazo: "até 20 dias corridos",
+    quando: "Só se o comandante achar que falta apurar alguma coisa.",
+    oque: "Devolve os autos dizendo o que falta. O sindicado é notificado de novo e o sindicante faz um relatório complementar.",
+    texto: (d) => oficio(d, "18º BPM", [`Do: Sr. ${cmt(d)}, ${CMT}.`, `Ao: ${enc(d)}, Sindicante.`, "Assunto: Diligências Complementares.", `Anexo: [nº] volumes da Sindicância nº ${num(d)} (com [nº] folhas cada).`], [
+      `Considerando que Vossa Senhoria foi encarregado da Sindicância nº ${num(d)}.`,
+      "Considerando a imprescindibilidade de compatibilizar o referido Processo Administrativo Disciplinar às garantias constitucionais do Contraditório, ampla defesa e do devido processo legal, nos termos do art. 5º, incisos LIV e LV da Constituição Federal; [ou relacionar aqui outros motivos]",
+      "Ante o exposto, estamos devolvendo os autos da presente Sindicância, para que Vossa Senhoria realize as diligências complementares abaixo discriminadas e demais atos consecutivos, a fim de possibilitar melhor análise meritória dos fatos, uma vez que esta restou prejudicada pela ausência de elementos informativos imprescindíveis para tal desiderato. Para tanto, disporá do prazo de 20 dias corridos, consoante artigo 51 do MPAD-PMMA-01-2022, devendo Vossa Senhoria observar o que preceitua os §§ 1º, 2º e 3º, do artigo 51 do referido Manual.",
+      "[relacionar aqui as diligências de forma objetiva]",
+    ], cmt(d), CMT),
+  },
+  {
+    id: "solucao", fase: F6, titulo: "Solução de sindicância", quem: "autoridade", modelo: "Apêndice XXXVII", fonte: "manual", base: "arts. 48 e 50", prazo: "se possível em 20 dias",
+    oque: "A decisão do comandante: concorda ou não com o parecer e diz as medidas. Depois publica, dá ciência ao sindicado e manda a cópia digital à Diretoria de Pessoal em 5 dias.",
+    texto: (d) => [`# SOLUÇÃO DA SINDICÂNCIA Nº ${num(d)}, DE ${maiusc(dataLonga(d.hoje))}`, "",
+      `Trata-se de processo administrativo que teve como Sindicante o ${comDados(d.encarregado, "posto/graduação e nome")}, cuja portaria inaugural foi elaborada nos termos do artigo 9º do MPAD-PMMA-01-2022, para apurar os fatos ocorridos no dia [data], ${objeto(d)}.`,
+      "Em seu relatório, o Sindicante pugna pela [inexistência/existência de crime/transgressão disciplinar], sendo de parecer que [inserir aqui o parecer do sindicante].",
+      "Inicialmente, quanto aos aspectos formais do processo administrativo disciplinar, esse se desenvolveu em observância aos princípios do contraditório, da ampla defesa e do devido processo legal. Foi oportunizado ao Sindicado o direito de apresentar defesa prévia, alegações finais, de participação nos atos instrutórios e de constituir defensor particular, bem como cumpridos todos os prazos procedimentais aplicáveis à espécie. [Confira se foi assim neste processo e ajuste o texto]",
+      "No que tange à análise meritória, diante dos elementos de informações juntados aos autos, e restringindo-se aos fatos objeto de apuração ou com este relacionado, infere-se que [não há / há] indícios claros da prática de [crime/transgressão/atos de improbidade administrativa].",
+      "[argumentos: concordar ou discordar do sindicante, ponto a ponto]",
+      "[analisar ponto a ponto os argumentos da defesa]",
+      "[se houve transgressão: descrevê-la, apontar a natureza e fazer a dosimetria, com justificação, atenuantes e agravantes do RDE]",
+      "Face ao acima exposto e o que dos autos consta, RESOLVO:",
+      "~ a) [Concordar integralmente com o / Discordar totalmente do / Discordar em parte do] parecer do Sindicante, por entender que [breve resumo da fundamentação];",
+      `~ b) Deixar de punir disciplinarmente o ${d.envolvido.nome ? comDados(d.envolvido, "sindicado") : "[sindicado]"}, pelos motivos supra alinhados;`,
+      `~ [OU] b) Punir disciplinarmente o ${v(d.envolvido.nome, "sindicado")}, com [nº] ([por extenso]) dias de [punição], ingressa/permanece no comportamento [comportamento]. A presente punição deverá ser cumprida no Quartel do 18º BPM, a contar da data da ciência de sua publicação em [BG/BI/BR], pelo nominado, devendo ser posto em liberdade após a parada matinal do dia posterior ao último dia do cumprimento da punição;`,
+      "~ [OU] b) Deixar de aplicar qualquer sanção disciplinar e remeter a presente sindicância ao Senhor Cel QOPM [Comandante-geral ou Subcomandante-geral] da Corporação, por entender que a conduta se constitui em transgressão disciplinar grave que afeta a honra pessoal, o pundonor militar e o decoro da classe;",
+      "~ c) Publicar em [BG/BI/BR] o Relatório e esta Solução de Sindicância;",
+      "~ d) Dar ciência da presente decisão ao Sindicado;",
+      "~ e) Arquivar uma via dos presentes autos de Sindicância na 1ª Seção do 18º BPM, para fins de controle.",
+      "", quartel(d), assinaCmt(d)].join("\n"),
+  },
+  {
+    id: "homologacao", fase: F6, titulo: "Homologação pelo Comando-Geral", quem: "autoridade", modelo: "Apêndice XXXVIII", fonte: "manual", base: "arts. 17, 52 e 53", cabecalho: "comando-geral",
+    quando: "Só nos casos do art. 17: material da Fazenda, conselho, sindicância especial, movimentação ou ordem do Comando-Geral.",
+    oque: "Quem faz é o Comando-Geral, em São Luís. Aqui serve para acompanhar: quando chegar, anexe a homologação assinada.",
+    texto: (d) => [`# HOMOLOGAÇÃO DE SOLUÇÃO DA SIND Nº ${num(d)}`, "",
+      `Trata-se de processo administrativo, que tem como Sindicante o ${comDados(d.encarregado, "sindicante")}, mandado proceder pelo ${cmt(d)}, ${CMT}, cuja Portaria Inaugural nº ${v(d.portaria, "nº da portaria")}, de ${v(d.dataPortaria, "data")}, foi instaurada, nos termos do art. 9º, do MPAD-PMMA-01-2022, para apurar os fatos ocorridos no dia [data], ${objeto(d)}.`,
+      "Em seu relatório, o Sindicante pugna pela [inexistência/existência de crime/transgressão disciplinar], sendo de parecer que [parecer do sindicante], tendo esta conclusão sido acatada [integralmente/parcialmente] [parecer da autoridade delegante constante na solução].",
+      "Face ao acima exposto e o que dos autos consta, RESOLVO:",
+      "~ a) [Concordar com a / Discordar totalmente da / Discordar em parte da] Solução de Sindicância da lavra do Comandante do 18º BPM, [breve fundamentação];",
+      "~ b) Determinar que [relacionar aqui as medidas a serem adotadas];",
+      "~ c) Publicar em Boletim Geral esta Homologação de Solução de Sindicância;",
+      "~ d) Arquivar 01 (uma) via dos presentes autos de Sindicância na Diretoria de Pessoal (D/3), para fins de controle.",
+      "", `> Quartel do Comando-geral, em São Luís-MA, ${dataLonga(d.hoje)}.`, "@ [posto e nome] | Comandante-geral (ou subcomandante-geral) da PMMA"].join("\n"),
+  },
+];

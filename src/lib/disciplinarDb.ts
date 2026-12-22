@@ -134,6 +134,18 @@ export async function listar(tipo?: string): Promise<Registro[]> {
   return rows.map(daLinha);
 }
 
+/* Os procedimentos em que o texto do encarregado ou do escrivão PODE ser este
+   militar (nº/barra ou uma palavra do nome). Filtro largo, para não trazer a
+   tabela inteira a cada tela; a conferência de verdade é de quem chama. */
+export async function listarPossiveis(barra: string, nome: string): Promise<Registro[]> {
+  await garantir();
+  const chaves = [barra, ...nome.split(/\s+/).filter((w) => w.length > 3)].filter(Boolean).map((c) => `%${c.replace(/[%_\\]/g, "\\$&")}%`);
+  if (!chaves.length) return [];
+  const rows: any[] = await prisma.$queryRawUnsafe(
+    `SELECT * FROM disciplinar_procedimento WHERE tipo <> 'fatd' AND (encarregado || ' ' || detalhes) ILIKE ANY($1::text[]) ORDER BY criado_em DESC`, chaves);
+  return rows.map(daLinha);
+}
+
 export async function obter(id: string): Promise<Registro | null> {
   await garantir();
   const rows: any[] = await prisma.$queryRawUnsafe(`SELECT * FROM disciplinar_procedimento WHERE id = $1 LIMIT 1`, id);

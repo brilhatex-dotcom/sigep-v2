@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { decidirLado, dispensarAviso, doDia, esquecerDataAntiga, hojeISO, identificar, ignorarForaDaFolha, juntarRepetidos, ladosFuturos } from "@/lib/permutaFormulario";
+import { decidirLado, dispensarAviso, doDia, esquecerDataAntiga, hojeISO, identificar, ignorarForaDaFolha, juntarRepetidos, ladosFuturos, pushDaDecisao } from "@/lib/permutaFormulario";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +44,7 @@ export async function PATCH(req: Request) {
       const estado = ["aprovada", "recusada", "cancelada", "pendente"].includes(b.estado) ? b.estado : null;
       if (!lado || !estado) return NextResponse.json({ error: "Pedido inválido" }, { status: 400 });
       const p = await decidirLado(id, lado, estado, quem.nome, b.cienteAfast === true);
+      if (p) await pushDaDecisao(p, lado);
       return p ? NextResponse.json({ permuta: p }) : NextResponse.json({ error: "Não encontrada" }, { status: 404 });
     }
     if (b?.acao === "juntar") {
