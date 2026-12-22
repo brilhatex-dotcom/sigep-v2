@@ -373,8 +373,10 @@ const REPETIR_PDF_MS = 20 * 60 * 1000;
 function precisaDoPdf(p: PermutaFormulario): boolean {
   const l = p.pdfLeitura;
   if (l) {
-    // lido antes de existir a conferência das assinaturas: lê uma vez de novo
-    const releitura = (l.estado === "lido" || l.estado === "sem_texto") && (l.versao ?? 0) < 3
+    // lido antes da conferência das assinaturas, ou quando ela ainda deixava
+    // escapar alguma (versão 3): lê uma vez de novo
+    const v = l.versao ?? 0;
+    const releitura = (l.estado === "lido" || l.estado === "sem_texto") && (v < 3 || (v === 3 && !l.assinaturas?.length))
       && Date.now() - Date.parse(l.tentadoEm || "1970-01-01") >= REPETIR_PDF_MS;
     if (!releitura) {
       if (l.estado !== "sem_acesso" && l.estado !== "erro") return false;
@@ -640,7 +642,7 @@ export async function aplicarLeituraPdf(
     await gravar(p);
     return p;
   }
-  const reg: LeituraPdfPermuta = { em: agora, estado, porImagem, versao: 3, ...(assinaturas ? { assinaturas, marcaVisual } : {}) };
+  const reg: LeituraPdfPermuta = { em: agora, estado, porImagem, versao: 4, ...(assinaturas ? { assinaturas, marcaVisual } : {}) };
   // numa releitura, a correção feita pelo PDF já está aplicada: o aviso dela continua
   const div: string[] = (p.divergencias ?? []).filter((d) => d.includes("corrigido pelo PDF"));
   if (leitura && estado === "lido") {

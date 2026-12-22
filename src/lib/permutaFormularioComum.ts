@@ -37,7 +37,10 @@ export type LadoFuturo = {
 };
 
 /* Assinatura digital gravada no PDF (ver lib/assinaturaPdf). */
-export type AssinaturaPdf = { nome: string; govbr: boolean; integra: boolean };
+export type AssinaturaPdf = {
+  nome: string; govbr: boolean; integra: boolean;
+  resalvo?: boolean;   // a assinatura está no arquivo, mas ele foi salvo de novo por outro aplicativo
+};
 
 /* DISPENSA (apreensão de arma): na planilha vem "DISPENSA ARMA DE FOGO" no
    lugar do solicitado. Não é nome de substituto — o policial só folga. */
@@ -74,9 +77,9 @@ export type LeituraPdfPermuta = {
   em: string;
   estado: "lido" | "sem_texto" | "sem_acesso" | "erro";
   porImagem?: boolean;          // escaneado, lido por OCR
-  versao?: number;              // 2 = o PDF assinado (nº/barra + nome) prevalece sobre a planilha; 3 = lê as assinaturas
+  versao?: number;              // 2 = o PDF assinado (nº/barra + nome) prevalece sobre a planilha; 3 e 4 = lê as assinaturas
   assinaturas?: AssinaturaPdf[]; // ausente = lido antes de existir esta conferência
-  marcaVisual?: boolean;        // o texto diz "assinado digitalmente"
+  marcaVisual?: boolean;        // sem assinatura digital, mas há imagem além dos brasões (à mão, ou marca do gov.br)
   tentadoEm?: string;           // última tentativa de reler que não deu certo
   solicitanteTexto?: string;
   solicitadoTexto?: string;
@@ -109,14 +112,17 @@ export function situacaoAssinaturas(
   const a = l.assinaturas;
   if (!a.length) {
     if (l.porImagem || l.estado === "sem_texto") return { nivel: "manual", texto: "PDF escaneado, sem assinatura digital: confira a assinatura no papel" };
-    if (l.marcaVisual) return { nivel: "manual", texto: "a marca da assinatura aparece, mas a assinatura digital não está no arquivo (foi impresso ou salvo de novo): confira" };
-    return { nivel: "alerta", texto: "PDF SEM ASSINATURA digital" };
+    if ((l.versao ?? 0) < 4) return null; // leitura antiga, que confundia: espera a releitura
+    if (l.marcaVisual) return { nivel: "manual", texto: "sem assinatura digital, mas parece assinado à mão: abra o PDF e confira" };
+    return { nivel: "alerta", texto: "PDF SEM ASSINATURA: abra e confira" };
   }
-  const alterada = a.find((s) => !s.integra);
+  const alterada = a.find((s) => !s.integra && !s.resalvo);
   if (alterada) return { nivel: "alerta", texto: `a assinatura de ${alterada.nome} não confere com o arquivo (alterado depois de assinado?)` };
   const pessoas = a.filter((s, i) => a.findIndex((o) => mesmoNomeCompleto(o.nome, s.nome)) === i || partesDoNome(s.nome).length < 2);
   const faltam = precisam.filter((m) => !a.some((s) => mesmoNomeCompleto(s.nome, m.nome)));
   const gov = a.every((s) => s.govbr) ? " no gov.br" : " digitalmente";
+  if (!faltam.length && a.some((s) => s.resalvo))
+    return { nivel: "ok", texto: `${precisam.length > 1 ? `assinado pelos ${precisam.length}` : "assinado"}${gov} (arquivo salvo de novo depois, por outro aplicativo)` };
   if (!faltam.length) return { nivel: "ok", texto: precisam.length > 1 ? `assinado pelos ${precisam.length}${gov}` : `assinado${gov}` };
   const falta = faltam.map((m) => m.exibir).join(" e ");
   const quem = pessoas.map((s) => s.nome).join(" e ");

@@ -1455,7 +1455,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
       }
       if (passo === -1) seguidos.push(brCurto(data).slice(0, 5));
     }
-    if (seguidos.length > 1) out.push(`ficaria com ${seguidos.length} serviços em DIAS SEGUIDOS: ${seguidos.join(", ")}`);
+    if (seguidos.length > 2) out.push(`ficaria com ${seguidos.length} serviços em DIAS SEGUIDOS: ${seguidos.join(", ")}`);
     return out;
   };
 
