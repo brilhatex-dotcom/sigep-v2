@@ -1644,14 +1644,12 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
           </span>
         </div>
       ))}
-      {dispensados.length > 0 && (
-        <div style={{ ...card, borderColor: "#7c6bd6", marginBottom: 8, fontSize: 13, color: "#cdd9ea" }}>
-          <b style={{ color: "#c4b5fd" }}>DISPENSADO{dispensados.length > 1 ? "S" : ""} DO SERVIÇO EM {brCurto(data)}:</b>{" "}
-          {dispensados.map((x, i) => (
-            <span key={x.p.id}>{i > 0 ? " · " : ""}<b style={{ color: "#fff" }}>{nomeDe(x.titularId, x.p.solicitanteTexto)}</b> ({x.p.solicitadoTexto.trim().toLowerCase()})</span>
-          ))}
+      {dispensados.map((x) => (
+        <div key={"disp" + x.p.id} style={{ ...card, borderColor: "#7c6bd6", marginBottom: 8, fontSize: 13, color: "#cdd9ea" }}>
+          <b style={{ color: "#fff" }}>{nomeDe(x.titularId, x.p.solicitanteTexto)}</b>
+          {" "}— <b style={{ color: "#c4b5fd" }}>DISPENSA DO SERVIÇO</b> ({x.p.solicitadoTexto.trim().toLowerCase()})
         </div>
-      )}
+      ))}
       <div style={{ display: "grid", gap: 8 }}>
         {pendentes.map((x) => linhaPF(x))}
       </div>
