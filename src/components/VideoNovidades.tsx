@@ -7,48 +7,57 @@ import { Play, Volume2, VolumeX, X } from "lucide-react";
 /* =========================================================================
    VÍDEO DE NOVIDADES + FELIZ NATAL — abre sozinho ao entrar.
 
-   · Só nos dias da lista (dia sim, dia não, até 31/12/2026) e UMA vez por
-     dia para cada pessoa em cada aparelho. Passou o último dia, não aparece
-     mais: dá para apagar este arquivo, a linha no AppShell e
+   · Todo dia, uma vez a cada LOGIN, até 31/12/2026. Passou o último dia, não
+     aparece mais: dá para apagar este arquivo, as linhas no AppShell e
      public/novidades sem mexer em mais nada.
-   · Quem já viu fica anotado só no aparelho: não consulta o banco.
+   · Duas versões: a completa, com o Controle de Procedimentos, só para quem
+     tem acesso ao Disciplinar (encargos); para todos os outros, a geral, sem
+     essa parte, que é assunto interno da seção. Na dúvida, a geral.
+   · O login grava um marcador (localStorage "sigep-entrada", o mesmo do
+     AvisoAoEntrar) e aqui fica anotado qual já viu: não consulta o banco.
    · Fecha a qualquer momento (Fechar, Esc) e fecha sozinho no fim. O aviso
      de pendências (AvisoAoEntrar) espera atrás dele.
-   · Para ver fora dos dias: qualquer tela com ?video=natal no endereço.
+   · Para ver a qualquer hora: ?video=natal no endereço de qualquer tela
+     (ou ?video=geral, a versão que o efetivo vê).
    ========================================================================= */
-const DIAS = ["2026-12-23", "2026-12-25", "2026-12-27", "2026-12-29", "2026-12-31"];
-const VIDEO = "/novidades/natal-2026.mp4";
+const ULTIMO_DIA = "2026-12-31";
+const COMPLETO = "/novidades/natal-2026.mp4";
+const GERAL = "/novidades/natal-2026-geral.mp4";
 const CAPA = "/novidades/natal-2026.jpg";
+const MARCA = "sigep-entrada";
+const VISTO = "sigep-video-natal";
 
 const hojeNoMaranhao = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Fortaleza" }).format(new Date());
-// no PC da seção entra mais de uma pessoa: cada uma tem a sua marca (sem gravar o nome)
-const marcaDe = (nome: string) => { let h = 0; for (const c of nome) h = (h * 31 + c.charCodeAt(0)) | 0; return `sigep-video-natal-${(h >>> 0).toString(36)}`; };
 
-export default function VideoNovidades({ usuario }: { usuario: string }) {
-  const [aberto, setAberto] = useState(false);
+/** completo: tem acesso ao Disciplinar? null = o sistema ainda não respondeu. */
+export default function VideoNovidades({ completo }: { completo: boolean | null }) {
+  const [arquivo, setArquivo] = useState<string | null>(null);   // o vídeo aberto
   const [mudo, setMudo] = useState(false);
   const [parado, setParado] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
   const botaoFechar = useRef<HTMLButtonElement>(null);
-  const fechar = useCallback(() => setAberto(false), []);
+  const jaAbriu = useRef(false);
+  const aberto = arquivo !== null;
+  const fechar = useCallback(() => setArquivo(null), []);
 
   useEffect(() => {
-    const pediu = new URLSearchParams(window.location.search).get("video") === "natal";
-    const hoje = hojeNoMaranhao(), marca = marcaDe(usuario);
+    if (jaAbriu.current) return;
+    const pedido = new URLSearchParams(window.location.search).get("video");
+    const pediu = pedido === "natal" || pedido === "geral";
+    let marca = "";
     if (!pediu) {
-      if (!DIAS.includes(hoje) || window.location.pathname.startsWith("/trocar-senha")) return;
-      try { if (localStorage.getItem(marca) === hoje) return; } catch { return; }
+      if (hojeNoMaranhao() > ULTIMO_DIA || window.location.pathname.startsWith("/trocar-senha")) return;
+      try { marca = localStorage.getItem(MARCA) || "sem-marca"; if (localStorage.getItem(VISTO) === marca) return; } catch { return; }
     }
-    // um respiro: a tela que a pessoa abriu carrega primeiro
+    // um respiro: a tela carrega primeiro. Sem resposta do acesso, vai a geral.
     const t = setTimeout(() => {
       // sem onde anotar, abriria em toda tela: melhor não abrir
-      if (!pediu) try { localStorage.setItem(marca, hoje); } catch { return; }
-      setAberto(true);
-    }, 700);
+      if (!pediu) try { localStorage.setItem(VISTO, marca); } catch { return; }
+      jaAbriu.current = true;
+      setArquivo(completo === true && pedido !== "geral" ? COMPLETO : GERAL);
+    }, completo === null ? 5000 : 700);
     return () => clearTimeout(t);
-    // só quando a tela abre, não a cada atualização dela
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [completo]);
 
   /* Tenta com som; o navegador que não deixa toca sem som, e o botão "Ativar
      o som" resolve. Economia de dados ou menos movimento: espera o toque. */
@@ -76,13 +85,13 @@ export default function VideoNovidades({ usuario }: { usuario: string }) {
     return () => { window.removeEventListener("keydown", k, true); document.body.style.overflow = rolagem; };
   }, [aberto, fechar, tocar]);
 
-  if (!aberto) return null;
+  if (!arquivo) return null;
   return createPortal(
     <div data-escuro role="dialog" aria-modal="true" aria-label="Novidades do SIGEP e Feliz Natal"
       className="nao-imprimir fixed inset-0 z-[125] flex items-center justify-center bg-[#04070f] print:hidden">
       {/* relative: os botões ficam sobre o vídeo no celular e no computador */}
       <div className="relative flex h-[100dvh] w-full items-center justify-center sm:h-[min(92dvh,1280px)] sm:w-auto">
-        <video ref={video} src={VIDEO} poster={CAPA} playsInline preload="metadata" onEnded={fechar} onError={fechar}
+        <video ref={video} src={arquivo} poster={CAPA} playsInline preload="metadata" onEnded={fechar} onError={fechar}
           className="h-full w-full object-contain sm:w-auto sm:rounded-2xl" style={{ aspectRatio: "9 / 16" }} />
         {parado && (
           <button type="button" onClick={() => void tocar(true)} aria-label="Assistir ao vídeo"
