@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, ArrowLeftRight, Check, MessageSquare, FileSignature, Award } from "lucide-react";
+import { Bell, Clock, ArrowLeftRight, Check, MessageSquare, FileSignature, Award } from "lucide-react";
 import { usePulso, useMudancaDeOutraAba, avisarMudanca } from "@/lib/sincronia";
 
 type Notificacao = { id: string; texto: string; em: string; href?: string };
@@ -118,7 +118,7 @@ export default function SinoNotificacoes() {
       {aberto && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setAberto(false)} />
-          <div className="absolute right-0 z-50 mt-2 w-80 max-w-[92vw] overflow-hidden rounded-xl border border-white/10 bg-[#0F1B2D] shadow-2xl">
+          <div className="fixed inset-x-3 top-[72px] z-50 overflow-hidden sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 rounded-xl border border-white/10 bg-[#0F1B2D] shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
               <p className="text-sm font-semibold text-white">Notificações</p>
               {nots.length > 0 && <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs text-[#94A3B8]">{nots.length}</span>}
@@ -142,6 +142,8 @@ export default function SinoNotificacoes() {
                       >
                         {n.id.startsWith("chat:")
                           ? <MessageSquare className="mt-0.5 h-4 w-4 shrink-0 text-[#D4AF37]" />
+                          : n.id.startsWith("disc:")
+                          ? <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
                           : n.id.startsWith("pecunia:")
                           ? <Award className="mt-0.5 h-4 w-4 shrink-0 text-[#D4AF37]" />
                           : n.id.startsWith("memo") || n.id.startsWith("promo")

@@ -90,11 +90,13 @@ const comBpm = (n: string) => (!n || /BPM/i.test(n) ? n : `${n} – 18º BPM`);
 export async function dadosDe(reg: Registro, pessoa: string, numeroOficio: number): Promise<Dados> {
   const [lista, chefes] = await Promise.all([candidatos([reg.encarregado, reg.escrivao, reg.envolvido]), lerChefes()]);
   const hoje = hojeIso();
+  // no FATD, sem participante no cadastro vale o Chefe do P/1, como no formulário
+  const encarregado = reg.encarregado || (reg.tipo === "fatd" ? chefes.chefeP1 : "");
   const portaria = reg.portaria.replace(/^\s*port(aria)?\.?\s*(de\s+delega[çc][ãa]o\s*)?(n[º°o.]*\s*)?/i, "").trim();
   return {
     tipo: reg.tipo, numero: comBpm(reg.numero), portaria: comBpm(portaria || reg.numero), dataPortaria: dataLonga(reg.dataInstauracao),
     objeto: reg.objeto, ofendido: reg.ofendido,
-    encarregado: pessoaDe(reg.encarregado, acharMilitar(reg.encarregado, lista)),
+    encarregado: pessoaDe(encarregado, acharMilitar(encarregado, lista)),
     escrivao: pessoaDe(reg.escrivao, acharMilitar(reg.escrivao, lista)),
     envolvido: pessoaDe(reg.envolvido, acharMilitar(reg.envolvido, lista)),
     comandante: chefes.comandante, hoje,
@@ -173,7 +175,7 @@ export async function excluirPeca(reg: Registro, p: Peca, via: number): Promise<
 
 /* ---------------- arquivo assinado (fica no acervo) ---------------- */
 
-const PASTA: Record<string, [string, string]> = { sindicancia: ["SINDICÂNCIA", "SIND"], ipm: ["IPM", "IPM"], ips: ["IPS", "IPS"] };
+const PASTA: Record<string, [string, string]> = { sindicancia: ["SINDICÂNCIA", "SIND"], ipm: ["IPM", "IPM"], ips: ["IPS", "IPS"], fatd: ["FATD", "FATD"] };
 const semBarra = (t: string) => t.replace(/[\\/:*?"<>|]+/g, "-").trim();
 export const EXTENSOES = /\.(pdf|jpe?g|png|docx?|odt)$/i;
 

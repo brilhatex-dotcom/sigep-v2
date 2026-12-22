@@ -7,7 +7,10 @@ import {
 import { useRouter } from "next/navigation";
 import { avisar, confirmar } from "@/components/Avisos";
 import FolhaPeca from "@/components/FolhaPeca";
-import { NOME_TIPO, obrigatoria, pecasDe, PRAZOS, somaDias, type Peca } from "@/lib/pecas";
+import FatdDoc from "@/components/FatdDoc";
+import { dadosDoTexto, type MilitarLite } from "@/lib/refMilitar";
+import { NOME_TIPO, obrigatoria, pecaResolvida, pecasDe, PRAZOS, viaValida, type Peca } from "@/lib/pecas";
+import { fimDoPrazo, pedirAte, prazoCumprido } from "@/lib/pecas/prazo";
 import type { LinhaPeca } from "@/lib/autosDb";
 
 /* =========================================================================
@@ -43,6 +46,7 @@ export default function AutosClient({ id }: { id: string }) {
   const [ocupado, setOcupado] = useState("");
   const [abertas, setAbertas] = useState<Record<string, boolean>>({});
   const [perguntar, setPerguntar] = useState<{ peca: Peca; nova: boolean; valor: string } | null>(null);
+  const [fatd, setFatd] = useState<{ efetivo: MilitarLite[]; chefeP1: string; comandante: string } | null>(null);
   const arquivo = useRef<HTMLInputElement>(null);
   const alvo = useRef<{ peca: Peca; via: number } | null>(null);
 
@@ -62,8 +66,9 @@ export default function AutosClient({ id }: { id: string }) {
 
   const { proc, papel, soLeitura } = d;
   const temEsc = !!proc.escrivao.trim();
-  const viasDe = (p: Peca) => d.pecas.filter((l) => l.peca === p.id && (l.temTexto || l.arquivoId || l.status !== "rascunho"));
-  const resolvida = (p: Peca) => { const v = viasDe(p); return v.length > 0 && v.every((l) => l.status !== "rascunho"); };
+  const viasDe = (p: Peca) => d.pecas.filter((l) => l.peca === p.id && viaValida(l));
+  const resolvida = (p: Peca) => pecaResolvida(proc.tipo, p.id, d.pecas);
+  const ehFatd = proc.tipo === "fatd";
   const podeMexer = (p: Peca) => papel === "comando" || (!soLeitura && p.quem !== "autoridade");
   const obrig = lista.filter((p) => obrigatoria(p, temEsc));
   const prontas = obrig.filter(resolvida).length;
@@ -71,13 +76,13 @@ export default function AutosClient({ id }: { id: string }) {
   const proxima = obrig.find((p) => !resolvida(p) && podeMexer(p));
   const fases = Array.from(new Set(lista.map((p) => p.fase)));
 
-  const agente = proc.tipo === "sindicancia" ? "Sindicante" : proc.tipo === "ips" ? "Oficial responsável" : "Encarregado";
-  const quemFaz = (p: Peca) => (p.quem === "autoridade" ? "Comandante" : p.quem === "encarregado" ? agente : temEsc || proc.tipo === "ipm" ? "Escrivão" : agente);
+  const agente = ehFatd ? "Participante" : proc.tipo === "sindicancia" ? "Sindicante" : proc.tipo === "ips" ? "Oficial responsável" : "Encarregado";
+  const quemFaz = (p: Peca) => p.faz || (p.quem === "autoridade" ? "Comandante" : p.quem === "encarregado" ? agente : temEsc || proc.tipo === "ipm" ? "Escrivão" : agente);
 
   const regra = PRAZOS[proc.tipo];
-  const fim = /^\d{4}-\d{2}-\d{2}/.test(proc.prazo) ? proc.prazo.slice(0, 10) : somaDias(proc.dataInstauracao, regra.dias);
+  const fim = fimDoPrazo(proc), limitePedido = pedirAte(proc, fim);
   const faltam = fim ? diasAte(fim) : null;
-  const terminou = /conclu|arquivad/i.test(proc.status) || resolvida(lista.find((p) => p.id === "remessa")!);
+  const terminou = prazoCumprido(proc, d.pecas);
 
   async function pedir(corpo: Record<string, unknown>): Promise<any | null> {
     setOcupado(String(corpo.peca || "x"));
@@ -99,6 +104,16 @@ export default function AutosClient({ id }: { id: string }) {
     if (!p.pessoa) { abrir(p, 1, nova); return; }
     const sugestao = nova || !/sindicado|investigado|indiciado|militar/i.test(p.pessoa) ? "" : proc.envolvido;
     setPerguntar({ peca: p, nova, valor: sugestao });
+  }
+  /* O formulário oficial, com os dados do efetivo, igual ao botão "FATD" da lista. */
+  async function abrirFormulario() {
+    setOcupado("formulario");
+    try {
+      const [e, c] = await Promise.all(["/api/efetivo", "/api/escala-chefe"].map((u) => fetch(u).then((r) => (r.ok ? r.json() : null))));
+      if (!e) throw new Error();
+      setFatd({ efetivo: Array.isArray(e.efetivo) ? e.efetivo : [], chefeP1: c?.nome || "", comandante: c?.comandante || "" });
+    } catch { avisar("Não foi possível abrir o formulário. Tente de novo."); }
+    finally { setOcupado(""); }
   }
   async function status(p: Peca, via: number, s: "feita" | "dispensada" | "rascunho") {
     if (s === "dispensada" && !p.quando && !await confirmar(`"${p.titulo}" costuma ser obrigatória. Marcar mesmo assim que não se aplica?`, { rotuloOk: "Não se aplica" })) return;
@@ -169,15 +184,17 @@ export default function AutosClient({ id }: { id: string }) {
             <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11.5px] text-[#94A3B8]">
               <span className="inline-flex items-center gap-1"><User className="h-3 w-3" /> Quem faz: {quemFaz(p)}</span>
               {p.base && <span>Base: {p.base}</span>}
-              <span className={p.fonte === "cppm" ? "text-amber-200" : "text-[#D4AF37]"}>Modelo: {p.modelo}{p.fonte === "cppm" ? " (confira antes de usar)" : ""}</span>
+              <span className={p.fonte === "cppm" || p.fonte === "rde" ? "text-amber-200" : "text-[#D4AF37]"}>Modelo: {p.modelo}{p.fonte === "cppm" || p.fonte === "rde" ? " (confira antes de usar)" : ""}</span>
             </p>
             {vias.length > 0 && <div className="mt-2.5 grid gap-1.5">{vias.map((l) => <Via key={l.via} p={p} l={l} varias={vias.length > 1} />)}</div>}
             {mexe ? (
               <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {p.formulario && <button className={`${btn} bg-[#D4AF37] text-[#1a1205] hover:brightness-110`} disabled={!!ocupado} onClick={abrirFormulario}><FileText className="h-3.5 w-3.5" /> {ocupado === p.id ? "Abrindo…" : "Abrir o formulário"}</button>}
+                {p.formulario && vias.length === 0 && <button className={`${btn} bg-emerald-600 text-white hover:bg-emerald-500`} disabled={!!ocupado} onClick={() => status(p, 1, "feita")}><Check className="h-3.5 w-3.5" /> Ciente colhido</button>}
                 {vias.length === 0 && <>
-                  <button className={`${btn} bg-[#D4AF37] text-[#1a1205] hover:brightness-110`} disabled={!!ocupado} onClick={() => comecar(p, false)}><FileText className="h-3.5 w-3.5" /> {ocupado === p.id ? "Abrindo…" : "Preencher"}</button>
+                  {!p.formulario && <button className={`${btn} bg-[#D4AF37] text-[#1a1205] hover:brightness-110`} disabled={!!ocupado} onClick={() => comecar(p, false)}><FileText className="h-3.5 w-3.5" /> {ocupado === p.id ? "Abrindo…" : "Preencher"}</button>}
                   <button className={btnFraco} disabled={!!ocupado} onClick={() => escolherArquivo(p, 1)}><Paperclip className="h-3.5 w-3.5" /> Já tenho assinada</button>
-                  {!p.quando && <button className={btnFraco} disabled={!!ocupado} onClick={() => status(p, 1, "dispensada")}><Ban className="h-3.5 w-3.5" /> Não se aplica</button>}
+                  {!p.quando && !p.formulario && !p.basta && <button className={btnFraco} disabled={!!ocupado} onClick={() => status(p, 1, "dispensada")}><Ban className="h-3.5 w-3.5" /> Não se aplica</button>}
                 </>}
                 {vias.length > 0 && p.repete && vias.some((l) => l.status !== "dispensada") && <button className={btnFraco} disabled={!!ocupado} onClick={() => comecar(p, true)}><Plus className="h-3.5 w-3.5" /> Fazer outra</button>}
               </div>
@@ -211,16 +228,20 @@ export default function AutosClient({ id }: { id: string }) {
           )}
         </div>
         <dl className="mt-3 grid gap-x-6 gap-y-1 text-[13px] text-[#CBD5E1] sm:grid-cols-2">
-          <div><dt className="inline text-[#94A3B8]">{agente}: </dt><dd className="inline">{proc.encarregado || "não informado"}</dd></div>
-          <div><dt className="inline text-[#94A3B8]">Escrivão: </dt><dd className="inline">{proc.escrivao || "não informado"}</dd></div>
-          <div className="sm:col-span-2"><dt className="inline text-[#94A3B8]">{proc.tipo === "sindicancia" ? "Sindicado" : "Investigado"}: </dt><dd className="inline">{proc.envolvido || "não informado"}</dd></div>
+          <div><dt className="inline text-[#94A3B8]">{agente}: </dt><dd className="inline">{proc.encarregado || (ehFatd ? "Chefe do P/1" : "não informado")}</dd></div>
+          {!ehFatd && <div><dt className="inline text-[#94A3B8]">Escrivão: </dt><dd className="inline">{proc.escrivao || "não informado"}</dd></div>}
+          <div className="sm:col-span-2"><dt className="inline text-[#94A3B8]">{ehFatd ? "Militar arrolado" : proc.tipo === "sindicancia" ? "Sindicado" : "Investigado"}: </dt><dd className="inline">{proc.envolvido || "não informado"}</dd></div>
           {proc.objeto && <div className="sm:col-span-2"><dt className="inline text-[#94A3B8]">Objeto: </dt><dd className="inline">{proc.objeto}</dd></div>}
         </dl>
         {faltam !== null && !terminou && (
           <p className="mt-2 text-[11.5px] text-[#94A3B8]">
-            {proc.prazo ? "Prazo informado no cadastro." : `Conta ${regra.dias} dias da data de instauração (${br(proc.dataInstauracao)})${proc.tipo === "ipm" ? ", com o indiciado solto. Preso, são 20 dias da prisão" : ". O certo é contar do recebimento"}. Se for outra data, corrija o prazo no cadastro.`}
-            {regra.antecedencia !== null && ` Prorrogação: peça até ${br(somaDias(fim, -regra.antecedencia))}.`}
+            {ehFatd ? `Prazo da defesa: 3 dias úteis do ciente. ${proc.prazo ? "Data do cadastro" : `Contado de ${br(proc.dataInstauracao)}`}; feriado não é descontado, confira.`
+              : proc.prazo ? "Prazo informado no cadastro." : `Conta ${regra.dias} dias da data de instauração (${br(proc.dataInstauracao)})${proc.tipo === "ipm" ? ", com o indiciado solto. Preso, são 20 dias da prisão" : ". O certo é contar do recebimento"}. Se for outra data, corrija o prazo no cadastro.`}
+            {limitePedido && ` Prorrogação: peça até ${br(limitePedido)}.`}
           </p>
+        )}
+        {!fim && !terminou && (
+          <p className="mt-2 flex gap-1.5 text-xs text-amber-200"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {/prorrog/i.test(proc.status) ? "Prorrogado, mas sem a nova data de prazo no cadastro." : "Sem data de instauração nem prazo no cadastro."} Sem ela o SIGEP não avisa do vencimento.</p>
         )}
         <div className="mt-4">
           <div className="flex justify-between text-xs text-[#CBD5E1]"><span>Peças obrigatórias prontas</span><b>{prontas} de {obrig.length}</b></div>
@@ -279,6 +300,10 @@ export default function AutosClient({ id }: { id: string }) {
             </div>
           </form>
         </div>
+      )}
+      {fatd && (
+        <FatdDoc reg={{ ...proc, obs: "" }} mil={dadosDoTexto(proc.envolvido, fatd.efetivo)} enc={dadosDoTexto(proc.encarregado || fatd.chefeP1, fatd.efetivo)}
+          chefeP1={fatd.chefeP1} comandante={fatd.comandante} onFechar={() => setFatd(null)} />
       )}
       {folha && (
         <FolhaPeca url={url} peca={folha.peca} via={folha.via} numeroProc={proc.numero} editavel={podeMexer(folha.peca)}

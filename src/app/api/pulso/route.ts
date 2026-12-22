@@ -5,6 +5,7 @@ import { chaveEscopada } from "@/lib/escalaEscopo";
 import { assinaturas } from "@/lib/escalaVersao";
 import { aplicarPermutasSeVencido } from "@/lib/permutaPedidos";
 import { todasNotificacoes } from "@/lib/notificacoes";
+import { avisarPrazosNoCelular } from "@/lib/prazosDisciplinar";
 import { sinalDeMudanca } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -67,6 +68,8 @@ export async function GET(req: Request) {
     comNotif ? todasNotificacoes(session.user as any).catch(() => []) : Promise.resolve(null),
     // o carimbo de mudança (lib/prisma): mudou -> as telas abertas recarregam
     sinalDeMudanca().catch(() => ""),
+    // prazos do Disciplinar no celular: uma conferência por dia, nunca lança erro
+    comNotif ? avisarPrazosNoCelular() : null,
   ]);
 
   /* escala: null significa "não consegui/não se aplica" — nunca assinatura

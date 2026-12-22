@@ -43,7 +43,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
       }
       return NextResponse.json({ peca: l }, SEM_CACHE);
     }
-    const [pecas, acessos] = await Promise.all([listarPecas(a.reg.id), a.papel === "comando" ? situacaoAcessos(a.reg) : null]);
+    const [pecas, acessos] = await Promise.all([listarPecas(a.reg.id), a.papel === "comando" && a.reg.tipo !== "fatd" ? situacaoAcessos(a.reg) : null]);
     const { obs, criadoEm, criadoPor, ...proc } = a.reg; // anotações internas do P/1 não saem daqui
     return NextResponse.json({
       proc, papel: a.papel, soLeitura: a.soLeitura, acessos,
@@ -80,6 +80,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     switch (acao) {
       case "abrir": {
         const nova = b.nova === true;
+        if (p.formulario) return erro("Este é o formulário oficial: abra por ele.", 400);
         if ((nova || via > 1) && !p.repete) return erro("Esta peça tem uma via só.", 400);
         const l = await abrirPeca(a.reg, p, via, String(b.pessoa || "").replace(/[\r\n|\s]+/g, " ").trim().slice(0, 200), quem, nova);
         return l ? NextResponse.json({ peca: l }, SEM_CACHE) : erro("Não foi possível abrir a peça.", 500);

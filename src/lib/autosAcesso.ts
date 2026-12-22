@@ -14,6 +14,7 @@ import { encerrado, pecasDe, type Peca } from "@/lib/pecas";
      em que estão cadastrados. Trocou o nome no cadastro, o acesso troca junto.
      Não mexem nas peças do comandante, e só as veem quando ficam prontas.
      Com o procedimento Concluído ou Arquivado, só leem.
+   · FATD: só o comando. O militar arrolado e quem participou recebem em mãos.
    ========================================================================= */
 
 export type PapelAutos = "comando" | "encarregado" | "escrivao";
@@ -57,7 +58,7 @@ export async function candidatos(textos: string[]): Promise<Militar[]> {
 }
 
 async function papelDe(reg: Registro, efetivoId: string): Promise<PapelAutos | null> {
-  if (!efetivoId || !pecasDe(reg.tipo).length) return null;
+  if (!efetivoId || reg.tipo === "fatd" || !pecasDe(reg.tipo).length) return null;
   const lista = await candidatos([reg.encarregado, reg.escrivao]);
   if (acharMilitar(reg.encarregado, lista)?.id === efetivoId) return "encarregado";
   if (acharMilitar(reg.escrivao, lista)?.id === efetivoId) return "escrivao";

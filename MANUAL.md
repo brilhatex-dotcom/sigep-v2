@@ -353,7 +353,10 @@ Mesma lógica do plano de férias, com equipes e um período (90 dias). Gera mem
 
 ## Disciplinar
 
-Módulos de **FATD**, **Sindicância**, **IPS** e **IPM**. Em cada um você instaura o procedimento, designa o encarregado, define objeto e prazo, e o sistema gera a **Portaria** e os termos, prontos para imprimir/assinar. Acesso restrito ao admin.
+Módulos de **FATD**, **Sindicância**, **IPS** e **IPM**. Em cada um você instaura o procedimento, designa o encarregado, define objeto e prazo, e o sistema gera a **Portaria** e os termos, prontos para imprimir/assinar. Quem entra é definido pelos Encargos (Comandante, Subcomandante, Cmt da FT e ROTEM, Chefe e Auxiliar da P/1); o encarregado e o escrivão veem só o procedimento deles.
+
+- **Passo a passo:** o botão 🧭 de cada procedimento mostra as peças na ordem, já preenchidas. No FATD vai da parte até a nota de punição e os recursos, e só o comando vê.
+- **Aviso de prazo:** o sino e o celular avisam a P/1, o encarregado e o escrivão antes de o prazo acabar (10 dias antes na sindicância e no IPM, 6 na IPS e 1 na defesa do FATD) e depois de vencido. O celular recebe uma conferência por dia, a partir das 7h. Só funciona com a data de instauração ou o prazo no cadastro. Ao prorrogar, confira a nova data.
 
 ---
 
