@@ -420,6 +420,10 @@ function mudarDatas(p: PermutaFormulario, l: { dataPermuta: string; dataRetorno:
   return mudou;
 }
 
+/* Só o carimbo com hora identifica uma resposta: as linhas antigas da FT têm
+   todas o mesmo texto, "Solicitação da FT", sem data nem hora. */
+const temHora = (carimbo: string) => /\d{1,2}:\d{2}:\d{2}/.test(carimbo || "");
+
 /* PDF trocado na planilha (o certo, agora assinado): a leitura antiga não vale. */
 function trocarPdf(p: PermutaFormulario, novo: string): boolean {
   if (p.pdf === novo) return false;
@@ -494,7 +498,7 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
        pode até estar aprovada), em vez de criar outra. */
     const pdfX = idArquivoDrive(x.l.pdf);
     const mesmaResposta = conhecidas.filter((a) => a.ladoPermuta?.estado !== "substituida"
-      && ((!!pdfX && a.pdf === x.l.pdf) || (!!x.l.carimbo && a.carimbo === x.l.carimbo && !presentes.has(a.id))));
+      && ((!!pdfX && a.pdf === x.l.pdf) || (temHora(x.l.carimbo) && a.carimbo === x.l.carimbo && !presentes.has(a.id))));
     /* com outra data só vale se a versão antiga não está mais na planilha (duas
        linhas podem dividir o mesmo PDF) e se o dia dela ainda não passou */
     const deOutraData = mesmaResposta.filter((a) => !presentes.has(a.id) && a.dataPermuta >= hoje);
