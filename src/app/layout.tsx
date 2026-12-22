@@ -6,6 +6,8 @@ import LiveRefresh from "@/components/LiveRefresh";
 import CentralAvisos from "@/components/Avisos";
 import NavProgress from "@/components/NavProgress";
 import CopiaTextoSimples from "@/components/CopiaTextoSimples";
+import { GuardaPreferencias } from "@/components/PreferenciasTela";
+import { SCRIPT_INICIAL } from "@/lib/tema/preferencias";
 
 export const metadata: Metadata = {
   title: "SIGEP 18º BPM",
@@ -26,7 +28,6 @@ export const viewport: Viewport = {
   themeColor: "#08111F",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
   viewportFit: "cover",
 };
 
@@ -36,8 +37,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="pt-BR">
+    // suppressHydrationWarning: o script abaixo escreve o tema no <html> antes do React
+    <html lang="pt-BR" suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_INICIAL }} />
+        <GuardaPreferencias />
         {/* barra no topo assim que se clica num link: o clique responde na hora */}
         <NavProgress />
         <Providers>{children}</Providers>

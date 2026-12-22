@@ -197,7 +197,7 @@ export default async function FeriasPage({
         </p>
 
         {anos.length === 0 ? (
-          <div className="rounded-xl border border-white/10 bg-[#0F1B2D] p-8 text-center text-sm text-[#94A3B8]">
+          <div className="rounded-2xl border border-white/10 bg-[#0F1B2D] p-8 text-center text-sm text-[#94A3B8]">
             Nenhum plano de férias cadastrado ainda.
           </div>
         ) : (

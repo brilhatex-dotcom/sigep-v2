@@ -195,7 +195,7 @@ export default function HistoricoClient() {
   if (!sel) {
     return (
       <div className="space-y-4">
-        <div className="rounded-xl border border-white/10 bg-[#0F1B2D] p-4">
+        <div className="rounded-2xl border border-white/10 bg-[#0F1B2D] p-4">
           <label className="mb-1 block text-xs text-[#94A3B8]">Militar</label>
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
@@ -221,7 +221,7 @@ export default function HistoricoClient() {
 
         <HistoricoLote aoTerminar={carregarLista} />
 
-        <div className="rounded-xl border border-white/10 bg-[#0F1B2D] p-4">
+        <div className="rounded-2xl border border-white/10 bg-[#0F1B2D] p-4">
           <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-white">
             <Clock className="h-4 w-4 text-[#D4AF37]" /> Históricos já começados
           </h2>
@@ -290,7 +290,7 @@ export default function HistoricoClient() {
   return (
     <div className="space-y-4">
       {/* barra de comando */}
-      <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-[#0F1B2D] p-3">
+      <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-[#0F1B2D] p-3">
         <button onClick={fechar} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-sm text-[#94A3B8] transition hover:text-white">
           <ArrowLeft className="h-4 w-4" /> Trocar militar
         </button>
@@ -324,7 +324,7 @@ export default function HistoricoClient() {
       {/* Conferência antes de aplicar: o arquivo nunca entra sozinho. */}
       {previa && (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-4" onClick={() => setPrevia(null)}>
-          <div className="mt-10 w-full max-w-2xl rounded-xl border border-white/10 bg-[#0F1B2D]" onClick={(e) => e.stopPropagation()}>
+          <div className="mt-10 w-full max-w-2xl rounded-2xl border border-white/10 bg-[#0F1B2D]" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-2 border-b border-white/10 px-4 py-3">
               <Upload className="h-4 w-4 text-[#D4AF37]" />
               <h3 className="text-sm font-semibold text-white">
@@ -388,9 +388,9 @@ export default function HistoricoClient() {
           {/* Cabeçalho do documento, do mesmo jeito que sai no papel. Os três
               brasões são CLICÁVEIS e vêm da mesma configuração da Escala de
               Serviço: trocar aqui troca na escala e em todos os documentos. */}
-          <section className="rounded-xl border border-white/10 bg-[#0F1B2D] p-4">
+          <section className="rounded-2xl border border-white/10 bg-[#0F1B2D] p-4">
             <h2 className="mb-3 text-sm font-semibold text-white">Cabeçalho do documento</h2>
-            <div className="mx-auto max-w-[190mm] rounded bg-white px-6 py-4 text-black" style={{ fontFamily: "Times New Roman, Times, serif", fontSize: "11pt" }}>
+            <div data-papel className="mx-auto max-w-[190mm] rounded bg-white px-6 py-4 text-black" style={{ fontFamily: "Times New Roman, Times, serif", fontSize: "11pt" }}>
               <Cabecalho
                 contato="TELEFONE: (99) 98509-5005 (Permanência) – 18batalhaopmma@gmail.com"
                 tamanhos={{ pmma: ["26mm", "22mm"], ma: ["30mm", "16mm"], bpm: ["22mm", "22mm"] }}
@@ -408,7 +408,7 @@ export default function HistoricoClient() {
             { num: "I", titulo: "DADOS PESSOAIS", campos: CAMPOS_PESSOAIS },
             { num: "II", titulo: "DADOS FUNCIONAIS", campos: CAMPOS_FUNCIONAIS },
           ].map((bloco) => (
-            <section key={bloco.num} className="rounded-xl border border-white/10 bg-[#0F1B2D] p-4">
+            <section key={bloco.num} className="rounded-2xl border border-white/10 bg-[#0F1B2D] p-4">
               <h2 className="mb-3 rounded bg-white/10 px-3 py-1.5 text-center text-sm font-bold text-white">
                 {bloco.num} – {bloco.titulo}
               </h2>
@@ -436,7 +436,7 @@ export default function HistoricoClient() {
 
           {/* III em diante: texto por seção. */}
           {SECOES.filter((s) => s.num !== "I" && s.num !== "II").map((sec) => (
-            <section key={sec.num} className="rounded-xl border border-white/10 bg-[#0F1B2D] p-4">
+            <section key={sec.num} className="rounded-2xl border border-white/10 bg-[#0F1B2D] p-4">
               <h2 className="mb-3 rounded bg-white/10 px-3 py-1.5 text-center text-sm font-bold text-white">
                 {sec.num} – {sec.titulo}
               </h2>
@@ -450,7 +450,7 @@ export default function HistoricoClient() {
           ))}
 
           {/* rodapé do documento */}
-          <section className="rounded-xl border border-white/10 bg-[#0F1B2D] p-4">
+          <section className="rounded-2xl border border-white/10 bg-[#0F1B2D] p-4">
             <h2 className="mb-3 text-sm font-semibold text-white">Rodapé do documento</h2>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>

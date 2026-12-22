@@ -123,7 +123,7 @@ export default async function MinhasFeriasPage() {
         </h1>
         <p className="mb-5 text-sm text-[#94A3B8]">As suas férias e o seu memorando. Só você vê as suas.</p>
         {!meuId ? (
-          <div className="rounded-xl border border-[#1d2c44] bg-[#0F1B2D] p-6 text-center text-sm text-[#94A3B8]">Seu login não está vinculado a uma ficha. Procure o P/1.</div>
+          <div className="rounded-2xl border border-[#1d2c44] bg-[#0F1B2D] p-6 text-center text-sm text-[#94A3B8]">Seu login não está vinculado a uma ficha. Procure o P/1.</div>
         ) : (
           <MinhasFeriasPainel cartoes={cartoes} />
         )}

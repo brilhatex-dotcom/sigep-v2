@@ -286,7 +286,7 @@ export default function FolhaPeca({ url, peca, via, numeroProc, editavel, fechar
         {peca.fonte === "cppm" && mexe && <p className="aviso">O batalhão não tinha modelo desta peça no acervo. O texto foi escrito pelo Código de Processo Penal Militar: confira antes de assinar.</p>}
         {estado === "conflito" && <p className="aviso forte">Outra pessoa mudou esta peça enquanto você escrevia. Copie o que for importante e <button onClick={ler}>abra a versão mais nova</button>.</p>}
       </div>
-      <article>
+      <article data-papel>
         <div className="cab">
           <img src="/brasoes/pmma-190.jpg" alt="" style={{ width: "26mm", height: "22mm" }} />
           <div>
@@ -299,7 +299,7 @@ export default function FolhaPeca({ url, peca, via, numeroProc, editavel, fechar
         {!peca.cabecalho && <p className="end">Rua do Sol, S/N, Cohab, Presidente Dutra-MA, CEP-65.760-000<br />TELEFAX: (99) 98497-1918 (Permanência) — 18batalhaopmma@gmail.com</p>}
         <div className="corpo">{blocos?.map(desenhar)}</div>
       </article>
-      <style>{CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
     </div>, document.body);
 }
 

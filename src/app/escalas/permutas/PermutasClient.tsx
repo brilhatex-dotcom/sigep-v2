@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { comTema, corBorda, corTexto, fundo } from "@/lib/tema";
+import TabelaCartao from "@/components/TabelaCartao";
 
 /* O nome na vaga da escala pode vir com a formatação da folha (negrito,
    "&nbsp;"…). Aqui só interessa o texto. */
@@ -136,11 +138,11 @@ export default function PermutasClient() {
 
   return (
     <div className="pm-wrap">
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: comTema(CSS) }} />
 
       <div className="pm-top">
         <div>
-          <h1 className="pm-tit">🔄 Permutas</h1>
+          <h1 className="pm-tit">Permutas</h1>
           <p className="pm-sub">Trocas lançadas na escala (titular → substituto). Aprove ou negue num lugar só.</p>
         </div>
         <div className="pm-acoes">
@@ -149,7 +151,7 @@ export default function PermutasClient() {
             <input type="checkbox" checked={soPendentes} onChange={(e) => setSoPendentes(e.target.checked)} />
             só pendentes
           </label>
-          <a className="pm-filtro" href="/permutas/planilha" title="Ligar/conferir a planilha do Google onde os policiais pedem as permutas" style={{ color: "#D4AF37", textDecoration: "none", border: "1px solid rgba(212,175,55,.45)", borderRadius: 8, padding: "4px 10px" }}>⇄ Planilha do Google</a>
+          <a className="pm-filtro" href="/permutas/planilha" title="Ligar/conferir a planilha do Google onde os policiais pedem as permutas" style={{ color: corTexto("#D4AF37"), textDecoration: "none", border: corBorda("1px solid rgba(212,175,55,.45)"), borderRadius: 8, padding: "4px 10px" }}>⇄ Planilha do Google</a>
           <button className="pm-refresh" onClick={carregar} title="Atualizar agora">⟳</button>
         </div>
       </div>
@@ -177,7 +179,7 @@ export default function PermutasClient() {
           <div className="pm-dica">Para lançar uma permuta, abra a Escala Diária, clique em <b>+ permuta</b> na vaga do militar e informe o substituto. Ela aparece aqui para aprovação.</div>
         </div>
       ) : (
-        <div className="pm-scroll">
+        <TabelaCartao titulo={2} className="pm-scroll">
           <table className="pm-tab">
             <thead>
               <tr>
@@ -196,7 +198,7 @@ export default function PermutasClient() {
                     <td>{l.label}</td>
                     <td>{semHtml(l.titular) || "—"}</td>
                     <td className="pm-sub-nome">{semHtml(l.substituto) || "—"}</td>
-                    <td><span className="pm-badge" style={{ background: b.bg, color: b.fg }}>{b.txt}</span></td>
+                    <td><span className="pm-badge" style={{ ...fundo(b.bg), color: corTexto(b.fg) }}>{b.txt}</span></td>
                     <td className="no-print">
                       <div className="pm-btns">
                         <button className="ok" disabled={salvando || st === "aprovada"} onClick={() => mudarStatus(l, "aprovada")}>Aprovar</button>
@@ -211,7 +213,7 @@ export default function PermutasClient() {
               })}
             </tbody>
           </table>
-        </div>
+        </TabelaCartao>
       )}
     </div>
   );
@@ -220,7 +222,8 @@ export default function PermutasClient() {
 const CSS = `
 .pm-wrap{ color:#cdd9ea; }
 .pm-top{ display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
-.pm-tit{ font-size:20px; font-weight:800; color:#fff; margin:0; }
+.pm-tit{ font-size:24px; font-weight:700; color:#fff; margin:0; }
+@media print{ .pm-tit{ font-size:20px; font-weight:800; } }
 .pm-sub{ font-size:13px; color:#8fa3bf; margin:2px 0 0; }
 .pm-acoes{ display:flex; align-items:center; gap:12px; }
 .pm-cont{ font-size:12px; font-weight:700; background:#3a2f10; color:#f3df9d; border:1px solid #6b5320; border-radius:999px; padding:4px 11px; white-space:nowrap; }
@@ -236,7 +239,7 @@ const CSS = `
 .pm-ref{ background:#0a1626; color:#E8EEF6; border:1px solid #28395a; border-radius:8px; padding:6px 9px; font-size:13px; }
 .pm-rot{ font-size:13px; color:#9fb4d4; font-weight:600; }
 .pm-erro{ background:#3a1d24; color:#f0a0a0; border:1px solid #6b2530; border-radius:9px; padding:9px 12px; margin-bottom:12px; font-size:13px; }
-.pm-vazio{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:12px; padding:26px; text-align:center; color:#8fa3bf; }
+.pm-vazio{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:16px; padding:26px; text-align:center; color:#8fa3bf; }
 .pm-dica{ font-size:12px; color:#6f88a8; margin-top:10px; max-width:520px; margin-left:auto; margin-right:auto; }
 .pm-scroll{ overflow-x:auto; border:1px solid #1d2c44; border-radius:12px; }
 .pm-tab{ width:100%; border-collapse:collapse; font-size:13px; min-width:640px; }

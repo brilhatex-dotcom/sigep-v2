@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Maximize2, X } from "lucide-react";
+import { corBorda, fundo } from "@/lib/tema";
 
 /* Mapa das unidades do 18º BPM (Leaflet + OpenStreetMap). Cada cidade recebe um
    marcador: VERDE = efetivo OK, VERMELHO = efetivo baixo (abaixo do mínimo).
@@ -98,15 +99,15 @@ export default function MapaEfetivo({ unidades }: { unidades: UnidadeMapa[] }) {
     <div className={cheia ? "fixed inset-0 z-[100] bg-[#0a1220] p-3" : ""}>
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex flex-wrap gap-4 text-xs text-[#94A3B8]">
-          <span className="inline-flex items-center gap-1.5"><i style={{ width: 12, height: 12, borderRadius: 3, background: "#16a34a", display: "inline-block" }} /> Efetivo OK</span>
-          <span className="inline-flex items-center gap-1.5"><i style={{ width: 12, height: 12, borderRadius: 3, background: "#dc2626", display: "inline-block" }} /> Efetivo baixo</span>
-          <span className="inline-flex items-center gap-1.5"><i style={{ width: 12, height: 12, borderRadius: 3, background: "#D4AF37", display: "inline-block" }} /> Sede</span>
+          <span className="inline-flex items-center gap-1.5"><i style={{ width: 12, height: 12, borderRadius: 3, ...fundo("#16a34a"), display: "inline-block" }} /> Efetivo OK</span>
+          <span className="inline-flex items-center gap-1.5"><i style={{ width: 12, height: 12, borderRadius: 3, ...fundo("#dc2626"), display: "inline-block" }} /> Efetivo baixo</span>
+          <span className="inline-flex items-center gap-1.5"><i style={{ width: 12, height: 12, borderRadius: 3, ...fundo("#D4AF37"), display: "inline-block" }} /> Sede</span>
         </div>
         <button onClick={() => setCheia((v) => !v)} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs text-white hover:bg-white/5">
           {cheia ? <><X className="h-4 w-4" /> Fechar</> : <><Maximize2 className="h-4 w-4" /> Ver em tela cheia</>}
         </button>
       </div>
-      <div ref={ref} style={{ height: cheia ? "calc(100vh - 90px)" : 420, width: "100%", borderRadius: 12, overflow: "hidden", border: "1px solid #1d2c44" }} />
+      <div ref={ref} style={{ height: cheia ? "calc(100vh - 90px)" : 420, width: "100%", borderRadius: 12, overflow: "hidden", border: corBorda("1px solid #1d2c44") }} />
       <p className="mt-2 text-xs text-[#8fa3bf]">O número no pino é o <b>efetivo destacado disponível</b> em cada cidade. Clique no pino para ver distância da sede e população.</p>
     </div>
   );

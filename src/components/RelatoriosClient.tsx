@@ -11,6 +11,7 @@ import {
   type MilitarRelatorio, type Modelo,
 } from "@/lib/relatorioCampos";
 import { avisar } from "@/components/Avisos";
+import { comTema } from "@/lib/tema";
 
 type OpcaoUnidade = { id: string; rotulo: string; nivel: number };
 
@@ -355,7 +356,7 @@ export default function RelatoriosClient({
       </div>
 
       {/* ---------- barra de ações ---------- */}
-      <div className="no-print mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-[#0F1B2D] p-4">
+      <div className="no-print mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#0F1B2D] p-4">
         <span className="inline-flex items-center gap-2 text-sm text-white">
           <Users className="h-4 w-4 text-[#D4AF37]" />
           <b>{ordenados.length}</b> militar(es)
@@ -420,7 +421,7 @@ export default function RelatoriosClient({
         </div>
       </div>
 
-      <style>{ESTILO}</style>
+      <style dangerouslySetInnerHTML={{ __html: comTema(ESTILO) }} />
     </div>
   );
 }

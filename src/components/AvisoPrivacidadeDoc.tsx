@@ -31,7 +31,7 @@ export default function AvisoPrivacidadeDoc() {
           </div>
 
           <div id="lgpd-print" contentEditable suppressContentEditableWarning spellCheck={false}
-            className="mx-auto my-6 bg-white text-black shadow-2xl outline-none print:my-0 print:shadow-none"
+            data-papel className="mx-auto my-6 bg-white text-black shadow-2xl outline-none print:my-0 print:shadow-none"
             style={{ width: "210mm", minHeight: "297mm", padding: "16mm 22mm", fontFamily: "Times New Roman, Times, serif", fontSize: "12pt", lineHeight: 1.55, position: "relative" }}>
 
             <div style={{ display: "flex", alignItems: "center", gap: "4mm" }} contentEditable={false}>
@@ -84,7 +84,7 @@ export default function AvisoPrivacidadeDoc() {
             <p style={{ textAlign: "center", margin: "12mm 0 0" }} contentEditable={false}>Presidente Dutra - MA, ______ de ____________________ de {ANO}.</p>
           </div>
 
-          <style>{`@media print { body > *:not(#lgpd-overlay){display:none!important;} #lgpd-overlay{position:static!important;overflow:visible!important;background:#fff!important;inset:auto!important;display:block!important;} #lgpd-print{position:static!important;margin:0 auto!important;box-shadow:none!important;min-height:0!important;width:100%!important;padding:14mm 18mm!important;} html,body{margin:0!important;padding:0!important;background:#fff!important;} @page{size:A4;margin:0;} }`}</style>
+          <style dangerouslySetInnerHTML={{ __html: `@media print { body > *:not(#lgpd-overlay){display:none!important;} #lgpd-overlay{position:static!important;overflow:visible!important;background:#fff!important;inset:auto!important;display:block!important;} #lgpd-print{position:static!important;margin:0 auto!important;box-shadow:none!important;min-height:0!important;width:100%!important;padding:14mm 18mm!important;} html,body{margin:0!important;padding:0!important;background:#fff!important;} @page{size:A4;margin:0;} }` }} />
         </div>
       ), document.body)}
     </>

@@ -16,7 +16,7 @@ export default async function EscalasUnidadesPage() {
 
   const Card = ({ id, rotulo }: { id: string; rotulo: string }) => (
     <Link href={`/escalas/servico/rp?escopo=${encodeURIComponent(id)}`}
-      className="flex items-center justify-between gap-2 rounded-xl border border-[#1d2c44] bg-[#0F1B2D] p-4 transition hover:border-[#D4AF37]/50">
+      className="flex items-center justify-between gap-2 rounded-2xl border border-[#1d2c44] bg-[#0F1B2D] p-4 transition hover:border-[#D4AF37]/50">
       <span className="flex items-center gap-2 text-sm font-semibold text-white">
         <Building2 className="h-4 w-4 text-[#D4AF37]" /> {rotulo}
       </span>

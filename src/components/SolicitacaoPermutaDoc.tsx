@@ -105,7 +105,7 @@ export default function SolicitacaoPermutaDoc({ doc, onFechar }: { doc: PermutaD
         </button>
       </div>
 
-      <div id="permuta-print" className="mx-auto my-6 bg-white text-black shadow-2xl print:my-0 print:shadow-none"
+      <div id="permuta-print" data-papel className="mx-auto my-6 bg-white text-black shadow-2xl print:my-0 print:shadow-none"
         style={{ width: "210mm", minHeight: "297mm", padding: "14mm 20mm", fontFamily: "Times New Roman, Times, serif", fontSize: "12pt", lineHeight: 1.4, position: "relative" }}>
 
         {/* Cabecalho com brasoes — mesmo padrao da escala diaria:
@@ -201,7 +201,7 @@ export default function SolicitacaoPermutaDoc({ doc, onFechar }: { doc: PermutaD
         </p>
       </div>
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         @media print {
           body > *:not(#permuta-overlay) { display: none !important; }
           #permuta-overlay { position: static !important; overflow: visible !important; background: #fff !important; inset: auto !important; display: block !important; }
@@ -209,7 +209,7 @@ export default function SolicitacaoPermutaDoc({ doc, onFechar }: { doc: PermutaD
           html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
           @page { size: A4; margin: 0; }
         }
-      `}</style>
+      ` }} />
     </div>
   );
 

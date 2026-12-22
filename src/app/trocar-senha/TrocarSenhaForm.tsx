@@ -119,7 +119,7 @@ export default function TrocarSenhaForm({ precisaTrocar, admin }: Props) {
 
   if (sucesso) {
     return (
-      <div className="bg-[#0F1B2D] border border-[#D4AF37]/40 rounded-xl p-6 text-center">
+      <div className="bg-[#0F1B2D] border border-[#D4AF37]/40 rounded-2xl p-6 text-center">
         <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-emerald-500/20 border border-emerald-500/40 mb-3">
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -147,7 +147,7 @@ export default function TrocarSenhaForm({ precisaTrocar, admin }: Props) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="bg-[#0F1B2D] border border-[#D4AF37]/20 rounded-xl p-6 space-y-4"
+      className="bg-[#0F1B2D] border border-[#D4AF37]/20 rounded-2xl p-6 space-y-4"
     >
       {!precisaTrocar && (
         <div>

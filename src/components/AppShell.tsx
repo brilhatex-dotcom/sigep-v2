@@ -71,8 +71,12 @@ import Relogio from "@/components/Relogio";
 import BuscaGlobal from "@/components/BuscaGlobal";
 import AcoesRapidas from "@/components/AcoesRapidas";
 import AvatarPerfil from "@/components/AvatarPerfil";
+import BotaoAa from "@/components/PreferenciasTela";
+import BarraCelular from "@/components/BarraCelular";
+import Esboco from "@/components/Esboco";
 import "@/components/ui-theme.css";
 import { euGuardado, guardarEu, type DadosEu } from "@/lib/euCache";
+import { corSombra, corTexto, fundo } from "@/lib/tema";
 
 type Item = {
   rotulo: string;
@@ -263,6 +267,15 @@ export default function AppShell({
     const t = setTimeout(() => setIndoPara(null), 15000);
     return () => clearTimeout(t);
   }, [indoPara]);
+  /* ESBOÇO: se a tela nova demora mais que um instante, a antiga dá lugar ao
+     esboço da que vem, já com o nome dela. A antiga fica só escondida: se a
+     troca não acontecer, volta como estava, com o que a pessoa digitou. */
+  const [esboco, setEsboco] = useState(false);
+  useEffect(() => {
+    if (!indoPara) { setEsboco(false); return; }
+    const t = setTimeout(() => { setEsboco(true); window.scrollTo(0, 0); }, 220);
+    return () => clearTimeout(t);
+  }, [indoPara]);
   /* PRÉ-CARGA: o mouse parou em cima de um item do menu -> a tela já começa a
      ser montada no servidor. Até o clique (uns 200-300 ms depois) boa parte da
      espera já passou. O pequeno atraso evita carregar tudo o que o mouse
@@ -278,8 +291,10 @@ export default function AppShell({
     if (preCarga.current) { clearTimeout(preCarga.current); preCarga.current = null; }
   };
   useEffect(() => cancelarPreCarga, []);
-  const irPara = (href: string) => {
+  const irPara = (href: string, e?: React.MouseEvent) => {
     setAberto(false);
+    // Ctrl/Shift + clique abre em outra aba: esta aqui não vai a lugar nenhum.
+    if (e && (e.ctrlKey || e.metaKey || e.shiftKey)) return;
     // Clicar na tela em que ja se esta nao navega — nao acende nada.
     if (href !== pathname) setIndoPara(href);
   };
@@ -394,7 +409,7 @@ export default function AppShell({
               <span
                 aria-hidden
                 className="h-[3px] w-[3px] shrink-0 rounded-full"
-                style={{ background: corSecao, boxShadow: `0 0 6px ${corSecao}` }}
+                style={{ ...fundo(corSecao), boxShadow: corSombra(`0 0 6px ${corSecao}`) }}
               />
               {secao.titulo}
             </p>
@@ -411,7 +426,7 @@ export default function AppShell({
                     <li key={item.rotulo}>
                       <Link
                         href={item.href}
-                        onClick={() => irPara(item.href!)}
+                        onClick={(e) => irPara(item.href!, e)}
                         onMouseEnter={() => preCarregar(item.href!)}
                         onMouseLeave={cancelarPreCarga}
                         onTouchStart={() => preCarregar(item.href!, 0)}
@@ -426,12 +441,12 @@ export default function AppShell({
                         }`}
                       >
                         {indo ? (
-                          <Loader2 className="h-[18px] w-[18px] shrink-0 animate-spin" style={{ color: "#D4AF37" }} />
+                          <Loader2 className="h-[18px] w-[18px] shrink-0 animate-spin" style={{ color: corTexto("#D4AF37") }} />
                         ) : (
                           <item.Icone
                             className="h-[18px] w-[18px] shrink-0 transition-opacity"
                             style={{
-                              color: ativo ? "#D4AF37" : corSecao,
+                              color: corTexto(ativo ? "#D4AF37" : corSecao),
                               // fora do item ativo a cor entra suave: marca o
                               // bloco sem transformar a barra num arco-íris
                               opacity: ativo ? 1 : 0.75,
@@ -449,7 +464,7 @@ export default function AppShell({
                     <div className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-[#94A3B8]/40">
                       <item.Icone
                         className="h-[18px] w-[18px] shrink-0"
-                        style={{ color: corSecao, opacity: 0.45 }}
+                        style={{ color: corTexto(corSecao), opacity: 0.45 }}
                       />
                       {item.rotulo}
                       <span className="ml-auto rounded bg-white/5 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-[#94A3B8]/60">
@@ -516,14 +531,6 @@ export default function AppShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="ui-glass sticky top-0 z-30 flex items-center gap-3 border-b border-white/5 px-4 py-4">
-          <button
-            className="md:hidden"
-            onClick={() => setAberto(true)}
-            aria-label="Abrir menu"
-          >
-            <Menu className="h-6 w-6 text-white" />
-          </button>
-
           {/* breadcrumb + saudacao */}
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-[11px] text-[#94A3B8]">
@@ -547,6 +554,7 @@ export default function AppShell({
               <Relogio />
             </div>
 
+            <BotaoAa />
             <SinoNotificacoes />
             {/* "falta você neste requerimento" — uma vez por login */}
             <AvisoAoEntrar nome={(nomeExibir || "").replace(/\.$/, "")} />
@@ -573,8 +581,8 @@ export default function AppShell({
             <Link
               href="/trocar-senha"
               title="Trocar senha"
-              onClick={() => irPara("/trocar-senha")}
-              className="flex items-center gap-1.5 rounded-lg border border-white/10 px-2 py-1.5 text-sm text-[#94A3B8] transition hover:border-[#D4AF37]/40 sm:px-3 hover:bg-[#D4AF37]/10 hover:text-[#D4AF37]"
+              onClick={(e) => irPara("/trocar-senha", e)}
+              className="hidden items-center gap-1.5 rounded-lg border border-white/10 px-2 py-1.5 text-sm text-[#94A3B8] transition hover:border-[#D4AF37]/40 sm:flex sm:px-3 hover:bg-[#D4AF37]/10 hover:text-[#D4AF37]"
             >
               {indoPara === "/trocar-senha"
                 ? <Loader2 className="h-4 w-4 animate-spin text-[#D4AF37]" />
@@ -592,8 +600,15 @@ export default function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 md:p-6">{children}</main>
+        <main className="flex-1 p-4 md:p-6">
+          {esboco && indoPara && <Esboco titulo={tituloAtual(indoPara)} />}
+          <div className={esboco ? "hidden print:block" : "contents"}>{children}</div>
+        </main>
+        {/* espaço para a barra de baixo não cobrir o fim da tela */}
+        <div aria-hidden className="espaco-barra-celular md:hidden" />
       </div>
+
+      <BarraCelular admin={admin} caminho={pathname} indoPara={indoPara} aoIr={irPara} aoMenu={() => setAberto((a) => !a)} menuAberto={aberto} />
 
       {/* A bolha do chat flutuante saiu daqui: ela consultava o banco em TODA
           tela, de todo usuário (contatos de 45 em 45 s e a procura de

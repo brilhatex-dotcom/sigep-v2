@@ -752,7 +752,7 @@ export default function MinhasCertidoes({
       {/* Oficiais e subtenentes: a declaração individual (fora da
           sequência dos passos — vai junto para o SEI) */}
       {children && (
-        <section className="overflow-hidden rounded-xl border border-violet-400/40 bg-[#0F1B2D]">
+        <section className="overflow-hidden rounded-2xl border border-violet-400/40 bg-[#0F1B2D]">
           <div className="flex items-center gap-3 bg-gradient-to-r from-violet-700 via-violet-600 to-fuchsia-600 px-4 py-3 text-white">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/20 ring-2 ring-white/30">
               <FileBadge className="h-5 w-5" />

@@ -57,7 +57,7 @@
   100% { background-position: 400px 0; }
 }
 .ui-skeleton {
-  background: linear-gradient(90deg, #0F1B2D 25%, #16263d 37%, #0F1B2D 63%);
+  background: linear-gradient(90deg, #16243a 25%, #20334f 37%, #16243a 63%);
   background-size: 800px 100%;
   animation: uiShimmer 1.4s infinite linear;
   border-radius: 8px;

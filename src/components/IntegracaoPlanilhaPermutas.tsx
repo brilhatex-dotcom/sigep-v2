@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Copy, KeyRound, RefreshCw, CheckCircle2, AlertTriangle } from "lucide-react";
 import { avisar, confirmar } from "@/components/Avisos";
+import { corTexto } from "@/lib/tema";
 
 type Info = { chave: string; total: number; pendentes: number; conferir: number; ultimo: string | null };
 
@@ -237,7 +238,7 @@ export default function IntegracaoPlanilhaPermutas() {
 function Numero({ rotulo, valor, cor = "#3B82F6" }: { rotulo: string; valor: number; cor?: string }) {
   return (
     <div className="rounded-xl border border-white/5 bg-white/5 p-3">
-      <p className="text-xl font-bold" style={{ color: cor }}>{valor}</p>
+      <p className="text-xl font-bold" style={{ color: corTexto(cor) }}>{valor}</p>
       <p className="text-[11px] text-[#94A3B8]">{rotulo}</p>
     </div>
   );

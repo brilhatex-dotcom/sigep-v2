@@ -150,7 +150,7 @@ export default function OficioJms() {
       {sel && !carregando && (
         <div
           key={sel.id}
-          className="folha-diaria mx-auto bg-white text-black shadow-2xl print:shadow-none"
+          data-papel className="folha-diaria mx-auto bg-white text-black shadow-2xl print:shadow-none"
           // margens de ~20mm, como as do documento original
           style={{ ...FOLHA_A4, padding: "14mm 20mm", outline: editando ? "2px solid #f59e0b" : "none" }}
           contentEditable={editando}
@@ -191,7 +191,7 @@ export default function OficioJms() {
         </div>
       )}
 
-      <style>{ESTILO_FOLHA}</style>
+      <style dangerouslySetInnerHTML={{ __html: ESTILO_FOLHA }} />
     </>
   );
 }

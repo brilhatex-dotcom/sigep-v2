@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import MemorandoFerias, { DadosMemorando } from "@/components/MemorandoFerias";
 import { avisar, confirmar } from "@/components/Avisos";
+import TabelaCartao from "@/components/TabelaCartao";
 
 export type MembroEquipeLicenca = {
   membroId: string;
@@ -560,7 +561,7 @@ export default function LicencaPremio({
       {/* ===== MODAL EDITAR DATAS ===== */}
       {editando && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4">
-          <div className="w-full max-w-md rounded-xl border border-white/10 bg-[#0F1B2D] shadow-xl">
+          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0F1B2D] shadow-xl">
             <div className="flex items-center justify-between rounded-t-xl border-b border-white/10 bg-white/5 px-5 py-4">
               <div className="flex items-center gap-2">
                 <Calendar className="h-5 w-5 text-[#D4AF37]" />
@@ -676,7 +677,7 @@ export default function LicencaPremio({
                 )}
               </div>
 
-              <div className={`overflow-y-auto rounded-lg border border-white/10 ${
+              <TabelaCartao titulo={3} className={`overflow-y-auto rounded-lg border border-white/10 ${
                 equipeCheia ? "min-h-0 flex-1" : "max-h-[50vh]"}`}>
                 <table className="min-w-full text-sm">
                   <thead className="sticky top-0 bg-[#0F1B2D]">
@@ -729,7 +730,7 @@ export default function LicencaPremio({
                     )}
                   </tbody>
                 </table>
-              </div>
+              </TabelaCartao>
 
               <div className="mt-4 flex shrink-0 justify-end">
                 <button
@@ -747,7 +748,7 @@ export default function LicencaPremio({
       {/* ===== MODAL ADICIONAR MILITAR ===== */}
       {modalAdicionar && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-md rounded-xl border border-white/10 bg-[#0F1B2D] shadow-xl">
+          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0F1B2D] shadow-xl">
             <div className="flex items-center justify-between rounded-t-xl border-b border-white/10 bg-white/5 px-5 py-4">
               <h3 className="font-bold text-white">Adicionar à Equipe {modalAdicionar.numeroEquipe}</h3>
               <button onClick={() => { setModalAdicionar(null); setBusca(""); }} className="text-[#94A3B8] hover:text-white">
@@ -799,7 +800,7 @@ export default function LicencaPremio({
       {/* Assinar memorandos de LP em lote (Chefe do P/1) */}
       {assinarLote && aberta && (
         <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/60 p-4" onClick={() => !assinando && setAssinarLote(false)}>
-          <div className="mt-10 w-full max-w-lg rounded-xl border border-[#D4AF37]/30 bg-[#0F1B2D] shadow-xl" onClick={(e) => e.stopPropagation()}>
+          <div className="mt-10 w-full max-w-lg rounded-2xl border border-[#D4AF37]/30 bg-[#0F1B2D] shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-white/10 px-5 py-4 text-white">
               <h3 className="flex items-center gap-2 font-bold"><ShieldCheck className="h-5 w-5 text-[#D4AF37]" /> Assinar memorandos — Equipe {aberta.numeroEquipe}</h3>
               <button onClick={() => !assinando && setAssinarLote(false)} className="text-[#94A3B8] hover:text-white"><X className="h-5 w-5" /></button>

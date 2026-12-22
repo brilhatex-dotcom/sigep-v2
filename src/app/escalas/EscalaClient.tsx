@@ -14,6 +14,7 @@ import { compararAntiguidade } from "@/lib/antiguidade";
 import { incluiComReducao, podeNoDia, rotuloDias, ROTEM_HORARIOS_PADRAO, horariosRotemDoDia, extrasDoDia, proximosDoGiro, rotuloGiro, serveNoGiro, ehJms, jmsDoDia, textoJms, assignDia, type GiroSemanal } from "@/lib/escalaMotor";
 import { avisar, confirmar } from "@/components/Avisos";
 import { AVISO_RETORNO, LadoFuturo, PDF_TENTATIVAS, PermutaFormulario, dataBRCurta, ehDispensa, linkSeguro, situacaoAssinaturas } from "@/lib/permutaFormularioComum";
+import { comTema, corBorda, corTexto, fundo, letra } from "@/lib/tema";
 
 /* =========================================================================
    SIGEP-18BPM  ·  MODULO DE ESCALAS  (Escala de Servico diaria)  ·  v2 UX
@@ -1637,14 +1638,14 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
   const seloPdf = (p: PermutaFormulario) => {
     const l = p.pdfLeitura;
     if (!l) return pdfNaoVem(p)
-      ? <span style={{ color: "#fbbf24" }} title="O script tentou mandar 3 vezes e não chegou. Quase sempre é arquivo pesado (acima de 3 MB)">PDF não chegou (pesado demais?) — abra e confira à mão</span> : null;
+      ? <span style={{ color: corTexto("#fbbf24") }} title="O script tentou mandar 3 vezes e não chegou. Quase sempre é arquivo pesado (acima de 3 MB)">PDF não chegou (pesado demais?) — abra e confira à mão</span> : null;
     if (l.estado === "lido") {
       if (p.divergencias && p.divergencias.length)
-        return <div style={{ color: "#fbbf24" }}>⚠ O PDF diz diferente da planilha — {p.divergencias.join(" · ")}</div>;
-      return <><span style={{ color: "#86efac" }} title="Nomes e datas conferidos com o PDF">✓ conferido pelo PDF{l.porImagem ? " (escaneado — confira)" : ""}</span></>;
+        return <div style={{ color: corTexto("#fbbf24") }}>⚠ O PDF diz diferente da planilha — {p.divergencias.join(" · ")}</div>;
+      return <><span style={{ color: corTexto("#86efac") }} title="Nomes e datas conferidos com o PDF">✓ conferido pelo PDF{l.porImagem ? " (escaneado — confira)" : ""}</span></>;
     }
-    if (l.estado === "sem_acesso") return <><span style={{ color: "#fca5a5" }} title="A conta que roda o script na planilha não consegue abrir este arquivo no Drive">PDF sem acesso</span></>;
-    return <><span style={{ color: "#fbbf24" }} title="Não deu para ler o texto do PDF">PDF não lido — confira à mão</span></>;
+    if (l.estado === "sem_acesso") return <><span style={{ color: corTexto("#fca5a5") }} title="A conta que roda o script na planilha não consegue abrir este arquivo no Drive">PDF sem acesso</span></>;
+    return <><span style={{ color: corTexto("#fbbf24") }} title="Não deu para ler o texto do PDF">PDF não lido — confira à mão</span></>;
   };
 
   const seloAssinatura = (p: PermutaFormulario) => {
@@ -1652,12 +1653,12 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
     if (!s) return null;
     const dica = "Lido do próprio arquivo. Para a validação oficial: validar.iti.gov.br";
     return s.nivel === "ok"
-      ? <><span style={{ color: "#86efac" }} title={dica}>✍ {s.texto}</span></>
-      : <div style={{ color: s.nivel === "alerta" ? "#fca5a5" : "#fbbf24" }} title={dica}>✍ {s.texto}</div>;
+      ? <><span style={{ color: corTexto("#86efac") }} title={dica}>✍ {s.texto}</span></>
+      : <div style={{ color: corTexto(s.nivel === "alerta" ? "#fca5a5" : "#fbbf24") }} title={dica}>✍ {s.texto}</div>;
   };
 
-  const card: React.CSSProperties = { border: "1px solid #2b3f63", background: "#0F1B2D", borderRadius: 10, padding: "10px 12px" };
-  const btn = (cor: string): React.CSSProperties => ({ border: `1px solid ${cor}`, background: "transparent", color: cor, borderRadius: 8, padding: "4px 10px", cursor: "pointer", fontSize: 12, whiteSpace: "nowrap" });
+  const card: React.CSSProperties = { border: corBorda("1px solid #2b3f63"), ...fundo("#0F1B2D"), borderRadius: 10, padding: "10px 12px" };
+  const btn = (cor: string): React.CSSProperties => ({ border: corBorda(`1px solid ${cor}`), background: "transparent", color: corTexto(cor), borderRadius: 8, padding: "4px 10px", cursor: "pointer", fontSize: letra(12), whiteSpace: "nowrap" });
 
   /* funções (não componentes): o buscador "quem é?" não pode ser recriado a
      cada atualização da escala, senão perde o que está sendo digitado */
@@ -1665,18 +1666,18 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
     const chave = `${p.id}:${papel}`;
     if (id && trocando !== chave) return (
       <span>
-        <b style={{ color: "#fff" }}>{nomeDe(id, texto)}</b>
+        <b style={{ color: corTexto("#fff") }}>{nomeDe(id, texto)}</b>
         <button className="no-print" onClick={() => setTrocando(chave)} title="Trocar este policial"
-          style={{ background: "none", border: "none", color: "#94A3B8", cursor: "pointer", padding: "0 3px", fontSize: 12 }}>✎</button>
+          style={{ background: "none", border: "none", color: corTexto("#94A3B8"), cursor: "pointer", padding: "0 3px", fontSize: letra(12) }}>✎</button>
       </span>
     );
     return (
       <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
         {id
-          ? <span style={{ color: "#94A3B8" }}>trocar {nomeDe(id, texto)} por:</span>
-          : <span style={{ color: "#fbbf24" }} title={texto ? "Nome da planilha não reconhecido no cadastro" : "A planilha não informa quem é"}>{texto ? `“${texto}” ⚠` : !p.pdfLeitura && !pdfNaoVem(p) && linkSeguro(p.pdf) ? "⏳ aguardando o PDF" : "⚠ não informado na planilha"}</span>}
+          ? <span style={{ color: corTexto("#94A3B8") }}>trocar {nomeDe(id, texto)} por:</span>
+          : <span style={{ color: corTexto("#fbbf24") }} title={texto ? "Nome da planilha não reconhecido no cadastro" : "A planilha não informa quem é"}>{texto ? `“${texto}” ⚠` : !p.pdfLeitura && !pdfNaoVem(p) && linkSeguro(p.pdf) ? "⏳ aguardando o PDF" : "⚠ não informado na planilha"}</span>}
         <span style={{ minWidth: 180 }}><SeletorMilitar efetivo={efetivo} exclude={[]} onPick={(mid) => { setTrocando(""); identificarMil(p, papel, mid); }} placeholder="🔎 quem é?" /></span>
-        {id && <button className="no-print" onClick={() => setTrocando("")} style={{ background: "none", border: "none", color: "#94A3B8", cursor: "pointer", fontSize: 12 }}>cancelar</button>}
+        {id && <button className="no-print" onClick={() => setTrocando("")} style={{ background: "none", border: "none", color: corTexto("#94A3B8"), cursor: "pointer", fontSize: letra(12) }}>cancelar</button>}
       </span>
     );
   };
@@ -1695,30 +1696,30 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
     const antes = decidida ? undefined : antesDe(x);
     return (
       <div key={p.id + x.lado} style={{ ...card, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
-        <div style={{ flex: "1 1 320px", minWidth: 0, fontSize: 13, color: "#cdd9ea", lineHeight: 1.5 }}>
+        <div style={{ flex: "1 1 320px", minWidth: 0, fontSize: letra(13), color: corTexto("#cdd9ea"), lineHeight: 1.5 }}>
           <div>
             {dispensa ? <>
               {militarPF(x.titularId, titularTxt, p, "solicitante")}
-              {" "}— <b style={{ color: "#c4b5fd" }}>DISPENSA DO SERVIÇO</b>
+              {" "}— <b style={{ color: corTexto("#c4b5fd") }}>DISPENSA DO SERVIÇO</b>
             </> : <>
               {militarPF(x.substitutoId, subTxt, p, x.lado === "permuta" ? "solicitado" : "solicitante")}
               {" "}tira o serviço de{" "}
               {militarPF(x.titularId, titularTxt, p, x.lado === "permuta" ? "solicitante" : "solicitado")}
             </>}
           </div>
-          <div style={{ fontSize: 11.5, color: "#94A3B8" }}>
+          <div style={{ fontSize: letra(11.5), color: corTexto("#94A3B8") }}>
             {dispensa ? p.solicitadoTexto.toLowerCase() : p.tipo === "substituicao" ? "Substituição de serviço (sem retorno)" : x.lado === "permuta" ? "Dia da permuta" : "Dia do retorno"}{p.servico ? ` · ${p.servico}` : ""} · {dispensa || p.tipo === "substituicao" ? "dia" : "permuta"} {dataBRCurta(p.dataPermuta)}
             {p.dataRetorno ? ` · retorno ${dataBRCurta(p.dataRetorno)}` : dispensa || p.tipo === "substituicao" ? "" : " · sem retorno informado"}
             {p.motivo && <> · <span title={p.motivo}>motivo: {p.motivo.length > 40 ? p.motivo.slice(0, 40) + "…" : p.motivo}</span></>}
-            {pdf && <> · <a href={pdf} target="_blank" rel="noopener noreferrer" style={{ color: "#D4AF37" }}>abrir PDF</a></>}
-            {!decidida && <> · <span style={{ color: sit.cor }}>{sit.txt}</span></>}
-            {decidida && <> · <span style={{ color: x.estado === "aprovada" ? "#86efac" : "#fca5a5" }}>{x.estado}</span></>}
-            {!decidida && outroLadoCaiu(x) && <div style={{ color: "#fca5a5" }}>⚠ {outroLadoCaiu(x)}.</div>}
-            {alertas.map((t) => <div key={t} style={{ color: "#fca5a5" }}>⚠ {nomeDe(x.substitutoId, "")} {t}</div>)}
-            {p.avisos && p.avisos.length > 0 && <div style={{ color: "#fbbf24" }}>⚠ {p.avisos.join(" · ")}</div>}
-            {antes && <div style={{ color: "#fbbf24" }}>⚠ A DATA MUDOU NA PLANILHA: já estava aprovada para {brCurto(antes.data)}.
+            {pdf && <> · <a href={pdf} target="_blank" rel="noopener noreferrer" style={{ color: corTexto("#D4AF37") }}>abrir PDF</a></>}
+            {!decidida && <> · <span style={{ color: corTexto(sit.cor) }}>{sit.txt}</span></>}
+            {decidida && <> · <span style={{ color: corTexto(x.estado === "aprovada" ? "#86efac" : "#fca5a5") }}>{x.estado}</span></>}
+            {!decidida && outroLadoCaiu(x) && <div style={{ color: corTexto("#fca5a5") }}>⚠ {outroLadoCaiu(x)}.</div>}
+            {alertas.map((t) => <div key={t} style={{ color: corTexto("#fca5a5") }}>⚠ {nomeDe(x.substitutoId, "")} {t}</div>)}
+            {p.avisos && p.avisos.length > 0 && <div style={{ color: corTexto("#fbbf24") }}>⚠ {p.avisos.join(" · ")}</div>}
+            {antes && <div style={{ color: corTexto("#fbbf24") }}>⚠ A DATA MUDOU NA PLANILHA: já estava aprovada para {brCurto(antes.data)}.
               {naFolha(antes.data, x.titularId, x.substitutoId, dispensa) ? ` Ao aprovar, sai da folha de ${brCurto(antes.data)} e entra nesta.` : ""}</div>}
-            {reps.length > 0 && <div style={{ color: "#fbbf24" }}>🔁 PEDIDO REPETIDO: já existe {reps.length > 1 ? `mais ${reps.length} iguais` : "outro igual"}{repAprovado ? ", e já foi APROVADO" : ""}
+            {reps.length > 0 && <div style={{ color: corTexto("#fbbf24") }}>🔁 PEDIDO REPETIDO: já existe {reps.length > 1 ? `mais ${reps.length} iguais` : "outro igual"}{repAprovado ? ", e já foi APROVADO" : ""}
               {repDatas.length > 0 ? `, mas com a outra data em ${repDatas.join(" e ")}` : ""}.</div>}
             <div style={{ display: "flex", flexWrap: "wrap", columnGap: 12 }}>{seloPdf(p)}{seloAssinatura(p)}</div>
           </div>
@@ -1739,19 +1740,19 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
   };
 
   return (
-    <div className="no-print" style={{ margin: "0 0 12px", border: "1px solid #D4AF3766", background: "#0b1626", borderRadius: 12, padding: 12 }}>
+    <div className="no-print" style={{ margin: "0 0 12px", border: corBorda("1px solid #D4AF3766"), ...fundo("#0b1626"), borderRadius: 12, padding: 12 }}>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: itens.length || fora.length || mudaram.length ? 10 : 0 }}>
-        <b style={{ color: "#D4AF37", fontSize: 13, letterSpacing: ".03em" }}>⇄ PERMUTAS DO FORMULÁRIO · {brCurto(data)}</b>
-        <span style={{ fontSize: 12, color: pendentes.length ? "#fbbf24" : "#94A3B8" }}>
+        <b style={{ color: corTexto("#D4AF37"), fontSize: letra(13), letterSpacing: ".03em" }}>⇄ PERMUTAS DO FORMULÁRIO · {brCurto(data)}</b>
+        <span style={{ fontSize: letra(12), color: corTexto(pendentes.length ? "#fbbf24" : "#94A3B8") }}>
           {!pronta ? "carregando a escala…" : pendentes.length ? `${pendentes.length} aguardando aprovação` : "nenhuma pendente neste dia"}
         </span>
-        <a href="/permutas/planilha" style={{ fontSize: 11.5, color: "#94A3B8" }} title="Ligar/conferir a planilha do Google">⚙ integração</a>
+        <a href="/permutas/planilha" style={{ fontSize: letra(11.5), color: corTexto("#94A3B8") }} title="Ligar/conferir a planilha do Google">⚙ integração</a>
         <span style={{ flex: 1 }} />
         {outrosDias.length > 0 && (
-          <span style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center", fontSize: 11.5, color: "#94A3B8" }}>
+          <span style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center", fontSize: letra(11.5), color: corTexto("#94A3B8") }}>
             Outros dias:
             {outrosDias.slice(0, 8).map((d) => (
-              <button key={d.data} onClick={() => setData(d.data)} style={{ ...btn("#D4AF37"), padding: "1px 7px", fontSize: 11 }} title="Abrir este dia">
+              <button key={d.data} onClick={() => setData(d.data)} style={{ ...btn("#D4AF37"), padding: "1px 7px", fontSize: letra(11) }} title="Abrir este dia">
                 {brCurto(d.data)} ({d.n})
               </button>
             ))}
@@ -1759,25 +1760,25 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
         )}
       </div>
       {foraOutros.length > 0 && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: 12, color: "#fca5a5", margin: "0 0 8px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: letra(12), color: corTexto("#fca5a5"), margin: "0 0 8px" }}>
           ⚠ Aprovadas que não estão na folha em outros dias:
-          {foraOutros.map((d) => <button key={d} onClick={() => setData(d)} style={{ ...btn("#ef4444"), padding: "1px 7px", fontSize: 11 }}>{brCurto(d)}</button>)}
+          {foraOutros.map((d) => <button key={d} onClick={() => setData(d)} style={{ ...btn("#ef4444"), padding: "1px 7px", fontSize: letra(11) }}>{brCurto(d)}</button>)}
         </div>
       )}
       {afastadosOutros.length > 0 && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: 12, color: "#fca5a5", margin: "0 0 8px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: letra(12), color: corTexto("#fca5a5"), margin: "0 0 8px" }}>
           ⚠ Substituto afastado (férias/licença) com permuta aprovada em:
-          {afastadosOutros.map((d) => <button key={d} onClick={() => setData(d)} style={{ ...btn("#ef4444"), padding: "1px 7px", fontSize: 11 }}>{brCurto(d)}</button>)}
+          {afastadosOutros.map((d) => <button key={d} onClick={() => setData(d)} style={{ ...btn("#ef4444"), padding: "1px 7px", fontSize: letra(11) }}>{brCurto(d)}</button>)}
         </div>
       )}
       {mudaramOutros.length > 0 && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: 12, color: "#fbbf24", margin: "0 0 8px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: letra(12), color: corTexto("#fbbf24"), margin: "0 0 8px" }}>
           ⚠ A data mudou na planilha, e a permuta continua na folha de:
-          {mudaramOutros.map((d) => <button key={d} onClick={() => setData(d)} style={{ ...btn("#fbbf24"), padding: "1px 7px", fontSize: 11 }}>{brCurto(d)}</button>)}
+          {mudaramOutros.map((d) => <button key={d} onClick={() => setData(d)} style={{ ...btn("#fbbf24"), padding: "1px 7px", fontSize: letra(11) }}>{brCurto(d)}</button>)}
         </div>
       )}
       {mudaramAqui.map((l) => (
-        <div key={"mudou" + l.id + l.lado} role="alert" style={{ ...card, borderColor: "#d97706", background: "#2a1c08", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 8, fontSize: 13, color: "#fde68a" }}>
+        <div key={"mudou" + l.id + l.lado} role="alert" style={{ ...card, borderColor: corBorda("#d97706"), ...fundo("#2a1c08"), display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 8, fontSize: letra(13), color: corTexto("#fde68a") }}>
           <span style={{ flex: "1 1 300px" }}>
             ⚠ A data mudou na planilha para <b>{brCurto(l.nova || "")}</b>, mas {l.dispensa
               ? <>a dispensa de <b>{nomeDe(l.titularId, "")}</b> continua</>
@@ -1791,7 +1792,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
         </div>
       ))}
       {foraAqui.map((l) => (
-        <div key={"fora" + l.id + l.lado} role="alert" style={{ ...card, borderColor: "#ef4444", background: "#2a0f10", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 8, fontSize: 13, color: "#fecaca" }}>
+        <div key={"fora" + l.id + l.lado} role="alert" style={{ ...card, borderColor: corBorda("#ef4444"), ...fundo("#2a0f10"), display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 8, fontSize: letra(13), color: corTexto("#fecaca") }}>
           <span style={{ flex: "1 1 300px" }}>
             {l.dispensa
               ? <>⚠ Dispensa <b>aprovada</b>, mas <b>{nomeDe(l.titularId, "")}</b> continua na folha.</>
@@ -1805,7 +1806,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
         </div>
       ))}
       {afastadosAqui.map((l) => (
-        <div key={"afast" + l.id + l.lado} role="alert" style={{ ...card, borderColor: "#ef4444", background: "#2a0f10", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 8, fontSize: 13, color: "#fecaca" }}>
+        <div key={"afast" + l.id + l.lado} role="alert" style={{ ...card, borderColor: corBorda("#ef4444"), ...fundo("#2a0f10"), display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 8, fontSize: letra(13), color: corTexto("#fecaca") }}>
           <span style={{ flex: "1 1 300px" }}>
             ⚠ <b>{nomeDe(l.substitutoId, "")}</b> tem permuta aprovada neste dia, no lugar de {nomeDe(l.titularId, "")}, mas {textoAfast(l.substitutoId, l.data)}.
           </span>
@@ -1816,7 +1817,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
         </div>
       ))}
       {retornoSumiu.map((x) => (
-        <div key={"ret" + x.p.id} role="alert" style={{ ...card, borderColor: "#fbbf24", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 8, fontSize: 13, color: "#fde68a" }}>
+        <div key={"ret" + x.p.id} role="alert" style={{ ...card, borderColor: corBorda("#fbbf24"), display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 8, fontSize: letra(13), color: corTexto("#fde68a") }}>
           <span style={{ flex: "1 1 300px" }}>
             ⚠ O retorno de {nomeDe(x.titularId, x.p.solicitadoTexto)} com {nomeDe(x.substitutoId, x.p.solicitanteTexto)} já foi <b>aprovado</b> para este dia, mas a data dele foi <b>apagada na planilha</b>.
           </span>
@@ -1827,9 +1828,9 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
         </div>
       ))}
       {dispensados.map((x) => (
-        <div key={"disp" + x.p.id} style={{ ...card, borderColor: "#7c6bd6", marginBottom: 8, fontSize: 13, color: "#cdd9ea" }}>
-          <b style={{ color: "#fff" }}>{nomeDe(x.titularId, x.p.solicitanteTexto)}</b>
-          {" "}— <b style={{ color: "#c4b5fd" }}>DISPENSA DO SERVIÇO</b> ({x.p.solicitadoTexto.trim().toLowerCase()})
+        <div key={"disp" + x.p.id} style={{ ...card, borderColor: corBorda("#7c6bd6"), marginBottom: 8, fontSize: letra(13), color: corTexto("#cdd9ea") }}>
+          <b style={{ color: corTexto("#fff") }}>{nomeDe(x.titularId, x.p.solicitanteTexto)}</b>
+          {" "}— <b style={{ color: corTexto("#c4b5fd") }}>DISPENSA DO SERVIÇO</b> ({x.p.solicitadoTexto.trim().toLowerCase()})
         </div>
       ))}
       <div style={{ display: "grid", gap: 8 }}>
@@ -1837,7 +1838,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
       </div>
       {decididas.length > 0 && (
         <div style={{ marginTop: 8 }}>
-          <button onClick={() => setVerDecididas((v) => !v)} style={{ background: "none", border: "none", color: "#94A3B8", fontSize: 12, cursor: "pointer", padding: 0 }}>
+          <button onClick={() => setVerDecididas((v) => !v)} style={{ background: "none", border: "none", color: corTexto("#94A3B8"), fontSize: letra(12), cursor: "pointer", padding: 0 }}>
             {verDecididas ? "▾" : "▸"} {decididas.length} já decidida{decididas.length > 1 ? "s" : ""} neste dia
           </button>
           {verDecididas && <div style={{ display: "grid", gap: 8, marginTop: 6 }}>{decididas.map((x) => linhaPF(x, true))}</div>}
@@ -2496,7 +2497,7 @@ function BarraFormatacao() {
             <button
               key={c}
               className="fmt-swatch"
-              style={{ background: c }}
+              style={{ ...fundo(c) }}
               title={c}
               onClick={() => { cmd(paleta === "cor" ? "foreColor" : "hiliteColor", c); setPaleta(null); }}
             />
@@ -3464,17 +3465,17 @@ export default function EscalaClient() {
     <EfetivoCtx.Provider value={efetivo}>
     <ReducaoCtx.Provider value={{ pct: reducaoJudicial, dias: diasPermitidos, data, jmsNome: jmsPorNome, baixarNome: (n: string) => alternarBaixado(idDe(n), true, n) }}>
     <div className="app-shell">
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: comTema(CSS) }} />
       <BarraFormatacao />
 
       {assinarPapel && (
-        <div className="no-print" style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }} onClick={() => !assinandoEsc && setAssinarPapel(null)}>
-          <div style={{ width: "100%", maxWidth: 420, background: "#0F1B2D", border: "1px solid #2b3f63", borderRadius: 14, padding: 18 }} onClick={(ev) => ev.stopPropagation()}>
-            <h3 style={{ color: "#fff", fontWeight: 700, margin: "0 0 4px" }}>🔏 Assinar {assinarPapel === "chefe_p1" ? "como Chefe do P/1" : "o VISTO do Comandante"}</h3>
-            <p style={{ color: "#94A3B8", fontSize: 12, margin: "0 0 12px" }}>Assinatura <b>avançada SIGEP</b> da escala de <b>{brCurto(data)}</b>. Confirme com a sua senha — sai um carimbo com QR verificável.</p>
+        <div className="no-print" style={{ position: "fixed", inset: 0, zIndex: 90, ...fundo("rgba(0,0,0,.6)"), display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }} onClick={() => !assinandoEsc && setAssinarPapel(null)}>
+          <div style={{ width: "100%", maxWidth: 420, ...fundo("#0F1B2D"), border: corBorda("1px solid #2b3f63"), borderRadius: 14, padding: 18 }} onClick={(ev) => ev.stopPropagation()}>
+            <h3 style={{ color: corTexto("#fff"), fontWeight: 700, margin: "0 0 4px" }}>🔏 Assinar {assinarPapel === "chefe_p1" ? "como Chefe do P/1" : "o VISTO do Comandante"}</h3>
+            <p style={{ color: corTexto("#94A3B8"), fontSize: letra(12), margin: "0 0 12px" }}>Assinatura <b>avançada SIGEP</b> da escala de <b>{brCurto(data)}</b>. Confirme com a sua senha — sai um carimbo com QR verificável.</p>
             <input type="password" value={senhaAssEsc} onChange={(ev) => setSenhaAssEsc(ev.target.value)} placeholder="Sua senha"
-              style={{ width: "100%", boxSizing: "border-box", background: "#0a1626", color: "#E8EEF6", border: "1px solid #28395a", borderRadius: 8, padding: "9px 11px", fontSize: 14 }} />
-            {assEscMsg && <div style={{ color: assEscMsg.startsWith("✅") ? "#9fe6bd" : "#ffb3b3", fontSize: 12, marginTop: 8 }}>{assEscMsg}</div>}
+              style={{ width: "100%", boxSizing: "border-box", ...fundo("#0a1626"), color: corTexto("#E8EEF6"), border: corBorda("1px solid #28395a"), borderRadius: 8, padding: "9px 11px", fontSize: letra(14) }} />
+            {assEscMsg && <div style={{ color: corTexto(assEscMsg.startsWith("✅") ? "#9fe6bd" : "#ffb3b3"), fontSize: letra(12), marginTop: 8 }}>{assEscMsg}</div>}
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 14 }}>
               <button className="btn" onClick={() => setAssinarPapel(null)} disabled={assinandoEsc}>Cancelar</button>
               <button className="btn primary" onClick={assinarEscala} disabled={assinandoEsc || !senhaAssEsc}>{assinandoEsc ? "Assinando…" : "Assinar"}</button>
@@ -3572,21 +3573,21 @@ export default function EscalaClient() {
           style={{
             display: "flex", alignItems: "flex-start", gap: 8, margin: "0 0 10px",
             padding: "10px 12px", borderRadius: 10,
-            border: "1px solid #ef4444", background: "#2a0f10", color: "#fecaca", fontSize: 13,
+            border: corBorda("1px solid #ef4444"), ...fundo("#2a0f10"), color: corTexto("#fecaca"), fontSize: letra(13),
           }}
         >
-          <span aria-hidden style={{ fontSize: 16, lineHeight: 1.2 }}>⚠</span>
+          <span aria-hidden style={{ fontSize: letra(16), lineHeight: 1.2 }}>⚠</span>
           <span style={{ flex: 1 }}>{avisoCarga}</span>
           <button
             onClick={() => location.reload()}
-            style={{ border: "1px solid #ef4444", background: "transparent", color: "#fecaca", borderRadius: 8, padding: "3px 10px", cursor: "pointer", whiteSpace: "nowrap" }}
+            style={{ border: corBorda("1px solid #ef4444"), background: "transparent", color: corTexto("#fecaca"), borderRadius: 8, padding: "3px 10px", cursor: "pointer", whiteSpace: "nowrap" }}
           >
             Recarregar
           </button>
           <button
             onClick={() => setAvisoCarga(null)}
             title="Fechar o aviso"
-            style={{ border: "none", background: "transparent", color: "#fecaca", cursor: "pointer", fontSize: 16, lineHeight: 1 }}
+            style={{ border: "none", background: "transparent", color: corTexto("#fecaca"), cursor: "pointer", fontSize: letra(16), lineHeight: 1 }}
           >
             ×
           </button>
@@ -3746,7 +3747,7 @@ export default function EscalaClient() {
 
           <div className="paper-wrap">
             {ehJoe && <style dangerouslySetInnerHTML={{ __html: "@media print{@page{size:A4 landscape;margin:6mm}}" }} />}
-            <div ref={folhaRef} className={"doc-paper" + (ehJoe ? " landscape" : "")}>
+            <div data-papel ref={folhaRef} className={"doc-paper" + (ehJoe ? " landscape" : "")}>
               {/* Cabecalho */}
               <div className="hdr">
                 <div className="hdr-left">
@@ -4051,7 +4052,7 @@ const CSS = `
 .aba-btn.link{ margin-left:auto; border-radius:10px; }
 
 /* Previa do rodizio */
-.previa{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:12px; padding:10px 12px; margin-bottom:14px; }
+.previa{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:16px; padding:10px 12px; margin-bottom:14px; }
 .previa-toggle{ background:none; border:none; color:#D4AF37; font-size:13px; font-weight:700; cursor:pointer; padding:2px 0; }
 .previa-scroll{ overflow:auto; margin-top:8px; }
 .previa-tab{ border-collapse:collapse; font-size:12.5px; width:100%; }
@@ -4066,7 +4067,7 @@ const CSS = `
 
 /* Configuracao */
 .cfg{ display:flex; flex-direction:column; gap:14px; margin-bottom:14px; }
-.cfg-sec{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:12px; padding:14px; }
+.cfg-sec{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:16px; padding:14px; }
 .cfg-sec-titulo{ color:#D4AF37; font-weight:700; font-size:14px; }
 .cfg-sec-sub{ color:#9fb0c7; font-size:12px; margin:4px 0 12px; }
 
@@ -4227,6 +4228,7 @@ const CSS = `
 
 /* Folha */
 .paper-wrap{ display:flex; justify-content:center; }
+@media screen and (max-width: 760px){ .paper-wrap{ justify-content:flex-start; overflow-x:auto; } }
 .doc-paper{ background:#fff; color:#000; width:210mm; max-width:100%; padding:8mm 14mm;
   box-shadow:0 10px 40px rgba(0,0,0,.5); font-family:"Times New Roman", Georgia, serif; line-height:1.1; }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { corTexto } from "@/lib/tema";
 
 type Linha = {
   id: string;
@@ -126,11 +127,11 @@ export default function AuditoriaClient({ linhas, integridade }: { linhas: Linha
               <div key={l.id} className="rounded-lg border border-[#1d2c44] bg-[#0F1B2D]">
                 <button
                   onClick={() => temDetalhe && setAberto(expandido ? null : l.id)}
-                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left"
+                  className="flex w-full flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2.5 text-left"
                   style={{ cursor: temDetalhe ? "pointer" : "default" }}
                 >
                   <span className="w-32 shrink-0 text-xs text-[#6f82a0]">{dataHora(l.quando)}</span>
-                  <span className="shrink-0 text-sm font-semibold" style={{ color: corAcao(l.acao) }}>
+                  <span className="min-w-0 text-sm font-semibold" style={{ color: corTexto(corAcao(l.acao)) }}>
                     {rotuloAcao(l.acao)}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-sm text-[#cdd9ea]">

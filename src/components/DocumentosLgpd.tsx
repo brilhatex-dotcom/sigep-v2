@@ -38,7 +38,7 @@ function DocModal({ id, titulo, subtitulo, children, onFechar }: { id: string; t
         <button onClick={onFechar} className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700"><X className="h-4 w-4" /> Fechar</button>
       </div>
       <div id={id} contentEditable suppressContentEditableWarning spellCheck={false}
-        className="mx-auto my-6 bg-white text-black shadow-2xl outline-none print:my-0 print:shadow-none"
+        data-papel className="mx-auto my-6 bg-white text-black shadow-2xl outline-none print:my-0 print:shadow-none"
         style={{ width: "210mm", minHeight: "297mm", padding: "16mm 22mm", fontFamily: "Times New Roman, Times, serif", fontSize: "11.5pt", lineHeight: 1.5, position: "relative" }}>
         <Cabecalho />
         <h1 style={{ textAlign: "center", fontSize: "13pt", fontWeight: "bold", margin: "9mm 0 1mm" }}>{titulo}</h1>

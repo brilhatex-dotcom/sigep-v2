@@ -432,7 +432,7 @@ function MemorandoDoc({ dados, ano, onFechar, variante = "ferias", chefe, tipoAs
       </div>
 
       {/* FOLHA A4 */}
-      <div id="memorando-print" className="mx-auto my-6 bg-white text-black shadow-2xl print:my-0 print:shadow-none"
+      <div id="memorando-print" data-papel className="mx-auto my-6 bg-white text-black shadow-2xl print:my-0 print:shadow-none"
         style={{ width: "210mm", minHeight: "297mm",
           padding: "10mm 20mm 12mm 20mm",
           fontFamily: "Times New Roman, Times, serif", fontSize: pt, lineHeight: "1.45", position: "relative" }}>
@@ -605,7 +605,7 @@ function MemorandoDoc({ dados, ano, onFechar, variante = "ferias", chefe, tipoAs
 
       </div>
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         @media print {
           /* com o overlay portado para o body, escondemos todo o resto do app.
              display:none (e nao visibility:hidden) zera tambem o espaco ocupado,
@@ -655,7 +655,7 @@ function MemorandoDoc({ dados, ano, onFechar, variante = "ferias", chefe, tipoAs
           /* margin:0 no @page ajuda a suprimir o cabecalho/rodape automatico do navegador */
           @page { size: A4; margin: 0; }
         }
-      `}</style>
+      ` }} />
     </div>
     </Portal>
   );

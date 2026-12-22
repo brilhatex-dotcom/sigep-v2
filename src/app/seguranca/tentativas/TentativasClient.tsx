@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { MapPin, Search, ShieldAlert, Lock, Clock, Smartphone, Globe } from "lucide-react";
+import TabelaCartao from "@/components/TabelaCartao";
 
 type Linha = {
   id: string; quando: string; login: string; nome: string;
@@ -70,7 +71,7 @@ export default function TentativasClient({ linhas }: { linhas: Linha[] }) {
         <span className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs text-red-200">{bloqueios} bloqueio(s)</span>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-[#1d2c44]">
+      <TabelaCartao titulo={1} className="overflow-x-auto rounded-xl border border-[#1d2c44]">
         <table className="w-full min-w-[820px] text-left text-sm">
           <thead>
             <tr className="bg-[#0F1B2D] text-[11px] uppercase tracking-wide text-[#94A3B8]">
@@ -123,7 +124,7 @@ export default function TentativasClient({ linhas }: { linhas: Linha[] }) {
             })}
           </tbody>
         </table>
-      </div>
+      </TabelaCartao>
       <p className="mt-3 text-xs text-[#64748b]">
         A localização por <b>GPS</b> (verde) depende de o dispositivo permitir e só é pedida após o 1º erro de senha. A <b>IP</b> (azul) é aproximada pela operadora/rede. O botão “Ver” abre a posição no Google Maps.
       </p>

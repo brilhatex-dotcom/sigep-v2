@@ -289,7 +289,7 @@ function AbaParte({ data, setData, aoMudar }: { data: string; setData: (d: strin
       {pronta && p && dados && !leitura && (
         <>
           <FormularioParte p={p} dados={dados} mudar={mudar} />
-          <section className="ui-card sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-2 p-3">
+          <section className="ui-card sobre-barra sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-2 p-3">
             <span className="mr-auto text-[12px] text-[#94A3B8]">
               A parte salva sozinha enquanto você preenche. No fim do serviço, encerre e passe o serviço.
             </span>

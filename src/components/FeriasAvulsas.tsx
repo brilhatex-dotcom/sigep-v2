@@ -119,7 +119,7 @@ export default function FeriasAvulsas({ ano, isAdmin }: { ano: string; isAdmin: 
   };
 
   return (
-    <section className="mt-6 rounded-xl border border-white/10 bg-[#0F1B2D] p-5">
+    <section className="mt-6 rounded-2xl border border-white/10 bg-[#0F1B2D] p-5">
       <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-white">
           <Plane className="h-4 w-4 text-[#3B82F6]" /> Férias em datas soltas (individual)

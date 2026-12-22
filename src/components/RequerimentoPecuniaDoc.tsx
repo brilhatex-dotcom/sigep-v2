@@ -776,7 +776,7 @@ export default function RequerimentoPecuniaDoc({
 
       {/* ---------------- a folha ---------------- */}
       <div className="overflow-x-auto">
-        <div id="pecunia-print" className="folha-diaria mx-auto bg-white text-black shadow-xl" style={FOLHA_A4}>
+        <div id="pecunia-print" data-papel className="folha-diaria mx-auto bg-white text-black shadow-xl" style={FOLHA_A4}>
           <Cabecalho
             contato={CONTATO}
             orgDestaque

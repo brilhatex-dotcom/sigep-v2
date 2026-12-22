@@ -36,6 +36,23 @@ Se você é policial, leia a **Parte 1**. Se é administrador, leia a **Parte 1 
 
 > Esqueceu a senha? Só o P/1 (admin) reemite, em **Administração → Gerenciar Acessos**.
 
+### Deixar a tela do seu jeito
+
+O botão **Aa**, no topo de todas as telas (e também no login), muda:
+
+- **Tamanho da letra:** menor, normal, grande ou muito grande.
+- **Cores:** escuro (o padrão), claro ou automático, que segue o aparelho.
+- **Alto contraste:** letras e bordas mais fortes.
+
+A escolha vale só naquele aparelho. **Os documentos e a impressão não mudam.**
+**Padrão** desfaz tudo.
+
+No celular, a barra de baixo leva direto às telas mais usadas, e **Menu** abre
+o resto. As principais listas aparecem em cartões, sem arrastar para o lado.
+
+No **Dashboard** (administrador), **Personalizar** muda a ordem dos quadros e
+esconde os que não interessam. Os alertas ficam sempre à vista.
+
 ### Os dois perfis
 
 | | Policial | Administrador |

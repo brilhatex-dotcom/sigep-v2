@@ -97,7 +97,7 @@ export default function EncargosClient() {
         <p className="mb-3 text-xs text-[#94A3B8]">O <b>Cmt do lugar</b> assina a escala da unidade e aprova o que o sargenteante enviar. O <b>sargenteante</b> monta a escala e encaminha ao Cmt. Onde não houver sargenteante, o próprio Cmt publica já autorizado.</p>
         <div className="grid gap-3">
           {lugares.map((l) => (
-            <div key={l.noId} className="rounded-xl border border-[#1d2c44] bg-[#0F1B2D] p-3">
+            <div key={l.noId} className="rounded-2xl border border-[#1d2c44] bg-[#0F1B2D] p-3">
               <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-white"><Building2 className="h-4 w-4 text-[#D4AF37]" /> {l.rotulo}</div>
               <div className="grid gap-2 sm:grid-cols-2">
                 <SlotEncargo encId={`cmt_${l.noId}`} rotulo="Comandante" titular={titularDe(`cmt_${l.noId}`)} efetivo={efetivo} no={l.no} onDefinir={definir} />

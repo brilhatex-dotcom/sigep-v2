@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { avisar, confirmar } from "@/components/Avisos";
+import { comTema } from "@/lib/tema";
+import TabelaCartao from "@/components/TabelaCartao";
 
 /* Controle de Movimentação de Efetivo (Centro de Comando).
    Registra a SAÍDA (policial transferido/deixou a unidade) e a CHEGADA
@@ -110,11 +112,11 @@ export default function CentroComandoClient() {
 
   return (
     <div className="cc-wrap">
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: comTema(CSS) }} />
 
       <div className="cc-top">
         <div>
-          <h1 className="cc-tit">🔁 Controle de Movimentação de Efetivo</h1>
+          <h1 className="cc-tit">Controle de Movimentação de Efetivo</h1>
           <p className="cc-sub">Centro de Comando — registro de chegada (novos PMs) e saída de policiais da unidade.</p>
         </div>
       </div>
@@ -185,7 +187,7 @@ export default function CentroComandoClient() {
       ) : visiveis.length === 0 ? (
         <div className="cc-vazio">{termo ? "Nenhum resultado." : `Nenhuma movimentação registrada em ${ano}.`}</div>
       ) : (
-        <div className="cc-tabela-wrap">
+        <TabelaCartao titulo={1} className="cc-tabela-wrap">
           <table className="cc-tabela">
             <thead>
               <tr><th>Movimentação</th><th>Policial</th><th>Data</th><th>Origem / Destino</th><th>Motivo</th><th>Obs.</th><th></th></tr>
@@ -204,7 +206,7 @@ export default function CentroComandoClient() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TabelaCartao>
       )}
     </div>
   );
@@ -212,7 +214,8 @@ export default function CentroComandoClient() {
 
 const CSS = `
 .cc-wrap{ color:#cdd9ea; }
-.cc-tit{ font-size:20px; font-weight:800; color:#fff; margin:0; }
+.cc-tit{ font-size:24px; font-weight:700; color:#fff; margin:0; }
+@media print{ .cc-tit{ font-size:20px; font-weight:800; } }
 .cc-sub{ font-size:13px; color:#8fa3bf; margin:2px 0 14px; }
 .cc-resumo{ display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
 .cc-res{ font-size:13px; border-radius:10px; padding:8px 14px; border:1px solid #1d2c44; background:#0F1B2D; color:#cdd9ea; }
@@ -220,7 +223,7 @@ const CSS = `
 .cc-res.chegada{ border-color:#235b3c; } .cc-res.chegada b{ color:#9fe6bd; }
 .cc-res.saida{ border-color:#7a4d12; } .cc-res.saida b{ color:#f3df9d; }
 .cc-res.total b{ color:#fff; }
-.cc-form{ background:#0F1B2D; border:1px solid #2b3f63; border-radius:12px; padding:16px; margin-bottom:16px; }
+.cc-form{ background:#0F1B2D; border:1px solid #2b3f63; border-radius:16px; padding:16px; margin-bottom:16px; }
 .cc-form-tit{ font-weight:700; color:#D4AF37; margin-bottom:12px; }
 .cc-tipo{ display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
 .cc-tipo button{ flex:1; min-width:180px; background:#0a1626; color:#9fb0c7; border:1px solid #28395a; border-radius:9px; padding:9px 12px; font-size:13px; cursor:pointer; font-weight:600; }
@@ -265,5 +268,5 @@ const CSS = `
 .cc-badge.chegada{ background:#12351f; color:#9fe6bd; }
 .cc-del{ background:none; border:1px solid #2b3f63; border-radius:7px; padding:3px 7px; cursor:pointer; font-size:12px; }
 .cc-del:hover{ border-color:#e06464; }
-.cc-vazio{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:12px; padding:26px; text-align:center; color:#8fa3bf; }
+.cc-vazio{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:16px; padding:26px; text-align:center; color:#8fa3bf; }
 `;

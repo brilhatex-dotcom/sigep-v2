@@ -114,7 +114,7 @@ export default function FatdDoc({ reg, mil: milD, enc: encD, chefeP1 = "", coman
         contentEditable
         suppressContentEditableWarning
         spellCheck={false}
-        className="mx-auto my-6 bg-white text-black shadow-2xl outline-none print:my-0 print:shadow-none"
+        data-papel className="mx-auto my-6 bg-white text-black shadow-2xl outline-none print:my-0 print:shadow-none"
         style={{ width: "210mm", padding: "12mm", fontFamily: "Times New Roman, Times, serif", fontSize: "12pt", lineHeight: 1.3 }}
       >
         {/* ===================== PÁGINA 1 ===================== */}
@@ -200,7 +200,7 @@ export default function FatdDoc({ reg, mil: milD, enc: encD, chefeP1 = "", coman
         </div>
       </div>
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         @media print {
           body > *:not(#fatd-overlay) { display: none !important; }
           #fatd-overlay { position: static !important; overflow: visible !important; background: #fff !important; inset: auto !important; display: block !important; }
@@ -208,7 +208,7 @@ export default function FatdDoc({ reg, mil: milD, enc: encD, chefeP1 = "", coman
           html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; height: auto !important; }
           @page { size: A4; margin: 0; }
         }
-      `}</style>
+      ` }} />
     </div>
   );
 

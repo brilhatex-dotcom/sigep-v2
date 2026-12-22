@@ -91,7 +91,7 @@ export default function AvisosManager({ inicial }: { inicial: Aviso[] }) {
       </div>
 
       {lista.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-xl border border-white/10 bg-[#0F1B2D] py-16 text-center">
+        <div className="flex flex-col items-center gap-2 rounded-2xl border border-white/10 bg-[#0F1B2D] py-16 text-center">
           <Inbox className="h-10 w-10 text-[#94A3B8]/40" />
           <p className="text-sm text-[#94A3B8]">Nenhum aviso cadastrado.</p>
         </div>

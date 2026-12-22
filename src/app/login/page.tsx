@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import Chuva from "@/components/Chuva";
 import "./login.css";
+import BotaoAa from "@/components/PreferenciasTela";
 import IntroSplash from "@/components/IntroSplash";
 
 const RECURSOS = [
@@ -102,7 +103,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#05070f] text-white">
+    <main data-escuro className="relative min-h-screen overflow-hidden bg-[#05070f] text-white">
       {/* Abertura institucional: roda uma vez por dia em cada aparelho. */}
       <IntroSplash />
 
@@ -147,6 +148,9 @@ export default function LoginPage() {
 
       {/* conteudo */}
       <div className="relative z-10 mx-auto flex min-h-screen max-w-7xl flex-col px-4 py-6">
+        {/* tamanho da letra e contraste, já antes de entrar */}
+        <div className="z-20 -mt-3 mb-1 flex justify-end sm:absolute sm:right-3 sm:top-3 sm:m-0"><BotaoAa semTema /></div>
+
         {/* topo institucional */}
         <header className="sigep-fade sigep-d1 mb-6 text-center">
           <p className="text-xs font-semibold tracking-[0.35em] text-sigep-dourado sm:text-sm">

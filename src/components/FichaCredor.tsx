@@ -233,7 +233,7 @@ export default function FichaCredor() {
       {sel && !carregando && (
         // key: ao trocar de militar a folha remonta, senão os campos
         // contentEditable guardariam o texto do militar anterior.
-        <div id="folha-credor" key={`${sel.id}-${versaoFolha}`} className="folha-diaria mx-auto bg-white text-black shadow-2xl print:shadow-none" style={FOLHA_A4}>
+        <div id="folha-credor" key={`${sel.id}-${versaoFolha}`} data-papel className="folha-diaria mx-auto bg-white text-black shadow-2xl print:shadow-none" style={FOLHA_A4}>
           {/* moldura: o documento original é uma tabela de borda fina em volta de tudo */}
           <div style={{ border: "0.5pt solid #000", padding: "4mm 5mm" }}>
             <Cabecalho />
@@ -273,7 +273,7 @@ export default function FichaCredor() {
         </div>
       )}
 
-      <style>{ESTILO_FOLHA}</style>
+      <style dangerouslySetInnerHTML={{ __html: ESTILO_FOLHA }} />
     </>
   );
 }

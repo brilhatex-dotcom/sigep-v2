@@ -118,7 +118,7 @@ export default function HistoricoLote({ aoTerminar }: { aoTerminar: () => void }
   };
 
   return (
-    <div className="rounded-xl border border-white/10 bg-[#0F1B2D] p-4">
+    <div className="rounded-2xl border border-white/10 bg-[#0F1B2D] p-4">
       <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold text-white">
         <Users className="h-4 w-4 text-[#D4AF37]" /> Importar vários de uma vez
       </h2>

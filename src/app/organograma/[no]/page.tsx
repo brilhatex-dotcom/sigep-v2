@@ -82,11 +82,11 @@ export default async function NoOrganogramaPage({
         </div>
 
         {lista.length === 0 ? (
-          <div className="rounded-xl border border-white/10 bg-[#0F1B2D] p-8 text-center text-sm text-[#94A3B8]">
+          <div className="rounded-2xl border border-white/10 bg-[#0F1B2D] p-8 text-center text-sm text-[#94A3B8]">
             Nenhum militar com lotação correspondente a esta unidade.
           </div>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-white/5 bg-[#0F1B2D]">
+          <div className="overflow-hidden rounded-2xl border border-white/5 bg-[#0F1B2D]">
             <ul className="divide-y divide-white/5">
               {lista.map((m) => (
                 <li key={m.id}>

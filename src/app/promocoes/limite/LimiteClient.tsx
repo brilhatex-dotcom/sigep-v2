@@ -200,7 +200,7 @@ export default function LimiteClient() {
         <p className="flex items-center gap-2 text-sm text-[#94A3B8]"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</p>
       )}
       {listas && listas.length === 0 && (
-        <p className="rounded-xl border border-white/10 bg-[#0F1B2D] p-6 text-center text-sm text-[#94A3B8]">
+        <p className="rounded-2xl border border-white/10 bg-[#0F1B2D] p-6 text-center text-sm text-[#94A3B8]">
           Nenhum Limite Quantitativo ainda. Jogue os PDFs acima.
         </p>
       )}
@@ -275,7 +275,7 @@ function TabelaGrad({ l, remover }: { l: Lista; remover: () => void }) {
   const th = "border-b border-white/10 px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-[#94A3B8]";
   const td = "border-b border-white/5 px-2 py-2 align-top";
   return (
-    <div className="overflow-hidden rounded-xl border border-white/10 bg-[#0F1B2D]">
+    <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#0F1B2D]">
       <div className="flex flex-wrap items-center gap-2 border-b border-white/10 px-4 py-3">
         <p className="text-base font-bold text-white">
           {ORIGEM[l.gradOrigem] || l.gradOrigem} <span className="text-[#D4AF37]">→ {l.gradDestino}</span>
