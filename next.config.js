@@ -36,7 +36,11 @@ const securityHeaders = [
 const nextConfig = {
   reactStrictMode: true,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // vídeo de novidades: baixa uma vez e fica no aparelho (o nome do arquivo muda se o vídeo mudar)
+      { source: "/novidades/:arquivo", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, immutable" }] },
+    ];
   },
   experimental: {
     /* RAPIDEZ: o navegador guarda por um tempo as telas já abertas. Voltar a

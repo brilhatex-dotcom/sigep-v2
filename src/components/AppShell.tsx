@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import SinoNotificacoes from "@/components/SinoNotificacoes";
 import AvisoAoEntrar from "@/components/AvisoAoEntrar";
+import VideoNovidades from "@/components/VideoNovidades";
 import RelogioInatividade from "@/components/RelogioInatividade";
 import {
   LayoutDashboard,
@@ -558,6 +559,8 @@ export default function AppShell({
             <SinoNotificacoes />
             {/* "falta você neste requerimento" — uma vez por login */}
             <AvisoAoEntrar nome={(nomeExibir || "").replace(/\.$/, "")} />
+            {/* vídeo de novidades e Feliz Natal: dia sim, dia não, até 31/12/2026 */}
+            <VideoNovidades usuario={userName} />
 
             <div className="hidden items-center gap-3 border-l border-white/10 pl-4 sm:flex">
               <div className="text-right leading-tight">
