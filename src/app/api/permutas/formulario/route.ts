@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { decidirLado, doDia, hojeISO, identificar, ignorarForaDaFolha, ladosFuturos } from "@/lib/permutaFormulario";
+import { decidirLado, doDia, esquecerDataAntiga, hojeISO, identificar, ignorarForaDaFolha, juntarRepetidos, ladosFuturos } from "@/lib/permutaFormulario";
 
 export const dynamic = "force-dynamic";
 
 /* GET  ?data=aaaa-mm-dd → permutas do formulário que tocam o dia + os lados pendentes/aprovados de hoje em diante
    PATCH { id, acao: "decidir", lado, estado } | { id, acao: "identificar", papel, efetivoId }
-         | { id, acao: "ignorar-folha", lado }
+         | { id, acao: "ignorar-folha" | "esquecer-data-antiga", lado }
+         | { id, acao: "juntar" }  (fica este; os pedidos iguais saem da fila)
    Só o admin (quem faz a escala da sede). */
 
 async function admin(): Promise<{ nome: string } | null> {
@@ -44,10 +45,14 @@ export async function PATCH(req: Request) {
       const p = await decidirLado(id, lado, estado, quem.nome);
       return p ? NextResponse.json({ permuta: p }) : NextResponse.json({ error: "Não encontrada" }, { status: 404 });
     }
-    if (b?.acao === "ignorar-folha") {
+    if (b?.acao === "juntar") {
+      const p = await juntarRepetidos(id);
+      return p ? NextResponse.json({ permuta: p }) : NextResponse.json({ error: "Não encontrada" }, { status: 404 });
+    }
+    if (b?.acao === "ignorar-folha" || b?.acao === "esquecer-data-antiga") {
       const lado = b.lado === "retorno" ? "retorno" : b.lado === "permuta" ? "permuta" : null;
       if (!lado) return NextResponse.json({ error: "Pedido inválido" }, { status: 400 });
-      const p = await ignorarForaDaFolha(id, lado);
+      const p = await (b.acao === "ignorar-folha" ? ignorarForaDaFolha : esquecerDataAntiga)(id, lado);
       return p ? NextResponse.json({ permuta: p }) : NextResponse.json({ error: "Não encontrada" }, { status: 404 });
     }
     if (b?.acao === "identificar") {

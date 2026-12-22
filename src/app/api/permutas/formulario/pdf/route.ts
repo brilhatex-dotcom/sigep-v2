@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { aplicarLeituraPdf, chaveConfere } from "@/lib/permutaFormulario";
 import { textoDoPdf } from "@/lib/leituraPdf";
 import { lerSolicitacaoDoTexto } from "@/lib/permutaPdf";
+import { assinaturasDoPdf } from "@/lib/assinaturaPdf";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -33,7 +34,8 @@ export async function POST(req: Request) {
     const { texto, porImagem } = await textoDoPdf(pdf, Date.now() + 40_000);
     const leitura = lerSolicitacaoDoTexto(texto);
     const util = !!(leitura.solicitante || leitura.solicitado);
-    const p = await aplicarLeituraPdf(id, util ? leitura : null, util ? "lido" : "sem_texto", porImagem);
+    const p = await aplicarLeituraPdf(id, util ? leitura : null, util ? "lido" : "sem_texto", porImagem,
+      assinaturasDoPdf(pdf), /assinad[oa]\s+(digital|eletronica)mente|assinador\.iti|validar\.iti/i.test(texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "")));
     if (!p) return NextResponse.json({ error: "Não encontrada" }, { status: 404 });
     return NextResponse.json({ ok: true, estado: p.pdfLeitura?.estado, divergencias: p.divergencias ?? [] });
   } catch (e) {

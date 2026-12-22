@@ -22,14 +22,22 @@ export type LadoPermuta = {
   em?: string | null;    // ISO
   semAviso?: boolean;    // aprovada fora da folha: o escalante mandou não avisar mais
   vistos?: string[];     // policiais que já viram a decisão no sino
+  /* a DATA mudou na planilha depois de aprovada: o que valia antes, e que pode
+     ainda estar na folha daquele dia */
+  antes?: { data: string; por?: string | null; em?: string | null; vistos?: string[] };
 };
 
 /* Um lado (dia da permuta ou do retorno) resumido — para conferir a folha dos
    outros dias e os serviços em dias seguidos sem baixar tudo de cada pedido. */
 export type LadoFuturo = {
-  id: string; lado: "permuta" | "retorno"; estado: "pendente" | "aprovada"; data: string;
+  id: string; lado: "permuta" | "retorno"; data: string;
+  estado: "pendente" | "aprovada" | "mudou";  // "mudou": aprovada nesta data, que depois foi trocada na planilha
+  nova?: string;                              // (mudou) a data que está agora na planilha
   titularId: string; substitutoId: string; dispensa: boolean; semAviso: boolean;
 };
+
+/* Assinatura digital gravada no PDF (ver lib/assinaturaPdf). */
+export type AssinaturaPdf = { nome: string; govbr: boolean; integra: boolean };
 
 /* DISPENSA (apreensão de arma): na planilha vem "DISPENSA ARMA DE FOGO" no
    lugar do solicitado. Não é nome de substituto — o policial só folga. */
@@ -66,12 +74,55 @@ export type LeituraPdfPermuta = {
   em: string;
   estado: "lido" | "sem_texto" | "sem_acesso" | "erro";
   porImagem?: boolean;          // escaneado, lido por OCR
-  versao?: number;              // 2 = o PDF assinado (nº/barra + nome) prevalece sobre a planilha
+  versao?: number;              // 2 = o PDF assinado (nº/barra + nome) prevalece sobre a planilha; 3 = lê as assinaturas
+  assinaturas?: AssinaturaPdf[]; // ausente = lido antes de existir esta conferência
+  marcaVisual?: boolean;        // o texto diz "assinado digitalmente"
+  tentadoEm?: string;           // última tentativa de reler que não deu certo
   solicitanteTexto?: string;
   solicitadoTexto?: string;
   dataPermuta?: string;
   dataRetorno?: string;
 };
+
+const partesDoNome = (n: string): string[] =>
+  String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z\s]/g, " ")
+    .split(/\s+/).filter((t) => t && !["DE", "DA", "DO", "DAS", "DOS", "E"].includes(t));
+
+/* Nome do certificado x nome do cadastro: primeiro e último iguais, e o mais
+   curto inteiro dentro do mais longo (um nome do meio a menos não reprova). */
+export function mesmoNomeCompleto(a: string, b: string): boolean {
+  const x = partesDoNome(a), y = partesDoNome(b);
+  if (x.length < 2 || y.length < 2) return false;
+  if (x[0] !== y[0] || x[x.length - 1] !== y[y.length - 1]) return false;
+  const [curto, longo] = x.length <= y.length ? [x, y] : [y, x];
+  return curto.every((t) => longo.includes(t));
+}
+
+/* Quem precisava assinar assinou? "alerta" = falta assinatura; "manual" = o
+   arquivo não permite afirmar, confira com os olhos. null = PDF ainda não
+   lido, ou lido antes desta conferência existir. */
+export function situacaoAssinaturas(
+  p: PermutaFormulario, precisam: { nome: string; exibir: string }[],
+): { nivel: "ok" | "alerta" | "manual"; texto: string } | null {
+  const l = p.pdfLeitura;
+  if (!l?.assinaturas || !precisam.length) return null;
+  const a = l.assinaturas;
+  if (!a.length) {
+    if (l.porImagem || l.estado === "sem_texto") return { nivel: "manual", texto: "PDF escaneado, sem assinatura digital: confira a assinatura no papel" };
+    if (l.marcaVisual) return { nivel: "manual", texto: "a marca da assinatura aparece, mas a assinatura digital não está no arquivo (foi impresso ou salvo de novo): confira" };
+    return { nivel: "alerta", texto: "PDF SEM ASSINATURA digital" };
+  }
+  const alterada = a.find((s) => !s.integra);
+  if (alterada) return { nivel: "alerta", texto: `a assinatura de ${alterada.nome} não confere com o arquivo (alterado depois de assinado?)` };
+  const pessoas = a.filter((s, i) => a.findIndex((o) => mesmoNomeCompleto(o.nome, s.nome)) === i || partesDoNome(s.nome).length < 2);
+  const faltam = precisam.filter((m) => !a.some((s) => mesmoNomeCompleto(s.nome, m.nome)));
+  const gov = a.every((s) => s.govbr) ? " no gov.br" : " digitalmente";
+  if (!faltam.length) return { nivel: "ok", texto: precisam.length > 1 ? `assinado pelos ${precisam.length}${gov}` : `assinado${gov}` };
+  const falta = faltam.map((m) => m.exibir).join(" e ");
+  const quem = pessoas.map((s) => s.nome).join(" e ");
+  if (pessoas.length < precisam.length) return { nivel: "alerta", texto: `${pessoas.length} de ${precisam.length} assinaturas. Falta: ${falta}. Assinou: ${quem}` };
+  return { nivel: "manual", texto: `${pessoas.length} assinatura${pessoas.length > 1 ? "s" : ""}, mas não reconheci a de ${falta}. Assinou: ${quem}` };
+}
 
 /* Id do arquivo no Google Drive a partir do link da planilha. */
 export function idArquivoDrive(link: string): string {
