@@ -27,6 +27,24 @@ function nomesDoCertificado(der: Buffer): string[] {
   return out;
 }
 
+const ehGovbr = (nomes: string[]) => nomes.some((n) => /governo federal do brasil/i.test(n));
+
+/* O /Contents do mesmo dicionário do ByteRange (vem logo depois ou logo antes). */
+function contentsPerto(txt: string, i: number): RegExpExecArray | null {
+  const fim = txt.indexOf("endobj", i);
+  const ini = txt.lastIndexOf(" obj", i);
+  return /\/Contents\s*<([0-9A-Fa-f\s]{200,})>/.exec(txt.slice(Math.max(0, ini), fim < 0 ? i + 200_000 : fim));
+}
+
+/* Além dos brasões do modelo (3), há mais alguma imagem? É a assinatura feita
+   à mão no celular, ou a marca de uma assinatura que se perdeu. */
+export function temImagemExtra(pdf: Buffer): boolean {
+  const txt = pdf.toString("latin1");
+  const imagens = (txt.match(/\/Subtype\s*\/Image\b/g) || []).length;
+  const mascaras = new Set(txt.match(/\/SMask\s+\d+\s+\d+\s+R/g) || []).size;
+  return imagens - mascaras > 3;
+}
+
 const DE_AUTORIDADE = /^(AC\b|AUTORIDADE|CARIMBO|SERVIDOR DE CARIMBO|SCT\b|ACT\b)/i;
 
 export function assinaturasDoPdf(pdf: Buffer): AssinaturaPdf[] {
@@ -35,21 +53,26 @@ export function assinaturasDoPdf(pdf: Buffer): AssinaturaPdf[] {
   const re = /\/ByteRange\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]/g;
   for (let m = re.exec(txt); m && out.length < 10; m = re.exec(txt)) {
     const [a, l, c, d] = m.slice(1).map(Number);
-    if (a !== 0 || c < a + l || c + d > pdf.length) continue;
-    const hex = /<([0-9A-Fa-f\s]+)>/.exec(txt.slice(a + l, c));
+    /* No lugar certo, a assinatura está no "buraco" entre os dois trechos. Se
+       não está, o PDF foi salvo de novo por outro aplicativo (CamScanner,
+       leitor do celular): a assinatura continua no arquivo, ao lado do
+       ByteRange, mas já não dá para provar que o conteúdo é o mesmo. */
+    const noLugar = a === 0 && c >= a + l && c + d <= pdf.length ? /^\s*<([0-9A-Fa-f\s]+)>\s*$/.exec(txt.slice(a + l, c)) : null;
+    const hex = noLugar ?? contentsPerto(txt, m.index);
     if (!hex) continue;
     const der = Buffer.from(hex[1].replace(/\s+/g, ""), "hex");
     const nomes = nomesDoCertificado(der);
     // "FULANO DE TAL:12345678900" (ICP-Brasil): o CPF não é guardado
     const nome = (nomes.find((n) => !DE_AUTORIDADE.test(n.trim())) || "").split(":")[0].trim();
     if (!nome) continue; // carimbo do tempo etc.: não é assinatura de pessoa
+    if (!noLugar) { out.push({ nome, govbr: ehGovbr(nomes), integra: false, resalvo: true }); continue; }
     const partes = [pdf.subarray(a, a + l), pdf.subarray(c, c + d)];
     const integra = ["sha256", "sha512", "sha384", "sha1"].some((alg) => {
       const h = createHash(alg);
       partes.forEach((x) => h.update(x));
       return der.includes(h.digest());
     });
-    out.push({ nome, govbr: nomes.some((n) => /governo federal do brasil/i.test(n)), integra });
+    out.push({ nome, govbr: ehGovbr(nomes), integra });
   }
   return out;
 }
