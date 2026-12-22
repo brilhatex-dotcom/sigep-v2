@@ -22,7 +22,7 @@ import { Play, Volume2, VolumeX, X } from "lucide-react";
    ========================================================================= */
 const ULTIMO_DIA = "2026-12-31";
 const COMPLETO = "/novidades/natal-2026.mp4";
-const GERAL = "/novidades/natal-2026-geral.mp4";
+const GERAL = "/novidades/natal-2026-efetivo.mp4";
 const CAPA = "/novidades/natal-2026.jpg";
 const MARCA = "sigep-entrada";
 const VISTO = "sigep-video-natal";
