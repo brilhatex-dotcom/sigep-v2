@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ORGANOGRAMA, acharNo, pertenceAoNo, type NoOrg } from "@/lib/organograma";
 import FolhaUnidadeRp from "@/components/FolhaUnidadeRp";
-import { parsePadrao, timeDoDia, incluiComReducao, podeNoDia, rotuloDias, extrasDoDia, rotuloGiro, proximosDoGiro, planejarArraste, ehJms, jmsDoDia, textoJms, type GiroSemanal } from "@/lib/escalaMotor";
+import { parsePadrao, timeDoDia, incluiComReducao, podeNoDia, rotuloDias, extrasDoDia, rotuloGiro, proximosDoGiro, planejarArraste, ehJms, jmsDoDia, textoJms, permutaDoTitular, type GiroSemanal } from "@/lib/escalaMotor";
 import { usePulso, avisarMudanca } from "@/lib/sincronia";
 import { novaEscala } from "../EscalaClient";
 import { avisar, confirmar } from "@/components/Avisos";
@@ -1250,24 +1250,28 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
      tempo. Gravando uma de cada vez, um erro de rede no meio deixaria o
      militar em dois lugares (ou em nenhum) — e sao duas idas ao servidor por
      arraste. Aqui as duas viajam juntas: ou vale tudo, ou nada muda. */
+  const permutasPerdidas = (antes: any, depois: any): string[] => {
+    const l = (v: any): any[] => (Array.isArray(v) ? v : v ? [v] : []);
+    const p = (x: any) => semTags(String(x?.permuta || "")).trim();
+    const ficou = l(depois).map(p);
+    return l(antes).map(p).filter((n) => n && !ficou.includes(n));
+  };
   const aplicarMudancas = async (mudancas: Mudanca[], recado?: string) => {
     if (!mudancas.length) return;
     const novo: Record<string, any> = { ...escalas };
+    const soltas: string[] = [];   // permutas que saíram junto com o titular
     for (const m of mudancas) {
       const dia = materializar(m.iso, novo[m.iso]);
       const f = campoDoDia(m.campo);
       const anterior = dia[f];
       if (CAMPOS_LISTA_DIA.has(m.campo)) {
         const antes: any[] = Array.isArray(anterior) ? anterior : [];
-        dia[f] = m.titulares.map((t, i) => ({
-          titular: t, permuta: antes[i]?.permuta ?? null, status: antes[i]?.status ?? null, manual: true,
-        }));
+        dia[f] = m.titulares.map((t, i) => ({ titular: t, ...permutaDoTitular(antes, t, i, idDe), manual: true }));
       } else {
-        dia[f] = {
-          titular: m.titulares[0] || "", permuta: anterior?.permuta ?? null,
-          status: anterior?.status ?? null, manual: true,
-        };
+        const t = m.titulares[0] || "";
+        dia[f] = { titular: t, ...permutaDoTitular([anterior], t, 0, idDe), manual: true };
       }
+      soltas.push(...permutasPerdidas(anterior, dia[f]).map((n) => `${n} (${brCurto(m.iso)})`));
       novo[m.iso] = dia;
     }
     const antes = escalas;
@@ -1285,6 +1289,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
       avisarMudanca("escala");
       const dias = [...new Set(mudancas.map((m) => m.iso))].map(brCurto).join(" e ");
       avisar(recado || `Alteração gravada para ${dias}. O quadro não vai mais reescrever estes lugares.`, "sucesso");
+      if (soltas.length) avisar(`O titular mudou, então a permuta saiu junto: ${soltas.join("; ")}. Confira na escala do dia.`, "atencao");
     } catch {
       setEscalas(antes);
       avisar("Falha ao salvar o dia.");
@@ -1741,6 +1746,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
     const nm = (id: string) => (id ? nomeDe(id) : "");
     const novo: Record<string, any> = { ...escalasAtual };
     let mudou = false;
+    const soltas: string[] = [];   // permutas cujo titular saiu da vaga
     for (const iso of alvos) {
       const dia = { ...(novo[iso] || {}) };
       const a = assignDia(iso, cadAtual, {}, idDe); // {} força a fonte = QUADRO
@@ -1749,7 +1755,8 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
         // Mexido a mao para este dia: o quadro nao encosta.
         if (antigo?.manual) continue;
         const id = (a as any)[k]?.[0] || "";
-        const novoSlot = { titular: nm(id), permuta: antigo?.permuta ?? null, status: antigo?.status ?? null };
+        const novoSlot = { titular: nm(id), ...permutaDoTitular([antigo], nm(id), 0, idDe, true) };
+        soltas.push(...permutasPerdidas(antigo, novoSlot).map((n) => `${n} (${brCurto(iso)})`));
         if (JSON.stringify(antigo) !== JSON.stringify(novoSlot)) mudou = true;
         dia[k] = novoSlot;
       }
@@ -1760,7 +1767,8 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
            "mexeu a mao nesta funcao neste dia? entao o quadro nao mexe mais". */
         if (antigo.some((x) => x?.manual)) continue;
         const ids: string[] = (a as any)[k] || [];
-        const novoArr = ids.map((id, i) => ({ titular: nm(id), permuta: antigo[i]?.permuta ?? null, status: antigo[i]?.status ?? null }));
+        const novoArr = ids.map((id, i) => ({ titular: nm(id), ...permutaDoTitular(antigo, nm(id), i, idDe) }));
+        soltas.push(...permutasPerdidas(antigo, novoArr).map((n) => `${n} (${brCurto(iso)})`));
         if (JSON.stringify(antigo) !== JSON.stringify(novoArr)) mudou = true;
         dia[k] = novoArr;
       }
@@ -1773,6 +1781,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
       if (r.ok) avisarMudanca("escala");
     } catch {}
     if (!silent) avisar("Quadro aplicado aos dias futuros. ✅");
+    if (soltas.length) avisar(`O titular mudou, então a permuta saiu junto: ${soltas.join("; ")}. Confira na escala do dia.`, "atencao");
   };
   const aplicarQuadroFuturo = () => reaplicarQuadroCore(false);
 

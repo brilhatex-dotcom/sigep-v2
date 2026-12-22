@@ -28,12 +28,14 @@ export default async function MeuMapaPage() {
     if (rd?.valor) escalas = JSON.parse(rd.valor);
   } catch { /* sem cadastro ainda */ }
 
-  const temPrevisao = temPrevisaoNaSede(cad, meuId || "");
+  let temPrevisao = temPrevisaoNaSede(cad, meuId || "");
 
   let dias: { iso: string; servicos: string[] }[] = [];
-  if (cad && meuId && temPrevisao) {
+  if (cad && meuId) {
     const efetivo = await prisma.efetivo.findMany({ select: { id: true, numeroBarra: true, nome: true, nomeGuerra: true } });
     dias = previsaoDoMilitar(cad, escalas, meuId, construirIdDe(efetivo), 60);
+    // fora do rodízio, mas vai cobrir alguém por permuta: também tem previsão
+    if (dias.length) temPrevisao = true;
   }
 
   return (

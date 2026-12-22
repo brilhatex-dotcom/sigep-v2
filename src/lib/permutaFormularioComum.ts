@@ -14,13 +14,28 @@
    ou excluir livremente, como sempre.
    ========================================================================= */
 
-export type EstadoLado = "pendente" | "aprovada" | "recusada" | "historico" | "substituida";
+export type EstadoLado = "pendente" | "aprovada" | "recusada" | "cancelada" | "historico" | "substituida";
 
 export type LadoPermuta = {
   estado: EstadoLado;
   por?: string | null;   // quem aprovou/recusou
   em?: string | null;    // ISO
+  semAviso?: boolean;    // aprovada fora da folha: o escalante mandou não avisar mais
+  vistos?: string[];     // policiais que já viram a decisão no sino
 };
+
+/* Um lado (dia da permuta ou do retorno) resumido — para conferir a folha dos
+   outros dias e os serviços em dias seguidos sem baixar tudo de cada pedido. */
+export type LadoFuturo = {
+  id: string; lado: "permuta" | "retorno"; estado: "pendente" | "aprovada"; data: string;
+  titularId: string; substitutoId: string; dispensa: boolean; semAviso: boolean;
+};
+
+/* DISPENSA (apreensão de arma): na planilha vem "DISPENSA ARMA DE FOGO" no
+   lugar do solicitado. Não é nome de substituto — o policial só folga. */
+export function ehDispensa(p: { solicitadoTexto?: string; solicitadoId?: string }): boolean {
+  return !p.solicitadoId && /dispensa/i.test(String(p.solicitadoTexto || ""));
+}
 
 export type PermutaFormulario = {
   id: string;

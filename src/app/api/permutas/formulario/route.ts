@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { decidirLado, diasPendentes, doDia, hojeISO, identificar } from "@/lib/permutaFormulario";
+import { decidirLado, doDia, hojeISO, identificar, ignorarForaDaFolha, ladosFuturos } from "@/lib/permutaFormulario";
 
 export const dynamic = "force-dynamic";
 
-/* GET  ?data=aaaa-mm-dd → permutas do formulário que tocam o dia + dias com pendências
+/* GET  ?data=aaaa-mm-dd → permutas do formulário que tocam o dia + os lados pendentes/aprovados de hoje em diante
    PATCH { id, acao: "decidir", lado, estado } | { id, acao: "identificar", papel, efetivoId }
+         | { id, acao: "ignorar-folha", lado }
    Só o admin (quem faz a escala da sede). */
 
 async function admin(): Promise<{ nome: string } | null> {
@@ -21,8 +22,8 @@ export async function GET(req: Request) {
   const data = new URL(req.url).searchParams.get("data") || "";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return NextResponse.json({ error: "Data inválida" }, { status: 400 });
   try {
-    const [lista, dias] = [await doDia(data), await diasPendentes(hojeISO())];
-    return NextResponse.json({ permutas: lista, dias });
+    const [permutas, lados] = [await doDia(data), await ladosFuturos(hojeISO())];
+    return NextResponse.json({ permutas, lados });
   } catch (e) {
     console.error("[permuta-formulario] GET", e);
     return NextResponse.json({ error: "Banco indisponível" }, { status: 503 });
@@ -38,9 +39,15 @@ export async function PATCH(req: Request) {
   try {
     if (b?.acao === "decidir") {
       const lado = b.lado === "retorno" ? "retorno" : b.lado === "permuta" ? "permuta" : null;
-      const estado = ["aprovada", "recusada", "pendente"].includes(b.estado) ? b.estado : null;
+      const estado = ["aprovada", "recusada", "cancelada", "pendente"].includes(b.estado) ? b.estado : null;
       if (!lado || !estado) return NextResponse.json({ error: "Pedido inválido" }, { status: 400 });
       const p = await decidirLado(id, lado, estado, quem.nome);
+      return p ? NextResponse.json({ permuta: p }) : NextResponse.json({ error: "Não encontrada" }, { status: 404 });
+    }
+    if (b?.acao === "ignorar-folha") {
+      const lado = b.lado === "retorno" ? "retorno" : b.lado === "permuta" ? "permuta" : null;
+      if (!lado) return NextResponse.json({ error: "Pedido inválido" }, { status: 400 });
+      const p = await ignorarForaDaFolha(id, lado);
       return p ? NextResponse.json({ permuta: p }) : NextResponse.json({ error: "Não encontrada" }, { status: 404 });
     }
     if (b?.acao === "identificar") {

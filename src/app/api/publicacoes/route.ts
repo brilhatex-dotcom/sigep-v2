@@ -16,6 +16,7 @@ export const dynamic = "force-dynamic";
    versao publicada.
    GET            -> { publicacoes: Meta[] }  (so metadados)
    GET ?id=...    -> { publicacao: RegistroCompleto }
+   GET ?vigente=aaaa-mm-dd -> { vigente: { publicadoEm, versao, escala } | null }  (só quem edita)
    POST           -> publica; unidade com sargenteante sai "pendente" (aguarda
                      o Cmt), Cmt/admin publica ja "autorizada".
    PATCH ?id=&acao=aprovar -> Cmt/admin do lugar autoriza uma pendente.
@@ -69,6 +70,25 @@ export async function GET(req: Request) {
   // unidade destacada ou a SEDE). Quem edita continua passando por chaveEscopada.
   const ctx = await chaveLeitura(req, CHAVE);
   if (!ctx) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
+
+  /* A que está valendo num dia, para a tela da escala saber se a folha mudou
+     depois de publicada. O banco separa só esse registro: o arquivo inteiro
+     (com brasões) é pesado para baixar a cada dia aberto. */
+  const vigente = new URL(req.url).searchParams.get("vigente");
+  if (vigente !== null) {
+    if (ctx.restrito || !/^\d{4}-\d{2}-\d{2}$/.test(vigente)) return NextResponse.json({ vigente: null });
+    try {
+      const rows: any[] = await prisma.$queryRawUnsafe(
+        `SELECT r->>'publicadoEm' AS "publicadoEm", COALESCE((r->>'versao')::int, 1) AS versao, r->'escala' AS escala
+           FROM config, json_array_elements("Valor"::json) r
+          WHERE "Chave" = $1 AND r->>'dataEscala' = $2 AND COALESCE(r->>'status', 'autorizada') = 'autorizada'
+          ORDER BY 2 DESC, 1 DESC LIMIT 1`, ctx.chave, vigente);
+      return NextResponse.json({ vigente: rows[0] ?? null });
+    } catch (e) {
+      console.error("[publicacoes] vigente", e);
+      return NextResponse.json({ vigente: null });
+    }
+  }
 
   const id = new URL(req.url).searchParams.get("id");
   const row = await prisma.config.findUnique({ where: { chave: ctx.chave } });

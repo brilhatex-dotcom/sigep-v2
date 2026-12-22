@@ -380,17 +380,37 @@ function equipeRotem(data: string, equipes: EquipeRotem[], ref: string): EquipeR
 
 export type Assign = Record<string, string[]>;
 
+/* Quem está de fato no serviço nesta vaga: com permuta, o substituto. */
+export function textoDeQuemServe(sl: any): string {
+  return semTags(String(sl?.permuta || "")).trim() || semTags(String(sl?.titular || "")).trim();
+}
+
+/* A permuta é do TITULAR, não da posição na lista. Ao regravar uma função,
+   acompanha o mesmo titular; se quem ocupa a vaga agora é outro, ela não passa
+   para ele. `vazioMantem`: titular saiu e a vaga ficou vazia — quem cobre fica. */
+export function permutaDoTitular(
+  antes: any[], titular: string, indice: number, idDe: (nome: string) => string, vazioMantem = false,
+): { permuta: string | null; status: any } {
+  const id = (t: any) => { const n = semTags(String(t || "")).trim(); return n ? idDe(n) : ""; };
+  const alvo = id(titular);
+  const sl = alvo ? antes.find((x) => id(x?.titular) === alvo) : vazioMantem ? antes[indice] : null;
+  return { permuta: sl?.permuta ?? null, status: sl?.status ?? null };
+}
+
+/* Dia salvo: devolve QUEM SERVE (na vaga com permuta, o substituto). */
 export function assignDia(iso: string, cad: Cadastro, escalas: Record<string, any>, idDe: (nome: string) => string): Assign {
   const e = escalas ? escalas[iso] : null;
   if (e) {
-    const t = (s: any) => (s && s.titular ? idDe(semTags(String(s.titular))) : "");
+    const t = (s: any) => { const n = textoDeQuemServe(s); return n ? idDe(n) : ""; };
     const arr1 = (v: any) => (Array.isArray(v) ? v : v ? [v] : []); // Slot antigo -> lista
     const lst = (arr: any[]) => arr1(arr).map(t).filter(Boolean);
+    const titulares = (v: any) => arr1(v).map((s: any) => { const n = semTags(String(s?.titular || "")).trim(); return n ? idDe(n) : ""; });
     // Dia ja salvo mas o turno fixo de alguem ainda nao foi escrito nele
     // (ex.: cadastrado depois do dia ter sido salvo) — soma na hora, sem
     // esperar a correcao automatica da folha diaria persistir.
     const comExtras = (fk: string, ids: string[]) => {
-      const extras = extrasDoDia(fk, iso, cad).filter((id) => !ids.includes(id));
+      const tit = titulares(e[fk]);   // quem permutou o turno fixo não volta como "faltando"
+      const extras = extrasDoDia(fk, iso, cad).filter((id) => !ids.includes(id) && !tit.includes(id));
       return extras.length ? [...ids, ...extras] : ids;
     };
     return {
@@ -508,6 +528,7 @@ export function previsaoDoMilitar(cad: Cadastro, escalas: Record<string, any>, i
   const out: { iso: string; servicos: string[] }[] = [];
   let iso = hoje;
   for (let i = 0; i < dias; i++) {
+    if (afastado(id, iso, cad.afastamentos || [])) { iso = proxDia(iso); continue; } // férias, dispensa…
     const a = assignDia(iso, cad, escalas, idDe);
     const servicos: string[] = [];
     for (const [k, ids] of Object.entries(a)) if ((ids || []).includes(id)) servicos.push(k); // devolve a CHAVE do serviço

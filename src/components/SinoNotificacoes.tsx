@@ -74,6 +74,15 @@ export default function SinoNotificacoes() {
     recalcular(nots);
   });
 
+  /* A decisão da permuta do formulário some do sino depois de vista: a
+     APROVADA basta abrir o sino; a recusada/cancelada, só tocando nela. */
+  function decisaoVista(ids: string[]) {
+    if (!ids.length) return;
+    fetch("/api/permutas/formulario/visto", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ avisos: ids }),
+    }).catch(() => { /* fica para a próxima vez */ });
+  }
+
   function abrir() {
     const novo = !aberto;
     setAberto(novo);
@@ -85,6 +94,7 @@ export default function SinoNotificacoes() {
       salvarVistas(vistas);
       setNaoVistas(0);
       bolinhaNoIcone(0);
+      decisaoVista(nots.filter((n) => n.id.startsWith("pfd:aprovada:")).map((n) => n.id));
       avisarMudanca("notificacoes");   // apaga a bolinha nas outras abas também
     }
   }
@@ -124,7 +134,10 @@ export default function SinoNotificacoes() {
                   {nots.map((n) => (
                     <li key={n.id}>
                       <button
-                        onClick={() => { setAberto(false); router.push(n.href || "/permutas"); }}
+                        onClick={() => {
+                          if (n.id.startsWith("pfd:")) decisaoVista([n.id]);
+                          setAberto(false); router.push(n.href || "/permutas");
+                        }}
                         className="flex w-full items-start gap-2 px-4 py-3 text-left transition hover:bg-white/5"
                       >
                         {n.id.startsWith("chat:")
