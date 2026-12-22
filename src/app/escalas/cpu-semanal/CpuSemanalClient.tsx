@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import CarimboSigep from "@/components/CarimboSigep";
 import { ehJms, jmsDoDia, textoJms } from "@/lib/escalaMotor";
+import { useGravacao } from "@/lib/gravacaoEscala";
+import { avisar } from "@/components/Avisos";
 
 /* =========================================================================
    Escala de Serviço SEMANAL do CPU (paisagem) — no padrão da Escala Diária.
@@ -173,10 +175,14 @@ export default function CpuSemanalClient() {
   const [assMsg, setAssMsg] = useState("");
   const salvarTimer = useRef<any>(null);
   const brasoesTimer = useRef<any>(null);
-  const cadTimer = useRef<any>(null);
+  // grava sozinho, sem apagar o que outra tela gravou no meio (lib/gravacaoEscala)
+  const gravCad = useGravacao<Cadastro>({
+    url: "/api/escala-config", campo: "cad", valor: cad, setValor: (f) => setCad((c) => (c ? f(c) : c)), atraso: 600,
+    falha: "Não consegui salvar a troca do CPU no servidor.", aoFalhar: (t) => avisar(t),
+  });
 
   useEffect(() => {
-    fetch("/api/escala-config").then((r) => r.ok ? r.json() : null).then((d) => { if (d?.cad) setCad(d.cad); }).catch(() => {});
+    fetch("/api/escala-config").then((r) => r.ok ? r.json() : null).then((d) => { if (d?.cad) { gravCad.definir(d.cad, String(d.versao || "")); setCad(d.cad); } }).catch(() => {});
     fetch("/api/efetivo").then((r) => r.ok ? r.json() : null).then((d) => {
       const m: Record<string, Militar> = {}; for (const x of (d?.efetivo || [])) m[x.id] = x; setEfMap(m);
     }).catch(() => {});
@@ -256,18 +262,11 @@ export default function CpuSemanalClient() {
 
   // Grava a excecao do CPU no MESMO lugar da escala/mapa (cad.cpuOverrides),
   // entao reflete na escala diaria, no mapa e na impressao (fonte unica).
-  const salvarCad = (nc: Cadastro) => {
-    if (cadTimer.current) clearTimeout(cadTimer.current);
-    cadTimer.current = setTimeout(() => {
-      fetch("/api/escala-config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cad: nc }) }).catch(() => {});
-    }, 600);
-  };
   const setCpuEscala = (iso: string, val: string | null) => setCad((c) => {
     if (!c) return c;
     const o = { ...(c.cpuOverrides || {}) };
     if (val === null) delete o[iso]; else o[iso] = val;
     const nc = { ...c, cpuOverrides: o };
-    salvarCad(nc);
     return nc;
   });
 
@@ -279,7 +278,6 @@ export default function CpuSemanalClient() {
       const o = { ...(c.cpuOverrides || {}) };
       o[target] = a; o[drag] = b; // troca os oficiais entre os dois dias
       const nc = { ...c, cpuOverrides: o };
-      salvarCad(nc);
       return nc;
     });
     // troca tambem fone/permuta manuais (ov) entre os dias

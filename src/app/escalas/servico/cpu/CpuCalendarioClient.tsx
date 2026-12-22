@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ehJms, jmsDoDia, textoJms } from "@/lib/escalaMotor";
+import { useGravacao } from "@/lib/gravacaoEscala";
+import { avisar } from "@/components/Avisos";
 
 /* =========================================================================
    CPU de dia — calendário mensal (colunas por semana, terça→segunda).
@@ -131,24 +133,24 @@ export default function CpuCalendarioClient() {
   const [previewSem, setPreviewSem] = useState<string | null>(null); // terça da semana a imprimir
   const [montado, setMontado] = useState(false);
   useEffect(() => { setMontado(true); }, []);
-  const cadTimer = useRef<any>(null);
+  // grava sozinho, sem apagar o que outra tela gravou no meio (lib/gravacaoEscala)
+  const gravCad = useGravacao<Cadastro>({
+    url: "/api/escala-config", campo: "cad", valor: cad, setValor: (f) => setCad((c) => (c ? f(c) : c)), atraso: 500,
+    falha: "Não consegui salvar a troca do CPU no servidor.", aoFalhar: (t) => avisar(t),
+  });
 
   useEffect(() => {
-    fetch("/api/escala-config").then((r) => r.ok ? r.json() : null).then((d) => { if (d?.cad) setCad(d.cad); }).catch(() => {});
+    fetch("/api/escala-config").then((r) => r.ok ? r.json() : null).then((d) => { if (d?.cad) { gravCad.definir(d.cad, String(d.versao || "")); setCad(d.cad); } }).catch(() => {});
     fetch("/api/efetivo").then((r) => r.ok ? r.json() : null).then((d) => { const m: Record<string, Militar> = {}; for (const x of (d?.efetivo || [])) m[x.id] = x; setEfMap(m); }).catch(() => {});
     fetch("/api/escala-chefe").then((r) => r.ok ? r.json() : null).then((d) => { if (d) setChefe({ nome: d.nome || "", funcao: d.funcao || "", assinatura: d.assinatura || "", assinarGov: d.assinarGov === true, cmtAssinatura: d.cmtAssinatura || "/brasoes/assinatura-cmt.png" }); }).catch(() => {});
     fetch("/api/cpu-brasoes").then((r) => r.ok ? r.json() : null).then((d) => { if (d?.brasoes) setBrasoes((b) => ({ pmma: d.brasoes.pmma || b.pmma, ma: d.brasoes.ma || b.ma, bpm: d.brasoes.bpm || b.bpm })); }).catch(() => {});
   }, []);
 
-  const salvarCad = (nc: Cadastro) => {
-    if (cadTimer.current) clearTimeout(cadTimer.current);
-    cadTimer.current = setTimeout(() => { fetch("/api/escala-config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cad: nc }) }).catch(() => {}); }, 500);
-  };
   const setCpu = (iso: string, val: string | null) => setCad((c) => {
     if (!c) return c;
     const o = { ...(c.cpuOverrides || {}) };
     if (val === null) delete o[iso]; else o[iso] = val;
-    const nc = { ...c, cpuOverrides: o }; salvarCad(nc); return nc;
+    const nc = { ...c, cpuOverrides: o }; return nc;
   });
 
   /* jms: o registro de JMS do oficial do dia (pronto, com restrição) — leva a

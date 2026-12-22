@@ -8,11 +8,12 @@ import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { padronizarBrasao } from "@/lib/imagem";
 import { usePulso, avisarMudanca } from "@/lib/sincronia";
+import { useGravacao } from "@/lib/gravacaoEscala";
 import CarimboSigep from "@/components/CarimboSigep";
 import { compararAntiguidade } from "@/lib/antiguidade";
 import { incluiComReducao, podeNoDia, rotuloDias, ROTEM_HORARIOS_PADRAO, horariosRotemDoDia, extrasDoDia, proximosDoGiro, rotuloGiro, serveNoGiro, ehJms, jmsDoDia, textoJms, assignDia, type GiroSemanal } from "@/lib/escalaMotor";
 import { avisar, confirmar } from "@/components/Avisos";
-import { LadoFuturo, PermutaFormulario, dataBRCurta, ehDispensa, linkSeguro, situacaoAssinaturas } from "@/lib/permutaFormularioComum";
+import { AVISO_RETORNO, LadoFuturo, PDF_TENTATIVAS, PermutaFormulario, dataBRCurta, ehDispensa, linkSeguro, situacaoAssinaturas } from "@/lib/permutaFormularioComum";
 
 /* =========================================================================
    SIGEP-18BPM  ·  MODULO DE ESCALAS  (Escala de Servico diaria)  ·  v2 UX
@@ -1318,7 +1319,7 @@ const proximoISO = (iso: string, passo: 1 | -1): string => {
   const d = parseISO(iso); d.setDate(d.getDate() + passo); return toISO(d);
 };
 
-function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setData, escalas, cad, dispensar, tirarPermuta }: {
+function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setData, escalas, cad, dispensar, tirarPermuta, pronta }: {
   data: string;
   e: Escala;
   editE: (fn: (d: Escala) => void) => void;
@@ -1330,6 +1331,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
   cad: Cadastro;                                            // já com férias/licenças do plano
   dispensar: (militar: string, dia: string, ligar: boolean) => void;
   tirarPermuta: (dia: string, titularId: string, substitutoId: string) => void;
+  pronta: boolean;                                          // escala, equipes e efetivo já carregados
 }) {
   const [lista, setLista] = useState<PermutaFormulario[]>([]);
   const [lados, setLados] = useState<LadoFuturo[]>([]);        // pendentes e aprovados, de hoje em diante
@@ -1373,6 +1375,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
   const decididas = itens.filter((x) => x.estado === "aprovada" || x.estado === "recusada" || x.estado === "cancelada");
   // dispensa aprovada: o nome fica sempre à vista, para saber por que a vaga abriu
   const dispensados = decididas.filter((x) => x.estado === "aprovada" && ehDispensa(x.p));
+  const retornoSumiu = decididas.filter((x) => x.estado === "aprovada" && x.lado === "retorno" && (x.p.avisos ?? []).some((a) => a.startsWith(AVISO_RETORNO)));
   const outrosDias = (() => {
     const n = new Map<string, number>();
     for (const l of lados) if (l.estado === "pendente" && l.data !== data) n.set(l.data, (n.get(l.data) ?? 0) + 1);
@@ -1391,7 +1394,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
     if (!l.substitutoId) return false;
     return !dia || !serveNoDia(dia, l.substitutoId);
   };
-  const carregou = efetivo.length > 0 && Object.keys(escalas).length > 0;
+  const carregou = pronta && Object.keys(escalas).length > 0;
   const fora = carregou ? lados.filter(foraDaFolha) : [];
   const foraAqui = fora.filter((l) => l.data === data);
   const foraOutros = Array.from(new Set(fora.filter((l) => l.data !== data).map((l) => l.data))).sort();
@@ -1402,12 +1405,23 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
     const v = titularId && substitutoId ? acharVagaDoTitular(dia === data ? e : escalas[dia] ?? ({} as Escala), titularId, idDe) : null;
     return !!v && idDe(semTags(v.slot.permuta || "").trim()) === substitutoId;
   };
+  /* O SUBSTITUTO ENTROU DE FÉRIAS/LICENÇA depois de a permuta ser aprovada: o nome
+     dele continua na vaga, porque quem está com permuta não é tirado sozinho. */
+  const afastados = carregou ? lados.filter((l) => l.estado === "aprovada" && !l.dispensa && !l.cienteAfast
+    && !!efMap[l.substitutoId] && afastado(l.substitutoId, l.data, cad.afastamentos) && !foraDaFolha(l)) : [];
+  const afastadosAqui = afastados.filter((l) => l.data === data);
+  const afastadosOutros = Array.from(new Set(afastados.filter((l) => l.data !== data).map((l) => l.data))).sort();
+  const textoAfast = (id: string, dia: string): string => {
+    const af = afastamentoDe(id, dia, cad.afastamentos);
+    return af ? `está AFASTADO em ${brCurto(dia)} (${af.rotulo || TIPOS_AFASTAMENTO.find((t) => t.v === af.tipo)?.t || "afastamento"}${af.fim < "2099" ? `, até ${brCurto(af.fim)}` : ""})` : "";
+  };
+
   const mudaram = carregou ? lados.filter((l) => l.estado === "mudou" && naFolha(l.data, l.titularId, l.substitutoId, l.dispensa)) : [];
   const mudaramAqui = mudaram.filter((l) => l.data === data);
   const mudaramOutros = Array.from(new Set(mudaram.filter((l) => l.data !== data).map((l) => l.data))).sort();
   const antesDe = (x: ItemPF) => (x.lado === "permuta" ? x.p.ladoPermuta : x.p.ladoRetorno)?.antes;
 
-  if (!visivel || (itens.length === 0 && outrosDias.length === 0 && fora.length === 0 && mudaram.length === 0)) return null;
+  if (!visivel || (itens.length === 0 && outrosDias.length === 0 && fora.length === 0 && mudaram.length === 0 && afastados.length === 0)) return null;
 
   /* PEDIDO REPETIDO: mesmo dia, mesmo titular e mesmo substituto. */
   const outraData = (x: ItemPF) => (x.lado === "permuta" ? x.p.dataRetorno : x.p.dataPermuta);
@@ -1422,6 +1436,13 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
     return grupo.slice().sort((a, b) => nota(b) - nota(a) || b.p.recebidoEm.localeCompare(a.p.recebidoEm))[0];
   };
 
+  /* A outra metade da troca (ida ou volta) foi recusada ou cancelada? */
+  const outroLadoCaiu = (x: ItemPF): string => {
+    const o = x.lado === "permuta" ? x.p.ladoRetorno : x.p.ladoPermuta;
+    return o?.estado === "recusada" || o?.estado === "cancelada"
+      ? `${x.lado === "permuta" ? "O RETORNO" : "A PERMUTA"} de ${brCurto(outraData(x))} foi ${o.estado.toUpperCase()}${x.lado === "permuta" ? "" : ": este retorno ficou sem a ida"}` : "";
+  };
+
   /* Quem precisava assinar assinou? */
   const assinaturasDe = (p: PermutaFormulario) => {
     const de = (id: string) => (efMap[id] ? [{ nome: efMap[id].nome || "", exibir: fmtMilitar(efMap[id]) }] : []);
@@ -1434,8 +1455,8 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
     const id = x.substitutoId;
     if (!id || !efMap[id]) return [];
     const out: string[] = [];
-    const af = afastamentoDe(id, data, cad.afastamentos);
-    if (af) out.push(`está AFASTADO em ${brCurto(data)} (${af.rotulo || TIPOS_AFASTAMENTO.find((t) => t.v === af.tipo)?.t || "afastamento"}${af.fim < "2099" ? `, até ${brCurto(af.fim)}` : ""})`);
+    const af = textoAfast(id, data);
+    if (af) out.push(af);
     // dias seguidos: o que já está na escala/quadro + os pedidos ainda não decididos
     const antes = antesDe(x);
     const noDia = (iso: string): "" | "sim" | "pedido" => {
@@ -1524,11 +1545,12 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
         const v = acharVagaDoTitular(e, x.titularId, idDe);
         if (idDe(semTags(v?.slot.permuta || "").trim()) !== x.substitutoId) alertas.push(`${sub} já está escalado em ${brCurto(data)}`);
       }
+      if (outroLadoCaiu(x)) alertas.unshift(outroLadoCaiu(x));
       if (alertas.length && !await confirmar(`⚠️ Antes de aprovar:\n\n${alertas.map((t) => "• " + t).join("\n")}\n\nAprovar mesmo assim?`)) return;
       if (!await lancar(x.titularId, x.substitutoId, "Aprovar assim mesmo? A permuta NÃO entra sozinha na folha — lance à mão na vaga certa.")) return;
     }
     setOcupado(x.p.id + x.lado);
-    if (await patch({ id: x.p.id, acao: "decidir", lado: x.lado, estado: "aprovada" })) {
+    if (await patch({ id: x.p.id, acao: "decidir", lado: x.lado, estado: "aprovada", cienteAfast: !!textoAfast(x.substitutoId, data) })) {
       // a data mudou: sai do dia antigo só depois que a aprovação nova foi gravada
       if (antes && naFolha(antes.data, x.titularId, x.substitutoId, ehDispensa(x.p))) {
         if (ehDispensa(x.p)) dispensar(x.titularId, antes.data, false);
@@ -1548,11 +1570,18 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
   };
   const cancelar = async (l: LadoFuturo) => {
     if (!await confirmar(`Cancelar a ${l.dispensa ? "dispensa" : "permuta"} de ${nomeDe(l.titularId, "")} em ${brCurto(l.data)}?\n\nOs policiais são avisados no sino.`, { perigo: true, rotuloOk: "Cancelar a permuta" })) return;
-    if (l.dispensa) dispensar(l.titularId, l.data, false);
-    if (await patch({ id: l.id, acao: "decidir", lado: l.lado, estado: "cancelada" })) await carregar();
+    if (!await patch({ id: l.id, acao: "decidir", lado: l.lado, estado: "cancelada" })) return;
+    if (l.dispensa) dispensar(l.titularId, l.data, false); else tirarPermuta(l.data, l.titularId, l.substitutoId);
+    await carregar();
   };
   const naoAvisar = async (l: LadoFuturo) => {
     if (await patch({ id: l.id, acao: l.estado === "mudou" ? "esquecer-data-antiga" : "ignorar-folha", lado: l.lado })) await carregar();
+  };
+  const cienteAfastado = async (l: LadoFuturo) => {
+    if (await patch({ id: l.id, acao: "ciente-afastado", lado: l.lado })) await carregar();
+  };
+  const manterRetorno = async (p: PermutaFormulario) => {
+    if (await patch({ id: p.id, acao: "manter-retorno" })) await carregar();
   };
   const tirarDaqui = (l: LadoFuturo) => {
     if (l.dispensa) dispensar(l.titularId, l.data, false); else tirarPermuta(l.data, l.titularId, l.substitutoId);
@@ -1564,7 +1593,12 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
       ? `Recusar a data nova (${brCurto(data)})?\n\nA que já estava aprovada continua na folha de ${brCurto(antes.data)}.`
       : repetidosDe(x).length ? "Recusar esta permuta?\n\nExiste outro pedido igual. Se for só repetido, use “Juntar”: recusar avisa os policiais que foi RECUSADA."
       : "Recusar esta permuta? Ela sai da fila e não entra na escala.")) return;
+    // recusou a ida: o retorno ainda pendente quase sempre cai junto
+    const volta = x.lado === "permuta" && x.p.ladoRetorno?.estado === "pendente" ? x.p.dataRetorno : "";
+    const recusarVolta = estado === "recusada" && !!volta && !antes
+      && await confirmar(`Recusar também o RETORNO, dia ${brCurto(volta)}?\n\nSem a permuta de ${brCurto(data)}, o retorno perde o sentido.`, { rotuloOk: "Recusar os dois", rotuloCancelar: "Só este dia" });
     setOcupado(x.p.id + x.lado);
+    if (recusarVolta) await patch({ id: x.p.id, acao: "decidir", lado: "retorno", estado: "recusada" });
     if (await patch({ id: x.p.id, acao: "decidir", lado: x.lado, estado })) {
       const disp = ehDispensa(x.p);
       if (disp && estado === "pendente" && x.estado === "aprovada") dispensar(x.titularId, data, false);
@@ -1596,10 +1630,14 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
     return { txt: "vaga livre — pronta para lançar", cor: "#93c5fd" };
   };
 
+  /* pedido 3 vezes ao script e nada: arquivo grande demais para ser enviado */
+  const pdfNaoVem = (p: PermutaFormulario) => !p.pdfLeitura && (p.pdfPedidos?.n ?? 0) >= PDF_TENTATIVAS;
+
   /* O que a leitura do PDF da solicitação disse */
   const seloPdf = (p: PermutaFormulario) => {
     const l = p.pdfLeitura;
-    if (!l) return null;
+    if (!l) return pdfNaoVem(p)
+      ? <span style={{ color: "#fbbf24" }} title="O script tentou mandar 3 vezes e não chegou. Quase sempre é arquivo pesado (acima de 3 MB)">PDF não chegou (pesado demais?) — abra e confira à mão</span> : null;
     if (l.estado === "lido") {
       if (p.divergencias && p.divergencias.length)
         return <div style={{ color: "#fbbf24" }}>⚠ O PDF diz diferente da planilha — {p.divergencias.join(" · ")}</div>;
@@ -1636,7 +1674,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
       <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
         {id
           ? <span style={{ color: "#94A3B8" }}>trocar {nomeDe(id, texto)} por:</span>
-          : <span style={{ color: "#fbbf24" }} title={texto ? "Nome da planilha não reconhecido no cadastro" : "A planilha não informa quem é"}>{texto ? `“${texto}” ⚠` : !p.pdfLeitura && linkSeguro(p.pdf) ? "⏳ aguardando o PDF" : "⚠ não informado na planilha"}</span>}
+          : <span style={{ color: "#fbbf24" }} title={texto ? "Nome da planilha não reconhecido no cadastro" : "A planilha não informa quem é"}>{texto ? `“${texto}” ⚠` : !p.pdfLeitura && !pdfNaoVem(p) && linkSeguro(p.pdf) ? "⏳ aguardando o PDF" : "⚠ não informado na planilha"}</span>}
         <span style={{ minWidth: 180 }}><SeletorMilitar efetivo={efetivo} exclude={[]} onPick={(mid) => { setTrocando(""); identificarMil(p, papel, mid); }} placeholder="🔎 quem é?" /></span>
         {id && <button className="no-print" onClick={() => setTrocando("")} style={{ background: "none", border: "none", color: "#94A3B8", cursor: "pointer", fontSize: 12 }}>cancelar</button>}
       </span>
@@ -1675,6 +1713,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
             {pdf && <> · <a href={pdf} target="_blank" rel="noopener noreferrer" style={{ color: "#D4AF37" }}>abrir PDF</a></>}
             {!decidida && <> · <span style={{ color: sit.cor }}>{sit.txt}</span></>}
             {decidida && <> · <span style={{ color: x.estado === "aprovada" ? "#86efac" : "#fca5a5" }}>{x.estado}</span></>}
+            {!decidida && outroLadoCaiu(x) && <div style={{ color: "#fca5a5" }}>⚠ {outroLadoCaiu(x)}.</div>}
             {alertas.map((t) => <div key={t} style={{ color: "#fca5a5" }}>⚠ {nomeDe(x.substitutoId, "")} {t}</div>)}
             {p.avisos && p.avisos.length > 0 && <div style={{ color: "#fbbf24" }}>⚠ {p.avisos.join(" · ")}</div>}
             {antes && <div style={{ color: "#fbbf24" }}>⚠ A DATA MUDOU NA PLANILHA: já estava aprovada para {brCurto(antes.data)}.
@@ -1687,12 +1726,12 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
         <div style={{ display: "flex", gap: 6 }}>
           {!decidida ? (
             <>
-              {reps.length > 0 && <button style={btn("#D4AF37")} onClick={() => juntar(x)} title="Deixa um pedido só; os policiais não recebem aviso de recusa">{!repAprovado && repDatas.length ? "Ficar só com este" : "Juntar"}</button>}
-              <button style={btn("#22c55e")} disabled={ocupado === p.id + x.lado} onClick={() => aprovar(x)} title="Aprovar e lançar na vaga do titular">✓ Aprovar</button>
-              <button style={btn("#ef4444")} disabled={ocupado === p.id + x.lado} onClick={() => decidir(x, "recusada")}>✕ Recusar</button>
+              {reps.length > 0 && <button style={btn("#D4AF37")} disabled={!pronta} onClick={() => juntar(x)} title="Deixa um pedido só; os policiais não recebem aviso de recusa">{!repAprovado && repDatas.length ? "Ficar só com este" : "Juntar"}</button>}
+              <button style={btn("#22c55e")} disabled={!pronta || ocupado === p.id + x.lado} onClick={() => aprovar(x)} title="Aprovar e lançar na vaga do titular">✓ Aprovar</button>
+              <button style={btn("#ef4444")} disabled={!pronta || ocupado === p.id + x.lado} onClick={() => decidir(x, "recusada")}>✕ Recusar</button>
             </>
           ) : (
-            <button style={btn("#94A3B8")} disabled={ocupado === p.id + x.lado} onClick={() => decidir(x, "pendente")} title="Voltar para pendente">↺ Desfazer</button>
+            <button style={btn("#94A3B8")} disabled={!pronta || ocupado === p.id + x.lado} onClick={() => decidir(x, "pendente")} title="Voltar para pendente">↺ Desfazer</button>
           )}
         </div>
       </div>
@@ -1704,7 +1743,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: itens.length || fora.length || mudaram.length ? 10 : 0 }}>
         <b style={{ color: "#D4AF37", fontSize: 13, letterSpacing: ".03em" }}>⇄ PERMUTAS DO FORMULÁRIO · {brCurto(data)}</b>
         <span style={{ fontSize: 12, color: pendentes.length ? "#fbbf24" : "#94A3B8" }}>
-          {pendentes.length ? `${pendentes.length} aguardando aprovação` : "nenhuma pendente neste dia"}
+          {!pronta ? "carregando a escala…" : pendentes.length ? `${pendentes.length} aguardando aprovação` : "nenhuma pendente neste dia"}
         </span>
         <a href="/permutas/planilha" style={{ fontSize: 11.5, color: "#94A3B8" }} title="Ligar/conferir a planilha do Google">⚙ integração</a>
         <span style={{ flex: 1 }} />
@@ -1723,6 +1762,12 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: 12, color: "#fca5a5", margin: "0 0 8px" }}>
           ⚠ Aprovadas que não estão na folha em outros dias:
           {foraOutros.map((d) => <button key={d} onClick={() => setData(d)} style={{ ...btn("#ef4444"), padding: "1px 7px", fontSize: 11 }}>{brCurto(d)}</button>)}
+        </div>
+      )}
+      {afastadosOutros.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: 12, color: "#fca5a5", margin: "0 0 8px" }}>
+          ⚠ Substituto afastado (férias/licença) com permuta aprovada em:
+          {afastadosOutros.map((d) => <button key={d} onClick={() => setData(d)} style={{ ...btn("#ef4444"), padding: "1px 7px", fontSize: 11 }}>{brCurto(d)}</button>)}
         </div>
       )}
       {mudaramOutros.length > 0 && (
@@ -1756,6 +1801,28 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
             {!l.dispensa && <button style={btn("#22c55e")} onClick={() => relancar(l)}>↻ Lançar de novo</button>}
             <button style={btn("#ef4444")} onClick={() => cancelar(l)} title="A permuta não vale mais; os policiais são avisados">Cancelar {l.dispensa ? "dispensa" : "permuta"}</button>
             <button style={btn("#94A3B8")} onClick={() => naoAvisar(l)} title="Já resolvi à mão">Não avisar mais</button>
+          </span>
+        </div>
+      ))}
+      {afastadosAqui.map((l) => (
+        <div key={"afast" + l.id + l.lado} role="alert" style={{ ...card, borderColor: "#ef4444", background: "#2a0f10", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 8, fontSize: 13, color: "#fecaca" }}>
+          <span style={{ flex: "1 1 300px" }}>
+            ⚠ <b>{nomeDe(l.substitutoId, "")}</b> tem permuta aprovada neste dia, no lugar de {nomeDe(l.titularId, "")}, mas {textoAfast(l.substitutoId, l.data)}.
+          </span>
+          <span style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            <button style={btn("#ef4444")} onClick={() => cancelar(l)} title="Sai da folha, o titular volta e os policiais são avisados">Cancelar permuta</button>
+            <button style={btn("#94A3B8")} onClick={() => cienteAfastado(l)} title="Ele vai tirar o serviço mesmo assim">Manter assim</button>
+          </span>
+        </div>
+      ))}
+      {retornoSumiu.map((x) => (
+        <div key={"ret" + x.p.id} role="alert" style={{ ...card, borderColor: "#fbbf24", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 8, fontSize: 13, color: "#fde68a" }}>
+          <span style={{ flex: "1 1 300px" }}>
+            ⚠ O retorno de {nomeDe(x.titularId, x.p.solicitadoTexto)} com {nomeDe(x.substitutoId, x.p.solicitanteTexto)} já foi <b>aprovado</b> para este dia, mas a data dele foi <b>apagada na planilha</b>.
+          </span>
+          <span style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            <button style={btn("#ef4444")} onClick={() => cancelar({ id: x.p.id, lado: "retorno", data, estado: "aprovada", titularId: x.titularId, substitutoId: x.substitutoId, dispensa: false, semAviso: false })}>Cancelar o retorno</button>
+            <button style={btn("#94A3B8")} onClick={() => manterRetorno(x.p)}>Manter assim</button>
           </span>
         </div>
       ))}
@@ -2493,22 +2560,31 @@ export default function EscalaClient() {
      Sem isso, uma leitura que falhou (banco fora do ar, sessão sem permissão)
      deixava a tela vazia/com o exemplo, e a primeira edição gravava esse vazio
      por cima da escala boa de todo mundo. */
-  const carregouDias = useRef(false);
-  const carregouCad = useRef(false);
   const [avisoCarga, setAvisoCarga] = useState<string | null>(null);
-  /* Assinatura do que a tela tem na mão. Vem junto com a carga e é comparada
-     com a que vem no pulso — enquanto for igual, não se baixa nada. */
-  const versaoDias = useRef<string | null>(null);
-  const versaoCad = useRef<string | null>(null);
   const [efetivo, setEfetivo] = useState<Militar[]>([]);
   const [efErro, setEfErro] = useState<string | null>(null);
   const [migrado, setMigrado] = useState(false);
+  const [diasProntos, setDiasProntos] = useState(false);   // a escala já chegou do servidor
   const [joeLista, setJoeLista] = useState<JoeLite[]>([]);
 
-  const cadSaveTimer = useRef<any>(null);
-  const ultimoCadSalvo = useRef<string>("");
-  const escalasSaveTimer = useRef<any>(null);
-  const ultimoEscalasSalvo = useRef<string>("{}");
+  /* Salva sozinho (com backup local), junta com o que outro computador gravou
+     e insiste quando falha — ver lib/gravacaoEscala. Só grava depois de uma
+     leitura que deu certo: quem libera é o definir(), na carga. */
+  const avisoGravacao = useRef(false);           // o aviso na tela é de gravação? some quando gravar
+  const falhouGravar = (texto: string) => { avisoGravacao.current = true; setAvisoCarga(texto); };
+  const gravou = (chaveLocal: string) => (v: unknown) => {
+    if (avisoGravacao.current) { avisoGravacao.current = false; setAvisoCarga(null); }
+    try { localStorage.setItem(chaveLocal, JSON.stringify(v)); } catch {}
+    avisarMudanca("escala");                     // as outras abas atualizam na hora
+  };
+  const gravDias = useGravacao<Record<string, Escala>>({
+    url: "/api/escala-dias", campo: "escalas", valor: ready ? escalas : null, setValor: setEscalas, atraso: 900,
+    falha: "Não consegui salvar a escala no servidor.", aoGravar: gravou("sigep_escalas"), aoFalhar: falhouGravar,
+  });
+  const gravCad = useGravacao<Cadastro>({
+    url: "/api/escala-config", campo: "cad", valor: ready ? cad : null, setValor: setCad, atraso: 800,
+    falha: "Não consegui salvar as equipes no servidor.", aoGravar: gravou("sigep_cadastro"), aoFalhar: falhouGravar,
+  });
 
   // Lembra a ultima data mexida, para reabrir nela na proxima vez.
   // Pula a 1a execucao para nao sobrescrever a data salva antes de le-la.
@@ -2575,9 +2651,8 @@ export default function EscalaClient() {
           const d = await r.json();
           if (d && d.escalas && typeof d.escalas === "object") {
             setEscalas(d.escalas);
-            ultimoEscalasSalvo.current = JSON.stringify(d.escalas);
-            if (typeof d.versao === "string") versaoDias.current = d.versao;
-            carregouDias.current = true;
+            gravDias.definir(d.escalas, String(d.versao || ""));
+            setDiasProntos(true);
             if (Object.keys(d.escalas).length > 0) return;
           }
         } else {
@@ -2594,24 +2669,22 @@ export default function EscalaClient() {
         if (eLS) {
           const parsed = JSON.parse(eLS);
           if (parsed && typeof parsed === "object" && Object.keys(parsed).length > 0) {
-            setEscalas(parsed);
-            ultimoEscalasSalvo.current = JSON.stringify(parsed);
-            fetch("/api/escala-dias", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ escalas: parsed }) }).catch(() => {});
+            setEscalas(parsed);                  // difere do servidor (vazio): é gravado sozinho
           }
         }
       } catch {}
     })();
     // Equipes/afastamentos vem do servidor (migra o localStorage antigo se preciso).
     (async () => {
+      let versaoVazia = "";
       try {
         const r = await fetch("/api/escala-config");
         if (r.ok) {
           const d = await r.json();
-          if (typeof d?.versao === "string") versaoCad.current = d.versao;
+          versaoVazia = String(d?.versao || "");
           if (d && d.cad) {
             setCad(d.cad);
-            ultimoCadSalvo.current = JSON.stringify(d.cad);
-            carregouCad.current = true;
+            gravCad.definir(d.cad, versaoVazia);
             setReady(true);
             return;
           }
@@ -2628,129 +2701,30 @@ export default function EscalaClient() {
         setReady(true);
         return;
       }
+      // Instalação nova de verdade: o servidor respondeu e não tem nada.
+      gravCad.definir(SEED_CADASTRO, versaoVazia);
       try {
         const cLS = localStorage.getItem("sigep_cadastro");
-        if (cLS) {
-          const parsed = JSON.parse(cLS);
-          setCad(parsed);
-          ultimoCadSalvo.current = JSON.stringify(parsed);
-          carregouCad.current = true;
-          fetch("/api/escala-config", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ cad: parsed }),
-          }).catch(() => {});
-        } else {
-          // Instalação nova de verdade: o servidor respondeu e não tem nada.
-          ultimoCadSalvo.current = JSON.stringify(SEED_CADASTRO);
-          carregouCad.current = true;
-        }
-      } catch { ultimoCadSalvo.current = JSON.stringify(SEED_CADASTRO); }
+        if (cLS) setCad(JSON.parse(cLS));        // difere do exemplo: é gravado sozinho
+      } catch {}
       setReady(true);
     })();
   }, [carregarPlanoAfast]); // estável (useCallback sem dependências): roda uma vez
 
-  // Salva as equipes no servidor (debounce) + backup local.
-  useEffect(() => {
-    if (!ready || !carregouCad.current) return;
-    const s = JSON.stringify(cad);
-    if (s === ultimoCadSalvo.current) return;
-    if (cadSaveTimer.current) clearTimeout(cadSaveTimer.current);
-    cadSaveTimer.current = setTimeout(() => {
-      ultimoCadSalvo.current = s;
-      fetch("/api/escala-config", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cad }),
-      })
-        .then(async (r) => {
-          // Gravação recusada/falhada não pode passar em silêncio: era assim
-          // que a escala sumia sem ninguém ficar sabendo.
-          if (!r.ok) {
-            const d = await r.json().catch(() => ({} as any));
-            setAvisoCarga(d?.error || "Não consegui salvar as equipes no servidor.");
-            return;
-          }
-          avisarMudanca("escala");
-        })
-        .catch(() => setAvisoCarga("Não consegui salvar as equipes no servidor."));
-      try { localStorage.setItem("sigep_cadastro", s); } catch {}
-    }, 800);
-  }, [cad, ready]);
-
-  // Salva os dias no servidor (debounce) + backup local.
-  useEffect(() => {
-    if (!ready || !carregouDias.current) return;
-    const s = JSON.stringify(escalas);
-    if (s === ultimoEscalasSalvo.current) return;
-    if (escalasSaveTimer.current) clearTimeout(escalasSaveTimer.current);
-    escalasSaveTimer.current = setTimeout(() => {
-      ultimoEscalasSalvo.current = s;
-      fetch("/api/escala-dias", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ escalas }) })
-        .then(async (r) => {
-          if (!r.ok) {
-            const d = await r.json().catch(() => ({} as any));
-            setAvisoCarga(d?.error || "Não consegui salvar a escala no servidor.");
-            return;
-          }
-          // Gravou: as outras abas atualizam na hora, sem esperar o tique.
-          avisarMudanca("escala");
-        })
-        .catch(() => setAvisoCarga("Não consegui salvar a escala no servidor."));
-      try { localStorage.setItem("sigep_escalas", s); } catch {}
-    }, 900);
-  }, [escalas, ready]);
-
-  /* Atualização ao vivo a cada 3s, aplicando só quando não há edição local
-     pendente — não apaga o que você está editando.
+  /* Atualização ao vivo a cada 3s. O que outro computador gravou entra na tela
+     mesmo no meio de uma edição: as duas são juntadas (lib/gravacaoEscala).
 
      Rápido sem ser pesado: quem pergunta é o pulso do sistema (lib/sincronia),
      que traz apenas as ASSINATURAS da escala — uns 70 bytes. A escala inteira
-     só é baixada quando a assinatura muda de verdade. E quem pergunta é uma
-     aba só: as demais recebem dela, de graça e no mesmo instante. */
-  const cadRefLive = useRef(cad); cadRefLive.current = cad;
-  const escalasRefLive = useRef(escalas); escalasRefLive.current = escalas;
+     só é baixada quando a assinatura difere da que a tela tem na mão. E quem
+     pergunta é uma aba só: as demais recebem dela, no mesmo instante. */
   const puxando = useRef(false);
-
-  const baixarDias = async () => {
-    const r = await fetch("/api/escala-dias");
-    if (!r.ok) return;
-    const d = await r.json();
-    if (!d || !d.escalas) return;
-    if (typeof d.versao === "string") versaoDias.current = d.versao;
-    const s = JSON.stringify(d.escalas);
-    /* NUNCA esvaziar a tela por causa de uma atualização automática. O
-       servidor até pode responder "sem dias" (falha que escapou, sessão
-       trocada, escopo diferente), mas apagar de uma vez todos os escalados que
-       o P/1 está olhando não é atualizar — é perder. Chegando menos do que já
-       está na tela, mantém o que está e avisa; quem manda é o F5. */
-    if (Object.keys(escalasRefLive.current).length > 0 && Object.keys(d.escalas).length === 0) {
-      setAvisoCarga("O servidor respondeu sem nenhum dia de escala. Mantive o que está na tela — recarregue a página para conferir.");
-    } else if (JSON.stringify(escalasRefLive.current) === ultimoEscalasSalvo.current && s !== ultimoEscalasSalvo.current) {
-      ultimoEscalasSalvo.current = s; setEscalas(d.escalas);
-    }
-  };
-
-  const baixarCad = async () => {
-    const r = await fetch("/api/escala-config");
-    if (!r.ok) return;
-    const d = await r.json();
-    if (typeof d?.versao === "string") versaoCad.current = d.versao;
-    if (!d || !d.cad) return;
-    const s = JSON.stringify(d.cad);
-    if (JSON.stringify(cadRefLive.current) === ultimoCadSalvo.current && s !== ultimoCadSalvo.current) {
-      ultimoCadSalvo.current = s; setCad(d.cad);
-    }
-  };
-
-  /* O pulso traz a assinatura; só baixamos quando ela difere da que temos.
-     A carga inicial já trouxe a assinatura junto, então normalmente o primeiro
-     pulso não baixa nada — se por algum motivo não veio, baixa uma vez para
-     acertar o ponto de partida. */
   usePulso(async (p) => {
     if (!p.escala || puxando.current) return;   // não empilha se a rede estiver lenta
     puxando.current = true;
     try {
-      if (versaoDias.current === null || p.escala.dias !== versaoDias.current) await baixarDias();
-      if (versaoCad.current === null || p.escala.cad !== versaoCad.current) await baixarCad();
+      if (gravDias.pronto() && p.escala.dias !== gravDias.versao()) await gravDias.atualizar();
+      if (gravCad.pronto() && p.escala.cad !== gravCad.versao()) await gravCad.atualizar();
     } catch { /* rede caiu: o próximo pulso tenta de novo */ }
     finally { puxando.current = false; }
   }, { escala: true });
@@ -3138,7 +3112,15 @@ export default function EscalaClient() {
   // JOE: funcoes e CMT da operacao preenchidos pela posicao, quando vazios
   const e: Escala = comPadroesJoe(eSalva, efMap, joeLista.find((j) => j.id === eSalva.joeId));
 
+  /* Antes de a escala chegar do servidor não se edita: o que fosse feito agora
+     seria trocado pelo que está vindo, e se perderia sem ninguém notar. */
+  const podeEditar = (): boolean => {
+    if (gravDias.pronto()) return true;
+    avisar("A escala ainda está carregando. Espere um instante e tente de novo; se demorar, recarregue a página.", "atencao");
+    return false;
+  };
   const editE = (fn: (d: Escala) => void) => {
+    if (!podeEditar()) return;
     setEscalas((prev) => {
       const base: Escala = prev[data] != null
         ? (JSON.parse(JSON.stringify(prev[data])) as Escala)
@@ -3149,6 +3131,7 @@ export default function EscalaClient() {
   };
 
   const gerarAutomatica = async () => {
+    if (!podeEditar()) return;
     const permutas = CAMPOS_SLOT_PERMUTA.flatMap((c) => asSlots((e as any)[c]))
       .filter((sl) => semTags(sl?.permuta || "").trim())
       .map((sl) => `${semTags(sl.permuta || "").trim()} no lugar de ${semTags(sl.titular || "").trim()}`);
@@ -3607,7 +3590,7 @@ export default function EscalaClient() {
 
       {aba === "dia" && (
         <PermutasFormularioPainel data={data} e={e} editE={editE} efetivo={efetivo} efMap={efMap} idDe={idDe} setData={setData}
-          escalas={escalas} cad={cadEff} dispensar={dispensarNoDia} tirarPermuta={tirarPermutaDoDia} />
+          escalas={escalas} cad={cadEff} dispensar={dispensarNoDia} tirarPermuta={tirarPermutaDoDia} pronta={diasProntos && ready && efetivo.length > 0} />
       )}
 
       {/* ---- Abas ---- */}
