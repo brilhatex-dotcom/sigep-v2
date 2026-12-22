@@ -9,6 +9,7 @@ import TermoDoc, { type TermoRegistro, type TermoModelo, TERMO_LABEL } from "@/c
 import SeletorEfetivo, { type MilitarLite, refMilitar } from "@/components/SeletorEfetivo";
 import { dadosDoTexto } from "@/lib/refMilitar";
 import { avisar, confirmar } from "@/components/Avisos";
+import { dataParaISO, lerLevantamento } from "@/lib/levantamentoDisciplinar";
 import PassoAPassoDisciplinar from "@/components/PassoAPassoDisciplinar";
 
 /* Modulo Disciplinar (FATD / Sindicancia / IPS / IPM). Para cada tipo:
@@ -57,38 +58,12 @@ function somaDiasUteis(iso: string, dias: number): string {
 }
 
 // Converte "DD/MM/AAAA" (ou "AAAA-MM-DD") para ISO. Vazio -> "".
-function dataParaISO(v: string): string {
-  const s = (v || "").trim();
-  const br = s.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{2,4})$/);
-  if (br) { const a = br[3].length === 2 ? "20" + br[3] : br[3]; return `${a}-${br[2].padStart(2, "0")}-${br[1].padStart(2, "0")}`; }
-  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return iso ? `${iso[1]}-${iso[2]}-${iso[3]}` : "";
-}
 // Parseia o texto colado (Excel = TAB; aceita ; também). Colunas por posição:
 // Número | Envolvido | Objeto | Encarregado | Portaria | Data | Status
 // Também aceita o arquivo do levantamento (JSON): uma lista de procedimentos,
 // cada um com "tipo" — só entram os do tipo desta aba.
-const CAMPOS_JSON = ["numero", "envolvido", "objeto", "encarregado", "portaria", "dataInstauracao", "status", "obs", "escrivao", "testemunhas", "ofendido", "especie", "prazo"];
-function parseJson(texto: string, tipo: string, statusPadrao: string): any[] | null {
-  const t = texto.trim();
-  if (!t.startsWith("[") && !t.startsWith("{")) return null;
-  try {
-    const bruto = JSON.parse(t);
-    const lista: any[] = Array.isArray(bruto) ? bruto : Array.isArray(bruto?.procedimentos) ? bruto.procedimentos : [];
-    return lista
-      .filter((x) => x && typeof x === "object" && (!x.tipo || String(x.tipo) === tipo))
-      .map((x) => {
-        const o: any = {};
-        for (const c of CAMPOS_JSON) o[c] = String(x[c] ?? "").trim();
-        o.dataInstauracao = dataParaISO(o.dataInstauracao);
-        o.status = o.status || statusPadrao;
-        return o;
-      })
-      .filter((o) => o.numero || o.envolvido || o.objeto);
-  } catch { return []; }
-}
 function parseImport(texto: string, statusPadrao: string, tipo = "") {
-  const json = parseJson(texto, tipo, statusPadrao);
+  const json = lerLevantamento(texto, tipo, statusPadrao);
   if (json) return json;
   return texto.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((linha) => {
     const c = linha.includes("\t") ? linha.split("\t") : linha.split(";");

@@ -2,21 +2,22 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Printer, Upload, Search, Loader2, UserSearch, X } from "lucide-react";
-import { avisar } from "@/components/Avisos";
+import { avisar, confirmar } from "@/components/Avisos";
+import { lerLevantamento } from "@/lib/levantamentoDisciplinar";
 import { imprimirElemento } from "@/lib/imprimir";
 
 /* Controle de Procedimentos (P/1): rodízio dos encarregados, procedimentos
    do ano e participações de uma pessoa. */
 
 type ItemMes = { id: string; tipo: string; numero: string; objeto: string; envolvido: string };
-type Linha = { chave: string; rotulo: string; total: number; meses: { qtd: number; itens: ItemMes[] }[]; ultimo: string };
+type Linha = { chave: string; rotulo: string; total: number; meses: { qtd: number; itens: ItemMes[] }[]; semData: { qtd: number; itens: ItemMes[] }; ultimo: string };
 type Registro = {
   id: string; tipo: string; numero: string; encarregado: string; portaria: string; dataInstauracao: string;
   envolvido: string; objeto: string; prazo: string; status: string; escrivao: string; testemunhas: string;
   ofendido: string; especie: string;
 };
 type Mapa = {
-  ano: number; anos: number[]; rodizio: Linha[]; totalMes: number[];
+  ano: number; anos: number[]; rodizio: Linha[]; totalMes: number[]; semData: number;
   procedimentos: Registro[];
 };
 type Participacao = { papel: string; registro: Registro };
@@ -73,10 +74,33 @@ export default function ControleProcedimentosClient() {
     finally { setBuscandoPessoa(false); }
   }
 
+  /* O levantamento (.json): todos os tipos de uma vez. O que já está cadastrado não é mexido. */
+  async function importarLevantamento(f: File) {
+    const itens = lerLevantamento(await f.text());
+    const porTipo = TIPOS.map((t) => ({ ...t, itens: (itens || []).filter((x) => x.tipo === t.id) })).filter((t) => t.itens.length);
+    if (!porTipo.length) { avisar("Não achei procedimentos nesse arquivo.", "atencao"); return; }
+    const resumo = porTipo.map((t) => `• ${t.rotulo}: ${t.itens.length}`).join("\n");
+    if (!await confirmar(`Importar estes procedimentos para o Controle?\n${resumo}\n\nOs que já estão cadastrados com o mesmo número não são alterados.`, { rotuloOk: "Importar" })) return;
+    setImportando(true);
+    let criados = 0; const ja: string[] = [];
+    try {
+      for (const t of porTipo) {
+        const r = await fetch("/api/disciplinar/importar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tipo: t.id, itens: t.itens }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error();
+        criados += j.criados; for (const n of j.jaExistiam || []) ja.push(`${t.rotulo} ${n}`);
+      }
+      avisar(`${criados} procedimento(s) importado(s).${ja.length ? ` Já existiam e não mexi: ${ja.length > 12 ? `${ja.length} procedimentos` : ja.join(", ")}.` : ""}`, "sucesso");
+    } catch {
+      avisar(`A importação parou no meio (${criados} entraram). Escolha o mesmo arquivo de novo: o que já entrou não repete.`);
+    } finally { setImportando(false); carregar(); }
+  }
+
   async function importar(ev: React.ChangeEvent<HTMLInputElement>) {
     const f = ev.target.files?.[0];
     ev.target.value = "";
     if (!f) return;
+    if (/\.json$/i.test(f.name)) return importarLevantamento(f);
     setImportando(true);
     try {
       const fd = new FormData();
@@ -127,13 +151,13 @@ export default function ControleProcedimentosClient() {
         <span className="flex-1" />
         <button onClick={() => inputDocx.current?.click()} disabled={importando}
           className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-sm text-[#cdd9ea] hover:bg-white/5 disabled:opacity-50"
-          title="Importar o CONTROLE DE IPM E SIND antigo (Word)">
-          {importando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Importar controle (.docx)
+          title="O levantamento dos procedimentos (.json) ou o CONTROLE DE IPM E SIND antigo (Word)">
+          {importando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Importar controle (.json ou .docx)
         </button>
         <button onClick={imprimir} className="inline-flex items-center gap-1.5 rounded-lg bg-[#D4AF37] px-3 py-1.5 text-sm font-semibold text-[#1a1205]">
           <Printer className="h-4 w-4" /> Imprimir
         </button>
-        <input ref={inputDocx} type="file" accept=".docx" className="hidden" onChange={importar} />
+        <input ref={inputDocx} type="file" accept=".docx,.json" className="hidden" onChange={importar} />
       </section>
 
       {/* rodízio */}
@@ -154,6 +178,7 @@ export default function ControleProcedimentosClient() {
                 <tr className="bg-white/5 text-[11px] uppercase text-[#94A3B8]">
                   <th className="px-3 py-2 text-left">Encarregado</th>
                   {MESES.map((m) => <th key={m} className="w-10 px-1 py-2 text-center">{m}</th>)}
+                  {mapa.semData > 0 && <th className="whitespace-nowrap px-1 py-2 text-center" title="Falta a data de instauração no cadastro">S/ DATA</th>}
                   <th className="px-3 py-2 text-center">Total</th>
                 </tr>
               </thead>
@@ -161,7 +186,7 @@ export default function ControleProcedimentosClient() {
                 {mapa.rodizio.map((l) => (
                   <tr key={l.chave} className="hover:bg-white/5">
                     <td className="whitespace-nowrap px-3 py-1.5 font-semibold text-white">{l.rotulo}</td>
-                    {l.meses.map((c, i) => (
+                    {(mapa.semData > 0 ? [...l.meses, l.semData] : l.meses).map((c, i) => (
                       <td key={i} className="px-1 py-1.5 text-center"
                         title={c.itens.length ? c.itens.map((x) => `${ROTULO_TIPO[x.tipo]} ${x.numero || "s/nº"}${x.objeto ? " — " + x.objeto : ""}`).join("\n") : c.qtd ? "lançado no controle antigo" : ""}>
                         {c.qtd > 0 && (
@@ -179,7 +204,8 @@ export default function ControleProcedimentosClient() {
                 <tr className="bg-white/5 text-xs font-semibold text-[#cdd9ea]">
                   <td className="px-3 py-2">Total no mês</td>
                   {mapa.totalMes.map((t, i) => <td key={i} className="px-1 py-2 text-center">{t || ""}</td>)}
-                  <td className="px-3 py-2 text-center">{mapa.totalMes.reduce((a, b) => a + b, 0)}</td>
+                  {mapa.semData > 0 && <td className="px-1 py-2 text-center">{mapa.semData}</td>}
+                  <td className="px-3 py-2 text-center">{mapa.totalMes.reduce((a, b) => a + b, mapa.semData)}</td>
                 </tr>
               </tfoot>
             </table>
@@ -220,7 +246,7 @@ export default function ControleProcedimentosClient() {
               <tbody className="divide-y divide-white/5 text-[#cdd9ea]">
                 {procs.map((r) => (
                   <tr key={r.id} className="align-top hover:bg-white/5">
-                    <td className="whitespace-nowrap px-3 py-2">{brData(r.dataInstauracao)}</td>
+                    <td className="whitespace-nowrap px-3 py-2">{r.dataInstauracao ? brData(r.dataInstauracao) : <span className="text-amber-200">sem data</span>}</td>
                     <td className="whitespace-nowrap px-3 py-2">
                       <a href={`/disciplinar/${r.tipo}`} className="font-semibold text-white hover:text-[#D4AF37]">{ROTULO_TIPO[r.tipo]} {r.numero || "s/nº"}</a>
                       {r.especie && <div className="text-[11px] text-[#94A3B8]">{r.especie}</div>}
@@ -285,14 +311,14 @@ export default function ControleProcedimentosClient() {
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
             <thead>
               <tr>
-                {["ENCARREGADO", ...MESES, "TOTAL"].map((h) => <th key={h} style={{ border: "1px solid #000", padding: "4px 3px", background: "#e5e7eb" }}>{h}</th>)}
+                {["ENCARREGADO", ...MESES, ...(mapa?.semData ? ["S/ DATA"] : []), "TOTAL"].map((h) => <th key={h} style={{ border: "1px solid #000", padding: "4px 3px", background: "#e5e7eb" }}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
               {(mapa?.rodizio ?? []).map((l) => (
                 <tr key={l.chave}>
                   <td style={{ border: "1px solid #000", padding: "4px 6px", fontWeight: 700, textTransform: "uppercase" }}>{l.rotulo}</td>
-                  {l.meses.map((c, i) => <td key={i} style={{ border: "1px solid #000", textAlign: "center" }}>{c.qtd ? (c.qtd === 1 ? "X" : c.qtd) : ""}</td>)}
+                  {(mapa?.semData ? [...l.meses, l.semData] : l.meses).map((c, i) => <td key={i} style={{ border: "1px solid #000", textAlign: "center" }}>{c.qtd ? (c.qtd === 1 ? "X" : c.qtd) : ""}</td>)}
                   <td style={{ border: "1px solid #000", textAlign: "center", fontWeight: 700 }}>{String(l.total).padStart(2, "0")}</td>
                 </tr>
               ))}

@@ -55,14 +55,14 @@ export function guerraDoTexto(t: string): string {
 }
 
 // oficial (true), praça (false) ou não dá para saber pelo texto (null)
-function oficialPeloTexto(t: string): boolean | null {
+export function oficialPeloTexto(t: string): boolean | null {
   const n = ` ${norm(t)} `;
   if (/ (sub ten|subten|subtenente|st|sd|soldado|cb|cabo|sgt|sargento) /.test(n)) return false;
   if (/ (asp|aspirante|ten|tenente|cap|capitao|maj|major|tc|cel|coronel) /.test(n) || /\bqo[a-z]{0,3}\b/.test(n)) return true;
   return null;
 }
 
-function ehOficial(m: MilitarDoTexto): boolean {
+export function ehOficial(m: MilitarDoTexto): boolean {
   const o = classificarPatente(m.postoGrad ?? null).ordem;
   return o >= 1 && o <= 7;
 }

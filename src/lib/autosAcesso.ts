@@ -87,8 +87,14 @@ export async function meusProcedimentos(efetivoId: string): Promise<(Registro & 
   if (!eu) return [];
   const todos = (await listarPossiveis(barraDe(eu.numeroBarra || ""), eu.nome || "")).filter((r) => pecasDe(r.tipo).length
     && (casaMilitar(r.encarregado, eu) || casaMilitar(r.escrivao, eu)));
+  /* Os antigos já encerrados só aparecem se tiverem peças feitas aqui (o histórico
+     importado não tem nada para a pessoa abrir). */
+  const fim = todos.filter((r) => encerrado(r.status)).map((r) => r.id);
+  const comPecas = new Set<string>(!fim.length ? [] : (await prisma.$queryRawUnsafe<{ procedimento: string }[]>(
+    `SELECT DISTINCT procedimento FROM disciplinar_peca WHERE procedimento = ANY($1::text[])`, fim).catch(() => [])).map((x) => x.procedimento));
   const out: (Registro & { papel: PapelAutos })[] = [];
   for (const r of todos) {
+    if (encerrado(r.status) && !comPecas.has(r.id)) continue;
     const papel = await papelDe(r, efetivoId);
     if (papel) out.push({ ...r, papel });
   }
