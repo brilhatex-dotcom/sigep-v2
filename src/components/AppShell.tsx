@@ -28,6 +28,7 @@ import {
   ShieldCheck,
   ShieldAlert,
   FileText,
+  ListChecks,
   KeyRound,
   BookOpen,
   CreditCard,
@@ -84,6 +85,7 @@ type Item = {
   lugarOk?: boolean;      // liberado também para Cmt/Sargenteante de lugar (escopo da lotação)
   soLugar?: boolean;      // aparece SOMENTE para Cmt/Sargenteante de lugar
   soLivro?: boolean;      // aparece SOMENTE para quem tem acesso ao Livro do Graduado
+  soAutos?: boolean;      // aparece SOMENTE para quem é encarregado ou escrivão de um procedimento
   soDisc?: boolean;       // aparece SOMENTE para quem tem acesso ao Disciplinar (encargo)
 };
 /* Cada seção tem um tom próprio. Com 43 itens numa coluna só, tudo no mesmo
@@ -151,6 +153,7 @@ const NAV: Secao[] = [
     titulo: "Disciplinar",
     cor: "#F87171",
     itens: [
+      { rotulo: "Meus procedimentos", href: "/disciplinar/autos", Icone: ListChecks, disponivel: true, soAutos: true },
       { rotulo: "FATD", href: "/disciplinar/fatd", Icone: Gavel, disponivel: true, soDisc: true },
       { rotulo: "Sindicância", href: "/disciplinar/sindicancia", Icone: Search, disponivel: true, soDisc: true },
       { rotulo: "IPS", href: "/disciplinar/ips", Icone: Siren, disponivel: true, soDisc: true },
@@ -292,6 +295,7 @@ export default function AppShell({
   const [meuLugar, setMeuLugar] = useState<{ noId: string; rotulo: string } | null>(null);
   const [meuLivro, setMeuLivro] = useState(false);
   const [meuDisc, setMeuDisc] = useState(false);
+  const [meusAutos, setMeusAutos] = useState(false);
   useEffect(() => {
     let vivo = true;
     const aplicar = (d: DadosEu) => {
@@ -303,6 +307,7 @@ export default function AppShell({
       setMeuLugar(d.lugar ?? null);
       setMeuLivro(!!d.livroGraduado);
       setMeuDisc(!!d.disciplinar);
+      setMeusAutos(!!d.meusAutos);
     };
     // Já buscado nesta aba (lib/euCache): mostra na hora, sem ir ao servidor
     // a cada tela; só busca de novo quando a cópia vence.
@@ -333,6 +338,7 @@ export default function AppShell({
       itens: secao.itens
         .filter((item) => {
           if (item.soLivro) return meuLivro;               // só quem tem acesso ao Livro do Graduado
+          if (item.soAutos) return meusAutos;              // encarregado ou escrivão de algum procedimento
           if (item.soDisc) return meuDisc;                 // só Cmt, Subcmt, Cmt FT, P/1 (encargos)
           if (item.soLugar) return souLugar;               // só comando de lugar
           return admin ? !item.policialOnly : (!item.adminOnly || (souLugar && item.lugarOk));
