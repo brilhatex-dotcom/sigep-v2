@@ -1370,6 +1370,8 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
   }
   const pendentes = itens.filter((x) => x.estado === "pendente");
   const decididas = itens.filter((x) => x.estado === "aprovada" || x.estado === "recusada" || x.estado === "cancelada");
+  // dispensa aprovada: o nome fica sempre à vista, para saber por que a vaga abriu
+  const dispensados = decididas.filter((x) => x.estado === "aprovada" && ehDispensa(x.p));
   const outrosDias = (() => {
     const n = new Map<string, number>();
     for (const l of lados) if (l.estado === "pendente" && l.data !== data) n.set(l.data, (n.get(l.data) ?? 0) + 1);
@@ -1642,6 +1644,14 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
           </span>
         </div>
       ))}
+      {dispensados.length > 0 && (
+        <div style={{ ...card, borderColor: "#7c6bd6", marginBottom: 8, fontSize: 13, color: "#cdd9ea" }}>
+          <b style={{ color: "#c4b5fd" }}>DISPENSADO{dispensados.length > 1 ? "S" : ""} DO SERVIÇO EM {brCurto(data)}:</b>{" "}
+          {dispensados.map((x, i) => (
+            <span key={x.p.id}>{i > 0 ? " · " : ""}<b style={{ color: "#fff" }}>{nomeDe(x.titularId, x.p.solicitanteTexto)}</b> ({x.p.solicitadoTexto.trim().toLowerCase()})</span>
+          ))}
+        </div>
+      )}
       <div style={{ display: "grid", gap: 8 }}>
         {pendentes.map((x) => linhaPF(x))}
       </div>
