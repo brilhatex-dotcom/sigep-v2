@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { permutasParaOSino } from "@/lib/permutaPedidos";
-import { podeComoEncargo, podeVerP1 } from "@/lib/encargos";
+import { lerEncargos, podeComoEncargo, podeVerP1 } from "@/lib/encargos";
+import { decisoesParaOSino, pedidosParaOSino } from "@/lib/permutaFormulario";
 import { garantirChatSilencioso } from "@/lib/chatDb";
 import { envolvemEfetivo, lerPecunia, refAssinatura, TIPO_ASSINATURA, faltaBanco } from "@/lib/requerimentoPecunia";
 import { refsAssinadas } from "@/lib/assinaturaSigep";
@@ -102,6 +103,23 @@ export async function notificacoesPermutas(quem: Quem): Promise<Notificacao[]> {
     }
     nots.sort((a, b) => (b.em || "").localeCompare(a.em || ""));
     return nots;
+  } catch { return []; }
+}
+
+/* Permutas do FORMULÁRIO do Google:
+   - P/1 (o admin que faz a escala; não o comando): pedido novo, até ser decidido;
+   - policial: a decisão do pedido dele, até ele ver. */
+export async function notificacoesFormulario(quem: Quem): Promise<Notificacao[]> {
+  const meuId = String(quem.refEfetivo || "");
+  try {
+    const nots: Notificacao[] = [];
+    if (ehAdmin(quem.perfil)) {
+      const encargo = meuId ? (await lerEncargos())[meuId] || "" : "";
+      if (!encargo || encargo === "chefe_p1" || encargo === "aux_p1")
+        for (const p of await pedidosParaOSino()) nots.push({ id: p.id, texto: p.texto, em: p.em, href: `/escalas?data=${p.data}` });
+    }
+    for (const d of await decisoesParaOSino(meuId)) nots.push({ id: d.id, texto: d.texto, em: d.em, href: "/meu-mapa" });
+    return nots.sort((a, b) => (b.em || "").localeCompare(a.em || ""));
   } catch { return []; }
 }
 
@@ -379,15 +397,16 @@ export async function notificacoesPromocao(quem: Quem): Promise<Notificacao[]> {
    quatro chamadas: segurança, férias, chat, permutas — com a premiação
    pecuniária logo depois dos memorandos, que é o assunto mais próximo. */
 export async function todasNotificacoes(quem: Quem): Promise<Notificacao[]> {
-  const [seg, fer, pec, pro, cha, per] = await Promise.all([
+  const [seg, fer, pec, pro, cha, per, form] = await Promise.all([
     alertasSeguranca(quem),
     notificacoesFerias(quem),
     notificacoesPecunia(quem),
     notificacoesPromocao(quem),
     notificacoesChat(quem),
     notificacoesPermutas(quem),
+    notificacoesFormulario(quem),
   ]);
-  return [...seg, ...fer, ...pec, ...pro, ...cha, ...per];
+  return [...seg, ...fer, ...pec, ...pro, ...cha, ...per, ...form];
 }
 
 /* =========================================================================

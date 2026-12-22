@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { hojeBR } from "@/lib/datas";
 import { militarConferido } from "@/lib/escalaTextoMilitar";
 import {
-  EstadoLado, LadoPermuta, LeituraPdfPermuta, PermutaFormulario, dataBRCurta, idArquivoDrive, lerLinhaPlanilha, normCab,
+  EstadoLado, LadoFuturo, LadoPermuta, LeituraPdfPermuta, PermutaFormulario, dataBRCurta, ehDispensa, idArquivoDrive, lerLinhaPlanilha, normCab,
 } from "@/lib/permutaFormularioComum";
 import { LeituraSolicitacao } from "@/lib/permutaPdf";
 
@@ -143,17 +143,111 @@ export async function doDia(dia: string): Promise<PermutaFormulario[]> {
   return parse(rows);
 }
 
-/* Dias (de hoje em diante) com algum lado ainda PENDENTE — o atalho da tela. */
-export async function diasPendentes(aPartirDe: string): Promise<{ data: string; n: number }[]> {
+async function futuras(aPartirDe: string, soDoMilitar = ""): Promise<PermutaFormulario[]> {
   await garantir();
-  const rows: any[] = await prisma.$queryRawUnsafe(
-    `SELECT dados FROM permuta_formulario WHERE data_permuta >= $1 OR data_retorno >= $1`, aPartirDe);
-  const cont = new Map<string, number>();
-  for (const p of parse(rows)) {
-    if (p.ladoPermuta?.estado === "pendente" && p.dataPermuta >= aPartirDe) cont.set(p.dataPermuta, (cont.get(p.dataPermuta) ?? 0) + 1);
-    if (p.ladoRetorno?.estado === "pendente" && p.dataRetorno >= aPartirDe) cont.set(p.dataRetorno, (cont.get(p.dataRetorno) ?? 0) + 1);
+  const rows: any[] = soDoMilitar
+    ? await prisma.$queryRawUnsafe(
+        `SELECT dados FROM permuta_formulario WHERE (data_permuta >= $1 OR data_retorno >= $1) AND strpos(dados, $2) > 0`,
+        aPartirDe, JSON.stringify(soDoMilitar))
+    : await prisma.$queryRawUnsafe(
+        `SELECT dados FROM permuta_formulario WHERE data_permuta >= $1 OR data_retorno >= $1`, aPartirDe);
+  return parse(rows);
+}
+
+/* Os lados de hoje em diante, pendentes ou aprovados: a tela usa para o atalho
+   dos dias com pendência, para conferir se as aprovadas estão mesmo na folha
+   e para avisar de serviço em dias seguidos. */
+export async function ladosFuturos(aPartirDe: string): Promise<LadoFuturo[]> {
+  const out: LadoFuturo[] = [];
+  for (const p of await futuras(aPartirDe)) {
+    const dispensa = ehDispensa(p);
+    const por = (lado: "permuta" | "retorno", l: LadoPermuta | null, data: string, titularId: string, substitutoId: string) => {
+      if (!l || data < aPartirDe || (l.estado !== "pendente" && l.estado !== "aprovada")) return;
+      out.push({ id: p.id, lado, estado: l.estado, data, titularId, substitutoId, dispensa, semAviso: !!l.semAviso });
+    };
+    por("permuta", p.ladoPermuta, p.dataPermuta, p.solicitanteId, p.solicitadoId);
+    por("retorno", p.ladoRetorno, p.dataRetorno, p.solicitadoId, p.solicitanteId);
   }
-  return Array.from(cont.entries()).map(([data, n]) => ({ data, n })).sort((a, b) => a.data.localeCompare(b.data));
+  return out;
+}
+
+/* ---------------- sininho ---------------- */
+
+export type AvisoPermuta = { id: string; texto: string; em: string; data: string };
+const DECIDIDOS = ["aprovada", "recusada", "cancelada"];
+
+/* Para o P/1: pedido novo ainda sem decisão. Decidiu, sai do sino. O retorno
+   de uma permuta já aprovada só volta a lembrar na véspera e no dia. */
+export async function pedidosParaOSino(): Promise<AvisoPermuta[]> {
+  const hoje = hojeISO();
+  const amanha = new Date(Date.parse(hoje + "T12:00:00Z") + 86_400_000).toISOString().slice(0, 10);
+  const out: AvisoPermuta[] = [];
+  for (const p of await futuras(hoje)) {
+    const pend = (l: LadoPermuta | null, d: string) => l?.estado === "pendente" && d >= hoje;
+    const quem = p.solicitanteTexto || "Um policial";
+    const decidida = DECIDIDOS.includes(p.ladoPermuta?.estado || "");
+    if (!decidida && pend(p.ladoPermuta, p.dataPermuta)) {
+      out.push({
+        id: `pfp:${p.id}`, em: p.recebidoEm, data: p.dataPermuta,
+        texto: ehDispensa(p)
+          ? `${quem}: dispensa do serviço em ${dataBRCurta(p.dataPermuta)}. Aguarda a sua aprovação.`
+          : `Permuta do formulário: ${quem}${p.solicitadoTexto ? ` com ${p.solicitadoTexto}` : ""}, dia ${dataBRCurta(p.dataPermuta)}. Aguarda a sua aprovação.`,
+      });
+    } else if (pend(p.ladoRetorno, p.dataRetorno) && !["recusada", "cancelada"].includes(p.ladoPermuta?.estado || "")
+               && (!decidida || p.dataRetorno <= amanha)) {
+      out.push({
+        id: `pfr:${p.id}`, em: p.recebidoEm, data: p.dataRetorno,
+        texto: `Retorno de permuta em ${dataBRCurta(p.dataRetorno)}: ${quem} tira o serviço de ${p.solicitadoTexto || "outro policial"}. Aguarda a sua aprovação.`,
+      });
+    }
+  }
+  return out;
+}
+
+/* Para o policial: a decisão do pedido dele (some depois de vista, e no fim
+   do dia do serviço). */
+export async function decisoesParaOSino(militarId: string): Promise<AvisoPermuta[]> {
+  if (!militarId) return [];
+  const hoje = hojeISO();
+  const limite = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const out: AvisoPermuta[] = [];
+  for (const p of await futuras(hoje, militarId)) {
+    if (p.solicitanteId !== militarId && p.solicitadoId !== militarId) continue;
+    const ver = (lado: "permuta" | "retorno", l: LadoPermuta | null, data: string, titularId: string) => {
+      if (!l?.em || l.em < limite || data < hoje || !DECIDIDOS.includes(l.estado) || l.vistos?.includes(militarId)) return;
+      const dia = dataBRCurta(data);
+      const disp = ehDispensa(p);
+      const que = disp ? `Sua dispensa do dia ${dia}` : lado === "retorno" ? `O retorno da sua permuta, dia ${dia},` : `Sua permuta do dia ${dia}`;
+      const fim = l.estado !== "aprovada" ? "" : disp || titularId === militarId ? " Você está fora do serviço nesse dia." : " Você tira o serviço nesse dia.";
+      const res = l.estado === "aprovada" ? "foi APROVAD" : l.estado === "recusada" ? "foi RECUSAD" : "foi CANCELAD";
+      out.push({
+        id: `pfd:${l.estado}:${p.id}:${lado}:${l.em}`, em: l.em, data,
+        texto: `${que} ${res}${lado === "retorno" && !disp ? "O" : "A"}.${fim}${l.estado === "aprovada" ? "" : " Procure o P/1."}`,
+      });
+    };
+    ver("permuta", p.ladoPermuta, p.dataPermuta, p.solicitanteId);
+    ver("retorno", p.ladoRetorno, p.dataRetorno, p.solicitadoId);
+  }
+  return out;
+}
+
+export async function marcarDecisaoVista(id: string, lado: "permuta" | "retorno", militarId: string): Promise<void> {
+  const p = await obter(id);
+  if (!p || !militarId || (p.solicitanteId !== militarId && p.solicitadoId !== militarId)) return;
+  const l = lado === "permuta" ? p.ladoPermuta : p.ladoRetorno;
+  if (!l || l.vistos?.includes(militarId)) return;
+  l.vistos = [...(l.vistos ?? []), militarId];
+  await gravar(p);
+}
+
+/* "Não avisar mais" da permuta aprovada que o escalante tirou da folha de propósito. */
+export async function ignorarForaDaFolha(id: string, lado: "permuta" | "retorno"): Promise<PermutaFormulario | null> {
+  const p = await obter(id);
+  const l = lado === "permuta" ? p?.ladoPermuta : p?.ladoRetorno;
+  if (!p || !l || l.estado !== "aprovada") return null;
+  l.semAviso = true;
+  await gravar(p);
+  return p;
 }
 
 export async function contagem(): Promise<{ total: number; pendentes: number; conferir: number; ultimo: string | null }> {
@@ -164,7 +258,7 @@ export async function contagem(): Promise<{ total: number; pendentes: number; co
   for (const p of lista) {
     if (p.ladoPermuta?.estado === "pendente" || p.ladoRetorno?.estado === "pendente") {
       pendentes++;
-      if (!p.solicitanteId || !p.solicitadoId) conferir++;
+      if (!p.solicitanteId || (!p.solicitadoId && !ehDispensa(p))) conferir++;
     }
     if (!ultimo || p.recebidoEm > ultimo) ultimo = p.recebidoEm;
   }
@@ -219,7 +313,12 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
   const hoje = hojeISO();
 
   // lê as linhas válidas
-  const lidas = linhas.map((o) => ({ o, l: lerLinhaPlanilha(o) }))
+  const lidas = linhas.map((o) => {
+    const l = lerLinhaPlanilha(o);
+    // dispensa: às vezes a data só vem na coluna do retorno — não há retorno, é o dia
+    if (ehDispensa({ solicitadoTexto: l.solicitado }) && !l.dataPermuta) { l.dataPermuta = l.dataRetorno; l.dataRetorno = ""; }
+    return { o, l };
+  })
     .filter(({ l }) => {
       /* Os nomes podem vir em branco — o solicitado nas "Solicitação da FT",
          e às vezes os dois, quando a planilha só é completada depois. Com a
@@ -262,8 +361,8 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
        aprovada), em vez de criar outra. */
     if (x.linha && idArquivoDrive(x.l.pdf)) {
       const mesmas = parse(await prisma.$queryRawUnsafe(
-        `SELECT dados FROM permuta_formulario WHERE aba = $1 AND linha = $2`, aba, x.linha))
-        .filter((a) => a.pdf === x.l.pdf && a.dataPermuta === x.l.dataPermuta);
+        `SELECT dados FROM permuta_formulario WHERE aba = $1 AND data_permuta = $2`, aba, x.l.dataPermuta))
+        .filter((a) => a.pdf === x.l.pdf && a.ladoPermuta?.estado !== "substituida");
       if (mesmas.length) {
         const a = mesmas[0];
         let mudou = false;
@@ -282,6 +381,7 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
         completar("solicitante", x.l.solicitante);
         completar("solicitado", x.l.solicitado);
         if (x.l.dataRetorno && !a.dataRetorno) { a.dataRetorno = x.l.dataRetorno; a.ladoRetorno = ladoNovo(x.l.dataRetorno, hoje); mudou = true; }
+        if (a.linha !== x.linha) { a.linha = x.linha; mudou = true; }
         if (mudou) { await gravar(a); res.atualizadas++; }
         pedirPdf(a);
         continue;
@@ -295,6 +395,8 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
         aba, x.linha));
       for (const a of antigas) {
         if (a.id === x.id) continue;
+        // outro PDF = outro pedido (a linha só mudou de lugar): não é edição
+        if (idArquivoDrive(a.pdf) && idArquivoDrive(x.l.pdf) && idArquivoDrive(a.pdf) !== idArquivoDrive(x.l.pdf)) continue;
         const intocada = (l: LadoPermuta | null) => !l || l.estado === "pendente" || l.estado === "historico";
         if (intocada(a.ladoPermuta) && intocada(a.ladoRetorno)) {
           if (a.ladoPermuta) a.ladoPermuta = { estado: "substituida" };
@@ -332,7 +434,7 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
       ste.aviso && `solicitante: ${ste.aviso}`,
       sdo.aviso && `solicitado: ${sdo.aviso}`,
     ].filter(Boolean) as string[];
-    if (!p.solicitanteId || !p.solicitadoId) res.conferir++;
+    if (!p.solicitanteId || (!p.solicitadoId && !ehDispensa(p))) res.conferir++;
     await gravar(p);
     res.novas++;
     pedirPdf(p);

@@ -10,9 +10,9 @@ import { padronizarBrasao } from "@/lib/imagem";
 import { usePulso, avisarMudanca } from "@/lib/sincronia";
 import CarimboSigep from "@/components/CarimboSigep";
 import { compararAntiguidade } from "@/lib/antiguidade";
-import { incluiComReducao, podeNoDia, rotuloDias, ROTEM_HORARIOS_PADRAO, horariosRotemDoDia, extrasDoDia, proximosDoGiro, rotuloGiro, serveNoGiro, ehJms, jmsDoDia, textoJms, type GiroSemanal } from "@/lib/escalaMotor";
+import { incluiComReducao, podeNoDia, rotuloDias, ROTEM_HORARIOS_PADRAO, horariosRotemDoDia, extrasDoDia, proximosDoGiro, rotuloGiro, serveNoGiro, ehJms, jmsDoDia, textoJms, assignDia, type GiroSemanal } from "@/lib/escalaMotor";
 import { avisar, confirmar } from "@/components/Avisos";
-import { PermutaFormulario, dataBRCurta, linkSeguro } from "@/lib/permutaFormularioComum";
+import { LadoFuturo, PermutaFormulario, dataBRCurta, ehDispensa, linkSeguro } from "@/lib/permutaFormularioComum";
 
 /* =========================================================================
    SIGEP-18BPM  ·  MODULO DE ESCALAS  (Escala de Servico diaria)  ·  v2 UX
@@ -1313,7 +1313,12 @@ function acharVagaDoTitular(dia: Escala, titularId: string, idDe: (n: string) =>
   return null;
 }
 
-function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setData }: {
+const ORIGEM_DISPENSA = "dispensa do formulário";
+const proximoISO = (iso: string, passo: 1 | -1): string => {
+  const d = parseISO(iso); d.setDate(d.getDate() + passo); return toISO(d);
+};
+
+function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setData, escalas, cad, dispensar }: {
   data: string;
   e: Escala;
   editE: (fn: (d: Escala) => void) => void;
@@ -1321,9 +1326,12 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
   efMap: Record<string, Militar>;
   idDe: (n: string) => string;
   setData: (d: string) => void;
+  escalas: Record<string, Escala>;
+  cad: Cadastro;                                            // já com férias/licenças do plano
+  dispensar: (militar: string, dia: string, ligar: boolean) => void;
 }) {
   const [lista, setLista] = useState<PermutaFormulario[]>([]);
-  const [dias, setDias] = useState<{ data: string; n: number }[]>([]);
+  const [lados, setLados] = useState<LadoFuturo[]>([]);        // pendentes e aprovados, de hoje em diante
   const [visivel, setVisivel] = useState(false);
   const [ocupado, setOcupado] = useState("");
   const [verDecididas, setVerDecididas] = useState(false);
@@ -1339,7 +1347,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
       const j = await r.json();
       if (n !== pedido.current) return;
       setLista(Array.isArray(j.permutas) ? j.permutas : []);
-      setDias(Array.isArray(j.dias) ? j.dias : []);
+      setLados(Array.isArray(j.lados) ? j.lados : []);
       setVisivel(true);
     } catch { /* sem rede: tenta de novo no próximo ciclo */ }
   }, [data]);
@@ -1361,10 +1369,58 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
       itens.push({ p, lado: "retorno", titularId: p.solicitadoId, substitutoId: p.solicitanteId, estado: p.ladoRetorno.estado });
   }
   const pendentes = itens.filter((x) => x.estado === "pendente");
-  const decididas = itens.filter((x) => x.estado === "aprovada" || x.estado === "recusada");
-  const outrosDias = dias.filter((d) => d.data !== data);
+  const decididas = itens.filter((x) => x.estado === "aprovada" || x.estado === "recusada" || x.estado === "cancelada");
+  const outrosDias = (() => {
+    const n = new Map<string, number>();
+    for (const l of lados) if (l.estado === "pendente" && l.data !== data) n.set(l.data, (n.get(l.data) ?? 0) + 1);
+    return Array.from(n, ([d, q]) => ({ data: d, n: q })).sort((a, b) => a.data.localeCompare(b.data));
+  })();
 
-  if (!visivel || (itens.length === 0 && outrosDias.length === 0)) return null;
+  const serveNoDia = (dia: any, id: string): boolean =>
+    CAMPOS_SLOT_PERMUTA.some((c) => asSlots(dia?.[c]).some((sl) => { const n = quemServe(sl); return !!n && idDe(n) === id; }));
+
+  /* APROVADA, MAS FORA DA FOLHA: "Gerar escala", o × da vaga ou outra tela
+     podem ter tirado a permuta da folha depois de aprovada. */
+  const foraDaFolha = (l: LadoFuturo): boolean => {
+    if (l.estado !== "aprovada" || l.semAviso || !l.titularId || !efMap[l.titularId]) return false;
+    const dia = l.data === data ? e : escalas[l.data];
+    if (l.dispensa) return !!dia && serveNoDia(dia, l.titularId);
+    if (!l.substitutoId) return false;
+    return !dia || !serveNoDia(dia, l.substitutoId);
+  };
+  const carregou = efetivo.length > 0 && Object.keys(escalas).length > 0;
+  const fora = carregou ? lados.filter(foraDaFolha) : [];
+  const foraAqui = fora.filter((l) => l.data === data);
+  const foraOutros = Array.from(new Set(fora.filter((l) => l.data !== data).map((l) => l.data))).sort();
+
+  if (!visivel || (itens.length === 0 && outrosDias.length === 0 && fora.length === 0)) return null;
+
+  /* O que o escalante precisa saber ANTES de aprovar este substituto. */
+  const alertasDoSubstituto = (id: string): string[] => {
+    if (!id || !efMap[id]) return [];
+    const out: string[] = [];
+    const af = afastamentoDe(id, data, cad.afastamentos);
+    if (af) out.push(`está AFASTADO em ${brCurto(data)} (${af.rotulo || TIPOS_AFASTAMENTO.find((t) => t.v === af.tipo)?.t || "afastamento"}${af.fim < "2099" ? `, até ${brCurto(af.fim)}` : ""})`);
+    // dias seguidos: o que já está na escala/quadro + os pedidos ainda não decididos
+    const noDia = (iso: string): "" | "sim" | "pedido" => {
+      if (Object.values(assignDia(iso, cad as any, escalas, idDe)).some((ids) => ids.includes(id)) && !afastado(id, iso, cad.afastamentos)) return "sim";
+      return lados.some((l) => l.data === iso && l.substitutoId === id && !l.dispensa) ? "pedido" : "";
+    };
+    const seguidos: string[] = [];
+    for (const passo of [-1, 1] as const) {
+      let iso = proximoISO(data, passo);
+      for (let i = 0; i < 6; i++) {
+        const v = noDia(iso);
+        if (!v) break;
+        const txt = brCurto(iso).slice(0, 5) + (v === "pedido" ? " (pedido)" : "");
+        if (passo === -1) seguidos.unshift(txt); else seguidos.push(txt);
+        iso = proximoISO(iso, passo);
+      }
+      if (passo === -1) seguidos.push(brCurto(data).slice(0, 5));
+    }
+    if (seguidos.length > 1) out.push(`ficaria com ${seguidos.length} serviços em DIAS SEGUIDOS: ${seguidos.join(", ")}`);
+    return out;
+  };
 
   const patch = async (corpo: any): Promise<boolean> => {
     try {
@@ -1379,37 +1435,63 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
     }
   };
 
+  /* Põe o substituto na vaga do titular. false = o escalante desistiu. */
+  const lancar = async (titularId: string, substitutoId: string, seNaoTemVaga: string): Promise<boolean> => {
+    const vaga = acharVagaDoTitular(e, titularId, idDe);
+    const nomeSub = nomeDe(substitutoId, "");
+    if (!vaga) return confirmar(`${nomeDe(titularId, "O titular")} não está escalado em ${brCurto(data)}.\n\n${seNaoTemVaga}`);
+    const atual = semTags(vaga.slot.permuta || "").trim();
+    if (atual && idDe(atual) === substitutoId) return true;
+    if (atual && !await confirmar(`A vaga de ${nomeDe(titularId, "")} já tem permuta (${atual}).\n\nTrocar por ${nomeSub}?`)) return false;
+    editE((d) => {
+      const v = acharVagaDoTitular(d, titularId, idDe);
+      if (v) { v.slot.permuta = nomeSub; v.slot.status = "aprovada"; }
+    });
+    return true;
+  };
+
   const aprovar = async (x: ItemPF) => {
-    const sub = efMap[x.substitutoId];
-    if (!sub || !x.titularId) { avisar("Identifique primeiro o solicitante e o solicitado."); return; }
-    const vaga = acharVagaDoTitular(e, x.titularId, idDe);
-    const nomeSub = fmtMilitar(sub);
-    if (!vaga) {
-      if (!await confirmar(`${nomeDe(x.titularId, "O titular")} não está escalado em ${brCurto(data)}.\n\nAprovar assim mesmo? A permuta NÃO entra sozinha na folha — lance à mão na vaga certa.`)) return;
-    } else if (vaga.slot.permuta && semTags(vaga.slot.permuta).trim()) {
-      const jaE = idDe(semTags(vaga.slot.permuta).trim()) === x.substitutoId;
-      if (!jaE && !await confirmar(`A vaga de ${nomeDe(x.titularId, "")} já tem permuta (${semTags(vaga.slot.permuta)}).\n\nTrocar por ${nomeSub}?`)) return;
-      if (!jaE) editE((d) => {
-        const v = acharVagaDoTitular(d, x.titularId, idDe);
-        if (v) { v.slot.permuta = nomeSub; v.slot.status = "aprovada"; }
-      });
+    if (ehDispensa(x.p)) {
+      if (!x.titularId) { avisar("Identifique primeiro o policial dispensado."); return; }
+      if (!await confirmar(`Aprovar a DISPENSA de ${nomeDe(x.titularId, "")} em ${brCurto(data)}?\n\nEle sai da escala só nesse dia e a vaga fica aberta para você cobrir.`)) return;
+      dispensar(x.titularId, data, true);
     } else {
-      editE((d) => {
-        const v = acharVagaDoTitular(d, x.titularId, idDe);
-        if (v) { v.slot.permuta = nomeSub; v.slot.status = "aprovada"; }
-      });
+      if (!efMap[x.substitutoId] || !x.titularId) { avisar("Identifique primeiro o solicitante e o solicitado."); return; }
+      const alertas = alertasDoSubstituto(x.substitutoId);
+      if (jaServeNoDia(x.substitutoId)) {
+        const v = acharVagaDoTitular(e, x.titularId, idDe);
+        if (idDe(semTags(v?.slot.permuta || "").trim()) !== x.substitutoId) alertas.push(`já está escalado em ${brCurto(data)}`);
+      }
+      if (alertas.length && !await confirmar(`⚠️ ${nomeDe(x.substitutoId, "")}:\n\n${alertas.map((t) => "• " + t).join("\n")}\n\nAprovar mesmo assim?`)) return;
+      if (!await lancar(x.titularId, x.substitutoId, "Aprovar assim mesmo? A permuta NÃO entra sozinha na folha — lance à mão na vaga certa.")) return;
     }
     setOcupado(x.p.id + x.lado);
     if (await patch({ id: x.p.id, acao: "decidir", lado: x.lado, estado: "aprovada" })) await carregar();
     setOcupado("");
   };
 
+  const relancar = async (l: LadoFuturo) => {
+    if (l.dispensa) { dispensar(l.titularId, l.data, true); return; }
+    await lancar(l.titularId, l.substitutoId, "Não há vaga dele para lançar. Lance à mão na vaga certa, ou cancele a permuta.").catch(() => false);
+  };
+  const cancelar = async (l: LadoFuturo) => {
+    if (!await confirmar(`Cancelar a ${l.dispensa ? "dispensa" : "permuta"} de ${nomeDe(l.titularId, "")} em ${brCurto(l.data)}?\n\nOs policiais são avisados no sino.`, { perigo: true, rotuloOk: "Cancelar a permuta" })) return;
+    if (l.dispensa) dispensar(l.titularId, l.data, false);
+    if (await patch({ id: l.id, acao: "decidir", lado: l.lado, estado: "cancelada" })) await carregar();
+  };
+  const naoAvisar = async (l: LadoFuturo) => {
+    if (await patch({ id: l.id, acao: "ignorar-folha", lado: l.lado })) await carregar();
+  };
+
   const decidir = async (x: ItemPF, estado: "recusada" | "pendente") => {
     if (estado === "recusada" && !await confirmar("Recusar esta permuta? Ela sai da fila e não entra na escala.")) return;
     setOcupado(x.p.id + x.lado);
     if (await patch({ id: x.p.id, acao: "decidir", lado: x.lado, estado })) {
+      const disp = ehDispensa(x.p);
+      if (disp && estado === "pendente" && x.estado === "aprovada") dispensar(x.titularId, data, false);
       await carregar();
-      if (estado === "pendente") avisar("Voltou para pendente. Se ela já estava na folha, o nome continua lá — tire pelo × da vaga, se for o caso.", "info");
+      if (disp && estado === "pendente") avisar("Voltou para pendente. O policial volta a ser escalado neste dia.", "info");
+      else if (estado === "pendente") avisar("Voltou para pendente. Se ela já estava na folha, o nome continua lá — tire pelo × da vaga, se for o caso.", "info");
     }
     setOcupado("");
   };
@@ -1419,17 +1501,12 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
   };
 
   // o substituto já serve em alguma vaga do dia (como titular ou permuta)?
-  const jaServeNoDia = (id: string): boolean => {
-    for (const campo of CAMPOS_SLOT_PERMUTA) {
-      for (const sl of asSlots((e as any)[campo])) {
-        const n = quemServe(sl);
-        if (n && idDe(n) === id) return true;
-      }
-    }
-    return false;
-  };
+  const jaServeNoDia = (id: string): boolean => serveNoDia(e, id);
 
   const situacaoVaga = (x: ItemPF): { txt: string; cor: string } => {
+    if (ehDispensa(x.p)) return !x.titularId ? { txt: "identifique o policial", cor: "#fbbf24" }
+      : jaServeNoDia(x.titularId) ? { txt: "aprovar tira ele da folha deste dia", cor: "#93c5fd" }
+      : { txt: "não está escalado neste dia", cor: "#94A3B8" };
     if (!x.titularId || !x.substitutoId) return { txt: "identifique os militares", cor: "#fbbf24" };
     const v = acharVagaDoTitular(e, x.titularId, idDe);
     if (!v) return { txt: "titular não está escalado neste dia", cor: "#fca5a5" };
@@ -1484,23 +1561,31 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
     const sit = situacaoVaga(x);
     const titularTxt = x.lado === "permuta" ? p.solicitanteTexto : p.solicitadoTexto;
     const subTxt = x.lado === "permuta" ? p.solicitadoTexto : p.solicitanteTexto;
+    const dispensa = ehDispensa(p);
+    const alertas = decidida || dispensa ? [] : alertasDoSubstituto(x.substitutoId);
     return (
       <div key={p.id + x.lado} style={{ ...card, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
         <div style={{ flex: "1 1 320px", minWidth: 0, fontSize: 13, color: "#cdd9ea", lineHeight: 1.5 }}>
           <div>
-            {militarPF(x.substitutoId, subTxt, p, x.lado === "permuta" ? "solicitado" : "solicitante")}
-            {" "}tira o serviço de{" "}
-            {militarPF(x.titularId, titularTxt, p, x.lado === "permuta" ? "solicitante" : "solicitado")}
+            {dispensa ? <>
+              {militarPF(x.titularId, titularTxt, p, "solicitante")}
+              {" "}— <b style={{ color: "#c4b5fd" }}>DISPENSA DO SERVIÇO</b>
+            </> : <>
+              {militarPF(x.substitutoId, subTxt, p, x.lado === "permuta" ? "solicitado" : "solicitante")}
+              {" "}tira o serviço de{" "}
+              {militarPF(x.titularId, titularTxt, p, x.lado === "permuta" ? "solicitante" : "solicitado")}
+            </>}
           </div>
           <div style={{ fontSize: 11.5, color: "#94A3B8" }}>
-            {p.tipo === "substituicao" ? "Substituição de serviço (sem retorno)" : x.lado === "permuta" ? "Dia da permuta" : "Dia do retorno"}{p.servico ? ` · ${p.servico}` : ""} · {p.tipo === "substituicao" ? "dia" : "permuta"} {dataBRCurta(p.dataPermuta)}
-            {p.dataRetorno ? ` · retorno ${dataBRCurta(p.dataRetorno)}` : p.tipo === "substituicao" ? "" : " · sem retorno informado"}
+            {dispensa ? p.solicitadoTexto.toLowerCase() : p.tipo === "substituicao" ? "Substituição de serviço (sem retorno)" : x.lado === "permuta" ? "Dia da permuta" : "Dia do retorno"}{p.servico ? ` · ${p.servico}` : ""} · {dispensa || p.tipo === "substituicao" ? "dia" : "permuta"} {dataBRCurta(p.dataPermuta)}
+            {p.dataRetorno ? ` · retorno ${dataBRCurta(p.dataRetorno)}` : dispensa || p.tipo === "substituicao" ? "" : " · sem retorno informado"}
             {p.motivo && <> · <span title={p.motivo}>motivo: {p.motivo.length > 40 ? p.motivo.slice(0, 40) + "…" : p.motivo}</span></>}
             {pdf && <> · <a href={pdf} target="_blank" rel="noopener noreferrer" style={{ color: "#D4AF37" }}>PDF assinado</a></>}
             {!decidida && <> · <span style={{ color: sit.cor }}>{sit.txt}</span></>}
+            {alertas.map((t) => <div key={t} style={{ color: "#fca5a5" }}>⚠ {nomeDe(x.substitutoId, "")} {t}</div>)}
             {p.avisos && p.avisos.length > 0 && <div style={{ color: "#fbbf24" }}>⚠ {p.avisos.join(" · ")}</div>}
             {seloPdf(p)}
-            {decidida && <> · <span style={{ color: x.estado === "aprovada" ? "#86efac" : "#fca5a5" }}>{x.estado === "aprovada" ? "aprovada" : "recusada"}</span></>}
+            {decidida && <> · <span style={{ color: x.estado === "aprovada" ? "#86efac" : "#fca5a5" }}>{x.estado}</span></>}
           </div>
         </div>
         <div style={{ display: "flex", gap: 6 }}>
@@ -1537,6 +1622,26 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
           </span>
         )}
       </div>
+      {foraOutros.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: 12, color: "#fca5a5", margin: "0 0 8px" }}>
+          ⚠ Aprovadas que não estão na folha em outros dias:
+          {foraOutros.map((d) => <button key={d} onClick={() => setData(d)} style={{ ...btn("#ef4444"), padding: "1px 7px", fontSize: 11 }}>{brCurto(d)}</button>)}
+        </div>
+      )}
+      {foraAqui.map((l) => (
+        <div key={"fora" + l.id + l.lado} role="alert" style={{ ...card, borderColor: "#ef4444", background: "#2a0f10", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 8, fontSize: 13, color: "#fecaca" }}>
+          <span style={{ flex: "1 1 300px" }}>
+            {l.dispensa
+              ? <>⚠ Dispensa <b>aprovada</b>, mas <b>{nomeDe(l.titularId, "")}</b> continua na folha.</>
+              : <>⚠ Permuta <b>aprovada</b>, mas <b>fora da folha</b>: {nomeDe(l.substitutoId, "")} no lugar de {nomeDe(l.titularId, "")}.</>}
+          </span>
+          <span style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {!l.dispensa && <button style={btn("#22c55e")} onClick={() => relancar(l)}>↻ Lançar de novo</button>}
+            <button style={btn("#ef4444")} onClick={() => cancelar(l)} title="A permuta não vale mais; os policiais são avisados">Cancelar {l.dispensa ? "dispensa" : "permuta"}</button>
+            <button style={btn("#94A3B8")} onClick={() => naoAvisar(l)} title="Já resolvi à mão">Não avisar mais</button>
+          </span>
+        </div>
+      ))}
       <div style={{ display: "grid", gap: 8 }}>
         {pendentes.map((x) => linhaPF(x))}
       </div>
@@ -2920,11 +3025,49 @@ export default function EscalaClient() {
     });
   };
 
-  const gerarAutomatica = () => setEscalas((prev) => {
-    const nova = novaEscala(data, cadEff, nomeDe);
-    nova.expediente = ajustaExpediente(nova.expediente, data).exp;
-    return { ...prev, [data]: nova };
+  const gerarAutomatica = async () => {
+    const permutas = CAMPOS_SLOT_PERMUTA.flatMap((c) => asSlots((e as any)[c]))
+      .filter((sl) => semTags(sl?.permuta || "").trim())
+      .map((sl) => `${semTags(sl.permuta || "").trim()} no lugar de ${semTags(sl.titular || "").trim()}`);
+    if (escalas[data] && permutas.length && !await confirmar(
+      `Esta folha tem ${permutas.length} permuta${permutas.length > 1 ? "s" : ""}:\n\n${permutas.map((t) => "• " + t).join("\n")}\n\nGerar a escala de novo tira ${permutas.length > 1 ? "essas permutas" : "essa permuta"} da folha. Gerar mesmo assim?`,
+      { rotuloOk: "Gerar de novo", perigo: true })) return;
+    setEscalas((prev) => {
+      const nova = novaEscala(data, cadEff, nomeDe);
+      nova.expediente = ajustaExpediente(nova.expediente, data).exp;
+      return { ...prev, [data]: nova };
+    });
+  };
+
+  /* DISPENSA aprovada (apreensão de arma): vira um afastamento de UM dia — o
+     mesmo caminho das férias: o militar sai da folha e o quadro o pula. */
+  const dispensarNoDia = (militar: string, dia: string, ligar: boolean) => setCad((c) => {
+    const resto = (c.afastamentos || []).filter((a) => !(a.militar === militar && a.origem === ORIGEM_DISPENSA && a.inicio === dia));
+    return { ...c, afastamentos: ligar ? [...resto, { militar, tipo: "outro", inicio: dia, fim: dia, rotulo: "Dispensa do serviço", sigla: "DISP", origem: ORIGEM_DISPENSA }] : resto };
   });
+
+  /* A FOLHA MUDOU DEPOIS DE PUBLICADA? A tropa vê a versão publicada; permuta
+     aprovada depois só aparece para ela quando a escala é publicada de novo. */
+  const [publicada, setPublicada] = useState<{ data: string; em: string; escala: any } | null>(null);
+  const verPublicada = useCallback(async (dia: string) => {
+    if (dia < toISO(new Date())) { setPublicada(null); return; }
+    try {
+      const r = await fetch(`/api/publicacoes?vigente=${dia}`, { cache: "no-store" });
+      const v = r.ok ? (await r.json()).vigente : null;
+      setPublicada(v?.escala ? { data: dia, em: v.publicadoEm || "", escala: v.escala } : null);
+    } catch { setPublicada(null); }
+  }, []);
+  useEffect(() => { verPublicada(data); }, [data, verPublicada]);
+  const mudouDepoisDePublicar = useMemo(() => {
+    if (!publicada || publicada.data !== data || !efetivo.length || !escalas[data]) return [] as string[];
+    const de = (dia: any) => CAMPOS_SLOT_PERMUTA.flatMap((c) => asSlots(dia?.[c]).map(quemServe).filter(Boolean).map((n) => `${c}|${idDe(n)}`));
+    const antes = de(publicada.escala), agora = de(e);
+    const nome = (k: string) => { const id = k.slice(k.indexOf("|") + 1); return efMap[id] ? fmtMilitar(efMap[id]) : id; };
+    return [
+      ...agora.filter((k) => !antes.includes(k)).map((k) => `entrou ${nome(k)}`),
+      ...antes.filter((k) => !agora.includes(k)).map((k) => `saiu ${nome(k)}`),
+    ];
+  }, [publicada, data, e, escalas, idDe, efMap, efetivo.length]);
 
   // Monta a escala da JOE (print 4) a partir dos aprovados do JOE selecionado.
   const montarDaJoe = (joeId: string) => {
@@ -3012,7 +3155,7 @@ export default function EscalaClient() {
     const nomes: string[] = [];
     const checa = (sl?: Slot) => {
       if (!sl) return;
-      const n = semTags(sl.titular || "");
+      const n = quemServe(sl);   // com permuta, quem importa é o substituto
       if (!n) return;
       const id = idDe(n); // resolve o nome da folha para ID, se possivel
       if (afastado(id, data, cadEff.afastamentos) && !nomes.includes(n)) nomes.push(n);
@@ -3162,6 +3305,7 @@ export default function EscalaClient() {
       });
       if (!r.ok) throw new Error("HTTP " + r.status);
       avisar("Escala publicada no arquivo. ✅  Veja em Escalas → Publicações.");
+      verPublicada(data);
     } catch {
       avisar("Não foi possível publicar a escala.");
     }
@@ -3289,6 +3433,14 @@ export default function EscalaClient() {
         </div>
       )}
 
+      {mudouDepoisDePublicar.length > 0 && (
+        <div className="no-print falta-quadro" role="status">
+          <b>⚠ A folha mudou depois de publicada{publicada?.em ? ` (${new Date(publicada.em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })})` : ""}. A tropa ainda vê a versão antiga.</b>
+          <span className="fq-ajuda">Mudou: {mudouDepoisDePublicar.join(" · ")}</span>
+          <div className="fq-linha"><span className="fq-btns"><button onClick={publicar}>📢 Publicar de novo</button></span></div>
+        </div>
+      )}
+
       {/* Aviso de carga/gravação. Fica no topo, em vermelho e sem sumir
           sozinho: se a tela não é a escala de verdade, o P/1 precisa saber
           ANTES de imprimir ou de editar em cima. */}
@@ -3321,7 +3473,8 @@ export default function EscalaClient() {
       )}
 
       {aba === "dia" && (
-        <PermutasFormularioPainel data={data} e={e} editE={editE} efetivo={efetivo} efMap={efMap} idDe={idDe} setData={setData} />
+        <PermutasFormularioPainel data={data} e={e} editE={editE} efetivo={efetivo} efMap={efMap} idDe={idDe} setData={setData}
+          escalas={escalas} cad={cadEff} dispensar={dispensarNoDia} />
       )}
 
       {/* ---- Abas ---- */}
