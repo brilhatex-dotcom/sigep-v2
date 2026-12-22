@@ -312,6 +312,7 @@ export default function AppShell({
   const [meuLivro, setMeuLivro] = useState(false);
   const [meuDisc, setMeuDisc] = useState(false);
   const [meusAutos, setMeusAutos] = useState(false);
+  const [euPronto, setEuPronto] = useState(false);   // já sabemos o que esta pessoa acessa
   useEffect(() => {
     let vivo = true;
     const aplicar = (d: DadosEu) => {
@@ -324,6 +325,7 @@ export default function AppShell({
       setMeuLivro(!!d.livroGraduado);
       setMeuDisc(!!d.disciplinar);
       setMeusAutos(!!d.meusAutos);
+      setEuPronto(true);
     };
     // Já buscado nesta aba (lib/euCache): mostra na hora, sem ir ao servidor
     // a cada tela; só busca de novo quando a cópia vence.
@@ -559,8 +561,8 @@ export default function AppShell({
             <SinoNotificacoes />
             {/* "falta você neste requerimento" — uma vez por login */}
             <AvisoAoEntrar nome={(nomeExibir || "").replace(/\.$/, "")} />
-            {/* vídeo de novidades e Feliz Natal: dia sim, dia não, até 31/12/2026 */}
-            <VideoNovidades usuario={userName} />
+            {/* vídeo de novidades e Feliz Natal: a cada login, até 31/12/2026 */}
+            <VideoNovidades completo={euPronto ? meuDisc : null} />
 
             <div className="hidden items-center gap-3 border-l border-white/10 pl-4 sm:flex">
               <div className="text-right leading-tight">
