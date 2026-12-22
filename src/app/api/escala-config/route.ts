@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { chaveEscopada } from "@/lib/escalaEscopo";
-import { lerConfig, guardarAnterior, gravarConfig, objetoDe, quantosNoCadastro } from "@/lib/escalaGuarda";
+import { lerConfig, guardarAnterior, gravarConfig, gravarSeVersao, objetoDe, quantosNoCadastro } from "@/lib/escalaGuarda";
 import {
   assinaturaDoValor, assinaturas, cabecalhosVersao, respostaNaoMudou, versaoQueONavegadorTem,
 } from "@/lib/escalaVersao";
@@ -91,8 +91,18 @@ export async function POST(req: Request) {
   try {
     if (nDepois < nAntes) await guardarAnterior(ctx.chave, lida.valor);
     // grava sem devolver a linha (ver escalaGuarda: o upsert trazia tudo de volta)
-    await gravarConfig(ctx.chave, JSON.stringify(b.cad), "Equipes/afastamentos do motor da Escala de Servico");
-    return NextResponse.json({ ok: true });
+    const texto = JSON.stringify(b.cad);
+    const descricao = "Equipes/afastamentos do motor da Escala de Servico";
+    /* A tela diz de qual versão partiu. Se outro computador gravou no meio,
+       não grava por cima: devolve o conflito e a tela junta as duas edições
+       (lib/gravacaoEscala). Sem versão = tela antiga ainda aberta. */
+    if (typeof b.versao === "string") {
+      if (!(await gravarSeVersao(ctx.chave, texto, descricao, b.versao)))
+        return NextResponse.json({ error: "Outra pessoa gravou antes.", conflito: true }, { status: 409 });
+    } else {
+      await gravarConfig(ctx.chave, texto, descricao);
+    }
+    return NextResponse.json({ ok: true, versao: assinaturaDoValor(texto) });
   } catch (err) {
     console.error("[POST /api/escala-config]", err);
     return NextResponse.json({ error: "Falha ao salvar" }, { status: 500 });

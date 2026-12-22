@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { hojeBR } from "@/lib/datas";
 import { militarConferido } from "@/lib/escalaTextoMilitar";
 import {
-  AssinaturaPdf, EstadoLado, LadoFuturo, LadoPermuta, LeituraPdfPermuta, PermutaFormulario, dataBRCurta, ehDispensa, idArquivoDrive, lerLinhaPlanilha, normCab,
+  AVISO_RETORNO, AssinaturaPdf, EstadoLado, LadoFuturo, LadoPermuta, LeituraPdfPermuta, PermutaFormulario, PDF_TENTATIVAS, dataBRCurta, ehDispensa, idArquivoDrive, lerLinhaPlanilha, normCab,
 } from "@/lib/permutaFormularioComum";
 import { LeituraSolicitacao } from "@/lib/permutaPdf";
 
@@ -56,7 +56,7 @@ async function repararColunaDoPdf(): Promise<void> {
     let apagadas = 0, devolvidas = 0;
     for (const row of rows) {
       let p: PermutaFormulario;
-      try { p = JSON.parse(row.dados); } catch { continue; }
+      try { p = JSON.parse(row.dados); lido.set(p, row.dados); } catch { continue; }
       if (/^https?:\/\//i.test(String(p.solicitanteTexto || "").trim())) {
         await prisma.$executeRawUnsafe(`DELETE FROM permuta_formulario WHERE id = $1`, row.id);
         apagadas++;
@@ -115,18 +115,59 @@ export async function chaveConfere(recebida: unknown): Promise<boolean> {
 
 /* ---------------- leitura/gravação ---------------- */
 
+/* NINGUÉM GRAVA POR CIMA DO OUTRO: a planilha sincronizando, a leitura do PDF e
+   a decisão do escalante mexem no mesmo pedido, às vezes no mesmo segundo. Cada
+   pedido lembra o texto que foi lido do banco e só é gravado se ele ainda for o
+   mesmo. Se não for, a operação recomeça com o que está lá agora. */
+const lido = new WeakMap<PermutaFormulario, string>();
+class MudouNoMeio extends Error {}
+
+async function semAtropelar<T>(fazer: () => Promise<T>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try { return await fazer(); } catch (e) {
+      if (!(e instanceof MudouNoMeio) || i >= 7) throw e;
+      await new Promise((ok) => setTimeout(ok, 20 + Math.random() * 60 * (i + 1)));
+    }
+  }
+}
+
 function parse(rows: any[]): PermutaFormulario[] {
   const out: PermutaFormulario[] = [];
-  for (const r of rows) { try { out.push(JSON.parse(r.dados)); } catch { /* ignora */ } }
+  for (const r of rows) {
+    try { const p = JSON.parse(r.dados) as PermutaFormulario; lido.set(p, r.dados); out.push(p); } catch { /* ignora */ }
+  }
   return out;
 }
 
+const md5 = (t: string) => createHash("md5").update(t).digest("hex");
+
 async function gravar(p: PermutaFormulario): Promise<void> {
-  await prisma.$executeRawUnsafe(
-    `INSERT INTO permuta_formulario (id, recebido_em, data_permuta, data_retorno, aba, linha, dados)
-     VALUES ($1,$2,$3,$4,$5,$6,$7)
-     ON CONFLICT (id) DO UPDATE SET data_permuta=$3, data_retorno=$4, aba=$5, linha=$6, dados=$7`,
-    p.id, p.recebidoEm, p.dataPermuta, p.dataRetorno, p.aba || "", p.linha, JSON.stringify(p));
+  const dados = JSON.stringify(p), antes = lido.get(p);
+  const campos = [p.dataPermuta, p.dataRetorno, p.aba || "", p.linha, dados];
+  const n = antes === undefined
+    ? await prisma.$executeRawUnsafe(
+        `INSERT INTO permuta_formulario (data_permuta, data_retorno, aba, linha, dados, id, recebido_em)
+         VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING`, ...campos, p.id, p.recebidoEm)
+    : await prisma.$executeRawUnsafe(
+        `UPDATE permuta_formulario SET data_permuta=$1, data_retorno=$2, aba=$3, linha=$4, dados=$5
+         WHERE id=$6 AND md5(dados)=$7`, ...campos, p.id, md5(antes));
+  if (!n) throw new MudouNoMeio();
+  lido.set(p, dados);
+}
+
+/* Muitos de uma vez (uma linha nova na planilha empurra todas as de baixo). */
+async function gravarVarios(ps: PermutaFormulario[]): Promise<void> {
+  if (!ps.length) return;
+  const linhas = ps.map((p) => {
+    const dados = JSON.stringify(p);
+    return { id: p.id, dp: p.dataPermuta, dr: p.dataRetorno, aba: p.aba || "", linha: p.linha, dados, antes: md5(lido.get(p) ?? "") };
+  });
+  const n = await prisma.$executeRawUnsafe(
+    `UPDATE permuta_formulario t SET data_permuta=x.dp, data_retorno=x.dr, aba=x.aba, linha=x.linha, dados=x.dados
+       FROM jsonb_to_recordset($1::jsonb) AS x(id text, dp text, dr text, aba text, linha int, dados text, antes text)
+      WHERE t.id = x.id AND md5(t.dados) = x.antes`, JSON.stringify(linhas));
+  if (n < ps.length) throw new MudouNoMeio();   // os que não entraram são refeitos com o conteúdo atual
+  linhas.forEach((x, i) => lido.set(ps[i], x.dados));
 }
 
 export async function obter(id: string): Promise<PermutaFormulario | null> {
@@ -169,7 +210,11 @@ function ladosDe(p: PermutaFormulario) {
 
 /* PEDIDO REPETIDO: fica só o `id`. Os iguais saem da fila; o que um deles já
    tinha de aprovado, ou a data de retorno que faltava, passa para o que fica. */
-export async function juntarRepetidos(id: string): Promise<PermutaFormulario | null> {
+export function juntarRepetidos(id: string): Promise<PermutaFormulario | null> {
+  return semAtropelar(() => juntarRepetidosUma(id));
+}
+
+async function juntarRepetidosUma(id: string): Promise<PermutaFormulario | null> {
   const p = await obter(id);
   if (!p) return null;
   const vale = (e: EstadoLado) => e === "pendente" || e === "aprovada";
@@ -208,7 +253,11 @@ export async function juntarRepetidos(id: string): Promise<PermutaFormulario | n
 }
 
 /* A troca de data já foi resolvida na folha antiga (ou o escalante não quer mais o aviso). */
-export async function esquecerDataAntiga(id: string, lado: "permuta" | "retorno"): Promise<PermutaFormulario | null> {
+export function esquecerDataAntiga(id: string, lado: "permuta" | "retorno"): Promise<PermutaFormulario | null> {
+  return semAtropelar(() => esquecerDataAntigaUma(id, lado));
+}
+
+async function esquecerDataAntigaUma(id: string, lado: "permuta" | "retorno"): Promise<PermutaFormulario | null> {
   const p = await obter(id);
   const l = lado === "permuta" ? p?.ladoPermuta : p?.ladoRetorno;
   if (!p || !l) return null;
@@ -227,7 +276,8 @@ export async function ladosFuturos(aPartirDe: string): Promise<LadoFuturo[]> {
       if (l?.antes && l.antes.data >= aPartirDe)
         out.push({ id: p.id, lado, estado: "mudou", data: l.antes.data, nova: data, titularId, substitutoId, dispensa, semAviso: !!l.semAviso });
       if (!l || data < aPartirDe || (l.estado !== "pendente" && l.estado !== "aprovada")) return;
-      out.push({ id: p.id, lado, estado: l.estado, data, titularId, substitutoId, dispensa, semAviso: !!l.semAviso });
+      out.push({ id: p.id, lado, estado: l.estado, data, titularId, substitutoId, dispensa, semAviso: !!l.semAviso,
+        ...(l.cienteAfast ? { cienteAfast: true } : {}) });
     };
     por("permuta", p.ladoPermuta, p.dataPermuta, p.solicitanteId, p.solicitadoId);
     por("retorno", p.ladoRetorno, p.dataRetorno, p.solicitadoId, p.solicitanteId);
@@ -312,7 +362,11 @@ export async function decisoesParaOSino(militarId: string): Promise<AvisoPermuta
   return out;
 }
 
-export async function marcarDecisaoVista(id: string, lado: "permuta" | "retorno", militarId: string): Promise<void> {
+export function marcarDecisaoVista(id: string, lado: "permuta" | "retorno", militarId: string): Promise<void> {
+  return semAtropelar(() => marcarDecisaoVistaUma(id, lado, militarId));
+}
+
+async function marcarDecisaoVistaUma(id: string, lado: "permuta" | "retorno", militarId: string): Promise<void> {
   const p = await obter(id);
   if (!p || !militarId || (p.solicitanteId !== militarId && p.solicitadoId !== militarId)) return;
   const l = lado === "permuta" ? p.ladoPermuta : p.ladoRetorno;
@@ -321,8 +375,25 @@ export async function marcarDecisaoVista(id: string, lado: "permuta" | "retorno"
   await gravar(p);
 }
 
+/* Avisos que o escalante já viu e resolveu manter como está. */
+export function dispensarAviso(id: string, lado: "permuta" | "retorno", qual: "afastado" | "retorno"): Promise<PermutaFormulario | null> {
+  return semAtropelar(async () => {
+    const p = await obter(id);
+    const l = lado === "permuta" ? p?.ladoPermuta : p?.ladoRetorno;
+    if (!p || !l) return null;
+    if (qual === "afastado") l.cienteAfast = true;
+    else p.avisos = (p.avisos ?? []).filter((d) => !d.startsWith(AVISO_RETORNO));
+    await gravar(p);
+    return p;
+  });
+}
+
 /* "Não avisar mais" da permuta aprovada que o escalante tirou da folha de propósito. */
-export async function ignorarForaDaFolha(id: string, lado: "permuta" | "retorno"): Promise<PermutaFormulario | null> {
+export function ignorarForaDaFolha(id: string, lado: "permuta" | "retorno"): Promise<PermutaFormulario | null> {
+  return semAtropelar(() => ignorarForaDaFolhaUma(id, lado));
+}
+
+async function ignorarForaDaFolhaUma(id: string, lado: "permuta" | "retorno"): Promise<PermutaFormulario | null> {
   const p = await obter(id);
   const l = lado === "permuta" ? p?.ladoPermuta : p?.ladoRetorno;
   if (!p || !l || l.estado !== "aprovada") return null;
@@ -370,8 +441,14 @@ const PDFS_POR_ENVIO = 15;
    liberada para a conta do script, o SIGEP volta a pedir — no máximo a cada
    20 minutos por permuta, para não insistir à toa. */
 const REPETIR_PDF_MS = 20 * 60 * 1000;
+/* PDF pesado (acima de ~3 MB) é barrado antes de chegar aqui: o SIGEP nem fica
+   sabendo, e pedir de novo a cada 5 minutos não resolve. Depois de 3 pedidos
+   sem resposta (ou com falha), só tenta outra vez no dia seguinte. */
+const DESCANSO_PDF_MS = 24 * 60 * 60 * 1000;
 function precisaDoPdf(p: PermutaFormulario): boolean {
   const l = p.pdfLeitura;
+  const ped = p.pdfPedidos;
+  if (ped && ped.n >= PDF_TENTATIVAS && Date.now() - Date.parse(ped.em) < DESCANSO_PDF_MS) return false;
   if (l) {
     // lido antes da conferência das assinaturas, ou quando ela ainda deixava
     // escapar alguma (versão 3): lê uma vez de novo
@@ -415,9 +492,31 @@ function mudarDatas(p: PermutaFormulario, l: { dataPermuta: string; dataRetorno:
   }
   if (l.dataRetorno && l.dataRetorno !== p.dataRetorno) {
     p.ladoRetorno = trocar(p.dataRetorno, l.dataRetorno, p.ladoRetorno); p.dataRetorno = l.dataRetorno; mudou = true;
+    if (p.retornoPlanilha !== "") p.retornoPlanilha = l.dataRetorno;
   }
   if (mudou) p.divergencias = [...(p.divergencias ?? []).filter((d) => !DIV_DATA.some((x) => d.startsWith(x))), ...divergenciasDeData(p)];
   return mudou;
+}
+
+/* O RETORNO foi apagado na planilha. Não some sozinho daqui (pode ter sido
+   aprovado, ou apagado sem querer): fica o aviso para o escalante decidir.
+   Retorno que só o PDF trouxe nunca esteve na planilha: não conta. */
+function conferirRetorno(p: PermutaFormulario, naPlanilha: string, hoje: string): boolean {
+  if (naPlanilha) {
+    if (p.retornoPlanilha !== "") return false;
+    delete p.retornoPlanilha;                                  // voltou para a planilha
+    p.avisos = (p.avisos ?? []).filter((d) => !d.startsWith(AVISO_RETORNO));
+    return true;
+  }
+  const vale = p.ladoRetorno?.estado === "pendente" || p.ladoRetorno?.estado === "aprovada";
+  if (!p.dataRetorno || p.dataRetorno < hoje || !vale || p.retornoPlanilha === "") return false;
+  const veioDela = p.retornoPlanilha || idDaLinha({
+    carimbo: p.carimbo, solicitante: p.solicitanteTexto, solicitado: p.solicitadoTexto, dataPermuta: p.dataPermuta, dataRetorno: p.dataRetorno,
+  }) === p.id;
+  if (!veioDela) return false;
+  p.retornoPlanilha = "";
+  p.avisos = [...(p.avisos ?? []), `${AVISO_RETORNO} (era ${dataBRCurta(p.dataRetorno)})`];
+  return true;
 }
 
 /* Só o carimbo com hora identifica uma resposta: as linhas antigas da FT têm
@@ -429,16 +528,24 @@ function trocarPdf(p: PermutaFormulario, novo: string): boolean {
   if (p.pdf === novo) return false;
   const outro = idArquivoDrive(novo) && idArquivoDrive(novo) !== idArquivoDrive(p.pdf);
   p.pdf = novo;
+  if (outro) delete p.pdfPedidos;
   if (outro && (p.ladoPermuta?.estado === "pendente" || p.ladoRetorno?.estado === "pendente")) { delete p.pdfLeitura; p.divergencias = []; }
   return true;
 }
 
-export async function receberLinhas(aba: string, linhas: Record<string, unknown>[]): Promise<ResultadoRecebimento> {
+export function receberLinhas(aba: string, linhas: Record<string, unknown>[]): Promise<ResultadoRecebimento> {
+  return semAtropelar(() => receberLinhasUma(aba, linhas));
+}
+
+async function receberLinhasUma(aba: string, linhas: Record<string, unknown>[]): Promise<ResultadoRecebimento> {
   await garantir();
   const res: ResultadoRecebimento = { novas: 0, atualizadas: 0, ignoradas: 0, conferir: 0, pdfs: [] };
-  const pedirPdf = (p: PermutaFormulario) => {
-    if (res.pdfs.length < PDFS_POR_ENVIO && precisaDoPdf(p) && !res.pdfs.some((x) => x.id === p.id))
-      res.pdfs.push({ id: p.id, arquivo: idArquivoDrive(p.pdf) });
+  // true = pediu (e contou o pedido: falta gravar)
+  const pedirPdf = (p: PermutaFormulario): boolean => {
+    if (res.pdfs.length >= PDFS_POR_ENVIO || !precisaDoPdf(p) || res.pdfs.some((x) => x.id === p.id)) return false;
+    res.pdfs.push({ id: p.id, arquivo: idArquivoDrive(p.pdf) });
+    p.pdfPedidos = { n: ((p.pdfPedidos?.n ?? 0) % PDF_TENTATIVAS) + 1, em: new Date().toISOString() };
+    return true;
   };
   const hoje = hojeISO();
 
@@ -468,17 +575,20 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
     `SELECT dados FROM permuta_formulario WHERE id = ANY($1::text[])`, ids)).map((p) => [p.id, p]));
 
   // 1) as que já existem: só atualiza o que é da planilha (link, e-mail, linha)
+  const mexidas = new Set<PermutaFormulario>();
   for (const x of lidas) {
     const p = existentes.get(x.id);
     if (!p) continue;
     const dataMudou = mudarDatas(p, x.l, hoje);   // a planilha voltou à data original
-    if (trocarPdf(p, x.l.pdf) || dataMudou || p.email !== x.l.email || p.linha !== x.linha || p.aba !== aba) {
+    const retornoMudou = conferirRetorno(p, x.l.dataRetorno, hoje);
+    if (trocarPdf(p, x.l.pdf) || dataMudou || retornoMudou || p.email !== x.l.email || p.linha !== x.linha || p.aba !== aba) {
       p.email = x.l.email; p.linha = x.linha; p.aba = aba;
-      await gravar(p);
-      res.atualizadas++;
+      if (!mexidas.has(p)) res.atualizadas++;
+      mexidas.add(p);
     }
-    pedirPdf(p);
+    if (pedirPdf(p)) mexidas.add(p);
   }
+  await gravarVarios(Array.from(mexidas));
 
   // 2) as novas — o cadastro só é lido se houver alguma (a conferência de
   // rotina, sem nada novo, não pesa no banco)
@@ -531,10 +641,12 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
       completar("solicitante", x.l.solicitante);
       completar("solicitado", x.l.solicitado);
       if (mudarDatas(a, x.l, hoje)) mudou = true;
+      // (se a versão com retorno continua em outra linha, esta não a desmente)
+      if (!presentes.has(a.id) && conferirRetorno(a, x.l.dataRetorno, hoje)) mudou = true;
       if (trocarPdf(a, x.l.pdf)) mudou = true;
       if (a.linha !== x.linha) { a.linha = x.linha; mudou = true; }
-      if (mudou) { await gravar(a); res.atualizadas++; }
-      pedirPdf(a);
+      if (mudou) res.atualizadas++;
+      if (pedirPdf(a) || mudou) await gravar(a);
       continue;
     }
     /* A linha foi EDITADA na planilha (mesma linha, conteúdo novo): a versão
@@ -575,6 +687,7 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
       motivo: x.l.motivo,
       ladoPermuta: ladoNovo(x.l.dataPermuta, hoje),
       ladoRetorno: ladoNovo(x.l.dataRetorno, hoje),
+      ...(x.l.dataRetorno ? { retornoPlanilha: x.l.dataRetorno } : {}),
     };
     /* dupla conferência: nº/barra E nome de guerra do mesmo policial */
     const ste = militarConferido(x.l.solicitante, efetivo);
@@ -586,17 +699,23 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
       sdo.aviso && `solicitado: ${sdo.aviso}`,
     ].filter(Boolean) as string[];
     if (!p.solicitanteId || (!p.solicitadoId && !ehDispensa(p))) res.conferir++;
+    pedirPdf(p);
     await gravar(p);
     res.novas++;
-    pedirPdf(p);
   }
   return res;
 }
 
 /* ---------------- decisões da tela da escala ---------------- */
 
-export async function decidirLado(
-  id: string, lado: "permuta" | "retorno", estado: EstadoLado, por: string,
+export function decidirLado(
+  id: string, lado: "permuta" | "retorno", estado: EstadoLado, por: string, cienteAfast = false,
+): Promise<PermutaFormulario | null> {
+  return semAtropelar(() => decidirLadoUma(id, lado, estado, por, cienteAfast));
+}
+
+async function decidirLadoUma(
+  id: string, lado: "permuta" | "retorno", estado: EstadoLado, por: string, cienteAfast: boolean,
 ): Promise<PermutaFormulario | null> {
   const p = await obter(id);
   if (!p) return null;
@@ -604,7 +723,7 @@ export async function decidirLado(
   if (!alvo) return null;
   const novo: LadoPermuta = estado === "pendente"
     ? { estado: "pendente" }
-    : { estado, por, em: new Date().toISOString() };
+    : { estado, por, em: new Date().toISOString(), ...(estado === "aprovada" && cienteAfast ? { cienteAfast: true } : {}) };
   // aprovou na data nova: a antiga já foi tirada da folha pela tela
   if (alvo.antes && estado !== "aprovada") novo.antes = alvo.antes;
   if (lado === "permuta") p.ladoPermuta = novo; else p.ladoRetorno = novo;
@@ -612,7 +731,13 @@ export async function decidirLado(
   return p;
 }
 
-export async function identificar(
+export function identificar(
+  id: string, papel: "solicitante" | "solicitado", efetivoId: string,
+): Promise<PermutaFormulario | null> {
+  return semAtropelar(() => identificarUma(id, papel, efetivoId));
+}
+
+async function identificarUma(
   id: string, papel: "solicitante" | "solicitado", efetivoId: string,
 ): Promise<PermutaFormulario | null> {
   const p = await obter(id);
@@ -633,7 +758,14 @@ export async function identificar(
 /* Junta o que o PDF diz com o que veio da planilha. O PDF COMPLETA o que a
    planilha não trouxe (solicitado em branco, nome não reconhecido, retorno)
    e APONTA o que diz diferente — não troca sozinho o que já estava certo. */
-export async function aplicarLeituraPdf(
+export function aplicarLeituraPdf(
+  id: string, leitura: LeituraSolicitacao | null, estado: LeituraPdfPermuta["estado"], porImagem = false,
+  assinaturas?: AssinaturaPdf[], marcaVisual = false,
+): Promise<PermutaFormulario | null> {
+  return semAtropelar(() => aplicarLeituraPdfUma(id, leitura, estado, porImagem, assinaturas, marcaVisual));
+}
+
+async function aplicarLeituraPdfUma(
   id: string, leitura: LeituraSolicitacao | null, estado: LeituraPdfPermuta["estado"], porImagem = false,
   assinaturas?: AssinaturaPdf[], marcaVisual = false,
 ): Promise<PermutaFormulario | null> {
@@ -692,6 +824,7 @@ export async function aplicarLeituraPdf(
     if (leitura.dataRetorno && !p.dataRetorno) { p.dataRetorno = leitura.dataRetorno; p.ladoRetorno = ladoNovo(leitura.dataRetorno, hojeISO()); }
   }
   p.pdfLeitura = reg;
+  if (estado !== "erro") delete p.pdfPedidos;
   p.divergencias = [...div, ...divergenciasDeData(p)];
   await gravar(p);
   return p;

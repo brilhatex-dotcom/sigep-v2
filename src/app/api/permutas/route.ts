@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { gravarConfig } from "@/lib/escalaGuarda";
+import { gravarSeVersao } from "@/lib/escalaGuarda";
 import {
   assinaturaDoValor, cabecalhosVersao, respostaNaoMudou, versaoQueONavegadorTem,
 } from "@/lib/escalaVersao";
@@ -128,7 +128,8 @@ export async function POST(req: Request) {
     alvo!.status = status;
 
     // grava sem devolver a escala (ver escalaGuarda)
-    await gravarConfig(CHAVE, JSON.stringify(escalas), "Dias gerados/editados da Escala de Servico");
+    if (!(await gravarSeVersao(CHAVE, JSON.stringify(escalas), "Dias gerados/editados da Escala de Servico", assinaturaDoValor(row?.valor))))
+      return NextResponse.json({ error: "A escala foi alterada agora mesmo por outra pessoa. Tente de novo." }, { status: 409 });
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("[POST /api/permutas]", err);

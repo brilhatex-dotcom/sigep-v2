@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { podeComoEncargo, podeVerP1 } from "@/lib/encargos";
-import { gravarConfig } from "@/lib/escalaGuarda";
-import { assinaturas } from "@/lib/escalaVersao";
+import { gravarSeVersao } from "@/lib/escalaGuarda";
+import { assinaturaDoValor, assinaturas } from "@/lib/escalaVersao";
 
 /* =========================================================================
    SOLICITAÇÃO DE PERMUTA — documento iniciado pelo policial, ANTES da escala.
@@ -297,13 +297,13 @@ async function algumDiaNaEscala(dias: string[]): Promise<boolean> {
   }
 }
 
-async function lerEscalaDias(): Promise<Record<string, any>> {
+async function lerEscalaDias(): Promise<{ escalas: Record<string, any>; versao: string }> {
   try {
     const row = await prisma.config.findUnique({ where: { chave: CHAVE_ESCALA } });
     const o = row?.valor ? JSON.parse(row.valor) : {};
-    return o && typeof o === "object" ? o : {};
+    return { escalas: o && typeof o === "object" ? o : {}, versao: assinaturaDoValor(row?.valor) };
   } catch {
-    return {};
+    return { escalas: {}, versao: "" };
   }
 }
 
@@ -368,7 +368,7 @@ export async function aplicarPermutasNaEscala(): Promise<void> {
     pend.map((p) => `${p.id}:${p.aplicadaPermuta ? 1 : 0}${p.aplicadaRetorno ? 1 : 0}`).join(",");
   if (marca === tentativaSemEfeito) return;
 
-  const escalas = await lerEscalaDias();
+  const { escalas, versao } = await lerEscalaDias();
   let mudouEscala = false;
   const mudadas: Permuta[] = [];
 
@@ -393,8 +393,11 @@ export async function aplicarPermutasNaEscala(): Promise<void> {
 
   tentativaSemEfeito = mudadas.length ? "" : marca;
   if (mudouEscala) {
-    // grava sem devolver a escala (ver escalaGuarda)
-    await gravarConfig(CHAVE_ESCALA, JSON.stringify(escalas), "Dias gerados/editados da Escala de Servico");
+    // alguém gravou a escala no meio: não passa por cima, a próxima rodada (1 min) lança
+    if (!(await gravarSeVersao(CHAVE_ESCALA, JSON.stringify(escalas), "Dias gerados/editados da Escala de Servico", versao))) {
+      tentativaSemEfeito = "";
+      return;
+    }
   }
   // grava só as permutas que mudaram (uma a uma)
   for (const p of mudadas) await upsertPermuta(p);

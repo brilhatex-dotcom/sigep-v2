@@ -39,6 +39,7 @@ type Pergunta = {
   id: number;
   texto: string;
   rotuloOk: string;
+  rotuloCancelar: string;
   perigo: boolean;
   responder: (r: boolean) => void;
 };
@@ -83,7 +84,7 @@ export function avisar(texto: string, tipo?: TipoAviso): void {
 
 export function confirmar(
   texto: string,
-  opcoes: { rotuloOk?: string; perigo?: boolean } = {},
+  opcoes: { rotuloOk?: string; rotuloCancelar?: string; perigo?: boolean } = {},
 ): Promise<boolean> {
   const t = String(texto || "").trim();
   if (ouvintesPergunta.size === 0) {
@@ -95,6 +96,7 @@ export function confirmar(
       id: proximoId++,
       texto: t,
       rotuloOk: opcoes.rotuloOk || "Confirmar",
+      rotuloCancelar: opcoes.rotuloCancelar || "Cancelar",
       perigo: opcoes.perigo === true,
       responder: resolve,
     };
@@ -205,7 +207,7 @@ export default function CentralAvisos() {
                 onClick={() => responder(daVez, false)}
                 className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#94A3B8] transition hover:bg-white/5 hover:text-white"
               >
-                Cancelar
+                {daVez.rotuloCancelar}
               </button>
               <button
                 autoFocus

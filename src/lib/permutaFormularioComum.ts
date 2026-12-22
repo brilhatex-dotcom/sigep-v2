@@ -22,6 +22,7 @@ export type LadoPermuta = {
   em?: string | null;    // ISO
   semAviso?: boolean;    // aprovada fora da folha: o escalante mandou não avisar mais
   vistos?: string[];     // policiais que já viram a decisão no sino
+  cienteAfast?: boolean; // aprovada sabendo que o substituto está afastado: não avisa de novo
   /* a DATA mudou na planilha depois de aprovada: o que valia antes, e que pode
      ainda estar na folha daquele dia */
   antes?: { data: string; por?: string | null; em?: string | null; vistos?: string[] };
@@ -33,8 +34,11 @@ export type LadoFuturo = {
   id: string; lado: "permuta" | "retorno"; data: string;
   estado: "pendente" | "aprovada" | "mudou";  // "mudou": aprovada nesta data, que depois foi trocada na planilha
   nova?: string;                              // (mudou) a data que está agora na planilha
-  titularId: string; substitutoId: string; dispensa: boolean; semAviso: boolean;
+  titularId: string; substitutoId: string; dispensa: boolean; semAviso: boolean; cienteAfast?: boolean;
 };
+
+export const AVISO_RETORNO = "retorno: a planilha não tem mais a data";
+export const PDF_TENTATIVAS = 3;
 
 /* Assinatura digital gravada no PDF (ver lib/assinaturaPdf). */
 export type AssinaturaPdf = {
@@ -64,6 +68,9 @@ export type PermutaFormulario = {
   solicitadoId: string;
   tipo?: "permuta" | "substituicao" | "desconhecido"; // pelo PDF (substituição = FT, sem retorno)
   pdfLeitura?: LeituraPdfPermuta;
+  pdfPedidos?: { n: number; em: string };   // vezes que o PDF foi pedido ao script sem dar certo
+  /* a data do retorno que a planilha informou; "" = foi apagada lá depois */
+  retornoPlanilha?: string;
   divergencias?: string[];       // o que o PDF diz diferente da planilha
   avisos?: string[];             // identificação: nº/barra e nome não batem etc.
   manual?: { solicitante?: boolean; solicitado?: boolean }; // escolhido à mão no "quem é?" / ✎

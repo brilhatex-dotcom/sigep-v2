@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { assinaturaDoValor } from "@/lib/escalaVersao";
 
 /* =========================================================================
    PROTEÇÃO DA ESCALA CONTRA GRAVAÇÃO VAZIA
@@ -58,6 +59,20 @@ export async function gravarConfig(chave: string, valor: string, descricao: stri
   await prisma.$executeRaw`
     INSERT INTO config ("Chave", "Valor", "Descricao") VALUES (${chave}, ${valor}, ${descricao})
     ON CONFLICT ("Chave") DO UPDATE SET "Valor" = EXCLUDED."Valor"`;
+}
+
+/* Grava SÓ SE o conteúdo ainda for o da versão informada (o md5 de
+   lib/escalaVersao). false = alguém gravou no meio, e nada foi trocado. A
+   conferência e a gravação são um comando só no banco: não há brecha. */
+export async function gravarSeVersao(chave: string, valor: string, descricao: string, versao: string): Promise<boolean> {
+  const n = await prisma.$executeRaw`
+    UPDATE config SET "Valor" = ${valor} WHERE "Chave" = ${chave} AND md5(COALESCE("Valor", '')) = ${versao}`;
+  if (n > 0) return true;
+  if (versao !== assinaturaDoValor(null)) return false;
+  // ainda não existia: cria (se outro criou primeiro, é conflito)
+  return (await prisma.$executeRaw`
+    INSERT INTO config ("Chave", "Valor", "Descricao") VALUES (${chave}, ${valor}, ${descricao})
+    ON CONFLICT ("Chave") DO NOTHING`) > 0;
 }
 
 /* Quantas chaves (dias) o objeto guardado tem — contado no próprio banco.

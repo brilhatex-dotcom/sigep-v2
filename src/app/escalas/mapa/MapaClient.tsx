@@ -5,6 +5,8 @@ import { ORGANOGRAMA, acharNo, pertenceAoNo, type NoOrg } from "@/lib/organogram
 import FolhaUnidadeRp from "@/components/FolhaUnidadeRp";
 import { parsePadrao, timeDoDia, incluiComReducao, podeNoDia, rotuloDias, extrasDoDia, rotuloGiro, proximosDoGiro, planejarArraste, ehJms, jmsDoDia, textoJms, permutaDoTitular, type GiroSemanal } from "@/lib/escalaMotor";
 import { usePulso, avisarMudanca } from "@/lib/sincronia";
+import { criarGravador, useGravacao } from "@/lib/gravacaoEscala";
+import { mesclar3 } from "@/lib/escalaMescla";
 import { novaEscala } from "../EscalaClient";
 import { avisar, confirmar } from "@/components/Avisos";
 import { compararAntiguidade } from "@/lib/antiguidade";
@@ -1256,6 +1258,21 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
     const ficou = l(depois).map(p);
     return l(antes).map(p).filter((n) => n && !ficou.includes(n));
   };
+  /* Grava os dias juntando com o que outra tela gravou no meio (lib/gravacaoEscala).
+     Não gravou: a tela volta ao que era e avisa. */
+  const gravDias = useMemo(() => criarGravador<Record<string, any>>(`/api/escala-dias${qs}`, "escalas", "Falha ao salvar o dia."), [qs]);
+  const gravarDias = async (novo: Record<string, any>, antes: Record<string, any>): Promise<boolean> => {
+    setEscalas(novo);
+    const r = await gravDias.gravar(novo);
+    if (!r.ok) {
+      setEscalas((v) => mesclar3(novo, v, antes));
+      avisar(r.erro);
+      return false;
+    }
+    if (r.mesclou) setEscalas((v) => mesclar3(novo, v, r.valor));
+    avisarMudanca("escala");
+    return true;
+  };
   const aplicarMudancas = async (mudancas: Mudanca[], recado?: string) => {
     if (!mudancas.length) return;
     const novo: Record<string, any> = { ...escalas };
@@ -1274,26 +1291,10 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
       soltas.push(...permutasPerdidas(anterior, dia[f]).map((n) => `${n} (${brCurto(m.iso)})`));
       novo[m.iso] = dia;
     }
-    const antes = escalas;
-    setEscalas(novo);
-    try {
-      const r = await fetch(`/api/escala-dias${qs}`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ escalas: novo }),
-      });
-      if (!r.ok) {
-        const d = await r.json().catch(() => ({} as any));
-        setEscalas(antes);                    // nao gravou: a tela volta ao que era
-        avisar(d?.error || "Falha ao salvar o dia.");
-        return;
-      }
-      avisarMudanca("escala");
-      const dias = [...new Set(mudancas.map((m) => m.iso))].map(brCurto).join(" e ");
-      avisar(recado || `Alteração gravada para ${dias}. O quadro não vai mais reescrever estes lugares.`, "sucesso");
-      if (soltas.length) avisar(`O titular mudou, então a permuta saiu junto: ${soltas.join("; ")}. Confira na escala do dia.`, "atencao");
-    } catch {
-      setEscalas(antes);
-      avisar("Falha ao salvar o dia.");
-    }
+    if (!await gravarDias(novo, escalas)) return;
+    const dias = [...new Set(mudancas.map((m) => m.iso))].map(brCurto).join(" e ");
+    avisar(recado || `Alteração gravada para ${dias}. O quadro não vai mais reescrever estes lugares.`, "sucesso");
+    if (soltas.length) avisar(`O titular mudou, então a permuta saiu junto: ${soltas.join("; ")}. Confira na escala do dia.`, "atencao");
   };
 
   const gravarDia = (iso: string, campo: string, titulares: string[]) =>
@@ -1371,14 +1372,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
       const id = (a as any)[campo]?.[0] || "";
       dia[campoDoDia(campo)] = { titular: id ? nomeDe(id) : "", permuta: null, status: null };
     }
-    const novo = { ...escalas, [iso]: dia };
-    setEscalas(novo);
-    try {
-      const r = await fetch(`/api/escala-dias${qs}`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ escalas: novo }),
-      });
-      if (r.ok) { avisarMudanca("escala"); avisar(`${brCurto(iso)} voltou ao rodízio automático.`, "info"); }
-    } catch { avisar("Falha ao salvar o dia."); }
+    if (await gravarDias({ ...escalas, [iso]: dia }, escalas)) avisar(`${brCurto(iso)} voltou ao rodízio automático.`, "info");
   };
 
   /* Este lugar esta travado (mexido a mao) neste dia? */
@@ -1443,9 +1437,15 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
     setAvisoDispensado(true);
   };
 
-  const cadSaveTimer = useRef<any>(null);
-  const ultimoCadSalvo = useRef<string>(JSON.stringify(SEED_CADASTRO));
   const cadRef = useRef(cad); cadRef.current = cad;
+  const gravCad = useGravacao<Cadastro>({
+    url: `/api/escala-config${qs}`, campo: "cad", valor: cad, setValor: setCad, atraso: 800,
+    falha: "Não consegui salvar as equipes no servidor.", aoFalhar: (t) => avisar(t),
+    aoGravar: (v) => {
+      if (!escopo) { try { localStorage.setItem("sigep_cadastro", JSON.stringify(v)); } catch {} } // cache só da sede
+      avisarMudanca("escala");                 // outras abas atualizam na hora
+    },
+  });
 
   /* Atualizacao ao vivo pelo pulso do sistema (lib/sincronia): mudancas de
      outro PC aparecem sem F5, e mudancas de outra ABA aparecem na hora.
@@ -1461,21 +1461,12 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
   const puxar = async () => {
     if (puxandoMapa.current) return;
     puxandoMapa.current = true;
+    // gravando agora? não atrapalha: a próxima batida confere de novo
+    if (gravDias.ocupado() || gravCad.ocupado()) { versaoPulso.current = ""; versaoEscopo.current = ""; }
     try {
-      const r = await fetch(`/api/escala-dias${qs}`);
-      if (r.ok) { const d = await r.json(); if (d && d.escalas && Object.keys(d.escalas).length > 0) setEscalas(d.escalas); }
-    } catch {}
-    try {
-      const r = await fetch(`/api/escala-config${qs}`);
-      if (r.ok) {
-        const d = await r.json();
-        if (d && d.cad) {
-          const s = JSON.stringify(d.cad);
-          if (JSON.stringify(cadRef.current) === ultimoCadSalvo.current && s !== ultimoCadSalvo.current) {
-            ultimoCadSalvo.current = s; setCad(d.cad);
-          }
-        }
-      }
+      const d = await gravDias.baixar();
+      if (d) setEscalas((v) => mesclar3(d.antes, v, d.valor));
+      await gravCad.atualizar();
     } catch {}
     puxandoMapa.current = false;
   };
@@ -1550,7 +1541,9 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         marcarPartida("dias", d?.versao);
-        if (d && d.escalas && Object.keys(d.escalas).length > 0) setEscalas(d.escalas);
+        if (!d?.escalas) return;
+        gravDias.definir(d.escalas, String(d.versao || ""));
+        if (Object.keys(d.escalas).length > 0) setEscalas(d.escalas);
       })
       .catch(() => {});
     // Equipes/afastamentos do servidor (migra o localStorage antigo se preciso).
@@ -1559,34 +1552,16 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
         const r = await fetch(`/api/escala-config${qs}`);
         const d = r.ok ? await r.json() : null;
         marcarPartida("cad", d?.versao);
-        if (d && d.cad) { setCad(d.cad); ultimoCadSalvo.current = JSON.stringify(d.cad); return; }
+        if (d) gravCad.definir(d.cad || SEED_CADASTRO, String(d.versao || ""));
+        if (d && d.cad) { setCad(d.cad); return; }
       } catch {}
       if (escopo) return; // sem cadastro salvo ainda para a unidade -> começa do zero
       try {
         const cLS = localStorage.getItem("sigep_cadastro");
-        if (cLS) {
-          const parsed = JSON.parse(cLS);
-          setCad(parsed);
-          ultimoCadSalvo.current = JSON.stringify(parsed);
-          fetch("/api/escala-config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cad: parsed }) }).catch(() => {});
-        }
+        if (cLS) setCad(JSON.parse(cLS));        // difere do exemplo: é gravado sozinho
       } catch {}
     })();
   }, []);
-
-  // Salva as equipes no servidor ao editar no mapa (debounce) + backup local.
-  useEffect(() => {
-    const s = JSON.stringify(cad);
-    if (s === ultimoCadSalvo.current) return;
-    if (cadSaveTimer.current) clearTimeout(cadSaveTimer.current);
-    cadSaveTimer.current = setTimeout(() => {
-      ultimoCadSalvo.current = s;
-      fetch(`/api/escala-config${qs}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cad }) })
-        .then((r) => { if (r.ok) avisarMudanca("escala"); })   // outras abas atualizam na hora
-        .catch(() => {});
-      if (!escopo) { try { localStorage.setItem("sigep_cadastro", s); } catch {} } // cache só da sede
-    }, 800);
-  }, [cad]);
 
   const efMap = useMemo(() => {
     const mm: Record<string, Militar> = {};
@@ -1775,11 +1750,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
       novo[iso] = dia;
     }
     if (silent && !mudou) return; // nada mudou de fato
-    setEscalas(novo);
-    try {
-      const r = await fetch(`/api/escala-dias${qs}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ escalas: novo }) });
-      if (r.ok) avisarMudanca("escala");
-    } catch {}
+    if (!await gravarDias(novo, escalasAtual)) return;
     if (!silent) avisar("Quadro aplicado aos dias futuros. ✅");
     if (soltas.length) avisar(`O titular mudou, então a permuta saiu junto: ${soltas.join("; ")}. Confira na escala do dia.`, "atencao");
   };
