@@ -61,7 +61,7 @@ export default function ListaFeitos({
     });
 
   return (
-    <div className="mb-4 rounded-xl border border-white/10 bg-[#0F1B2D] print:hidden">
+    <div className="mb-4 rounded-2xl border border-white/10 bg-[#0F1B2D] print:hidden">
       <button onClick={() => setAberta((v) => !v)} className="flex w-full items-center gap-2 px-4 py-3 text-left">
         <FolderOpen className="h-4 w-4 text-[#D4AF37]" />
         <span className="text-sm font-semibold text-white">{titulo}</span>

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { HeartPulse, Pencil, Loader2, Search } from "lucide-react";
 import SlideOver from "@/components/SlideOver";
 import BotoesExport from "@/components/BotoesExport";
+import TabelaCartao from "@/components/TabelaCartao";
 
 export type LinhaJms = {
   id: string;
@@ -80,7 +81,7 @@ export default function JmsTabela({ linhas }: { linhas: LinhaJms[] }) {
           <HeartPulse className="h-4 w-4 text-[#EF4444]" />
           Junta Médica de Saúde ({linhas.length})
         </h2>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#94A3B8]" />
             <input
@@ -99,7 +100,7 @@ export default function JmsTabela({ linhas }: { linhas: LinhaJms[] }) {
           Nenhum militar em JMS no momento.
         </p>
       ) : (
-        <div className="overflow-x-auto">
+        <TabelaCartao titulo={1} className="overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead>
               <tr className="border-b border-white/10 text-left text-[11px] uppercase tracking-wider text-[#94A3B8]">
@@ -142,7 +143,7 @@ export default function JmsTabela({ linhas }: { linhas: LinhaJms[] }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </TabelaCartao>
       )}
 
       <SlideOver

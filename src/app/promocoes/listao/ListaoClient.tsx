@@ -209,7 +209,7 @@ export default function ListaoClient({ lotesIniciais }: { lotesIniciais: Lote[] 
 
       {/* ---------------- escolher o arquivo ---------------- */}
       {!res && !feito && (
-        <div className="rounded-xl border border-[#1d2c44] bg-[#0F1B2D] p-5">
+        <div className="rounded-2xl border border-[#1d2c44] bg-[#0F1B2D] p-5">
           <input
             ref={entradaRef} type="file" accept="application/pdf,image/*" className="hidden"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) ler(f); }}
@@ -294,7 +294,7 @@ export default function ListaoClient({ lotesIniciais }: { lotesIniciais: Lote[] 
       {/* ---------------- conferência ---------------- */}
       {res && (
         <>
-          <div className="mb-4 rounded-xl border border-[#1d2c44] bg-[#0F1B2D] p-4">
+          <div className="mb-4 rounded-2xl border border-[#1d2c44] bg-[#0F1B2D] p-4">
             <p className="text-sm font-bold text-white">{res.titulo || "Relação de promovidos"}</p>
             <p className="mt-1 text-xs text-[#94A3B8]">
               <b className="text-white">{res.totalNoListao}</b> promovidos no papel ·{" "}
@@ -337,7 +337,7 @@ export default function ListaoClient({ lotesIniciais }: { lotesIniciais: Lote[] 
           </div>
 
           {grupos.map((g) => (
-            <div key={g.titulo} className="mb-4 overflow-hidden rounded-xl border border-[#1d2c44] bg-[#0F1B2D]">
+            <div key={g.titulo} className="mb-4 overflow-hidden rounded-2xl border border-[#1d2c44] bg-[#0F1B2D]">
               <div className="flex flex-wrap items-center gap-2 border-b border-white/5 bg-black/20 px-4 py-2.5">
                 <p className="flex-1 text-sm font-bold text-[#D4AF37]">
                   {g.titulo} <span className="font-normal text-[#94A3B8]">({g.itens.length})</span>
@@ -408,7 +408,7 @@ export default function ListaoClient({ lotesIniciais }: { lotesIniciais: Lote[] 
           )}
 
           {/* barra fixa de ação */}
-          <div className="sticky bottom-0 z-10 -mx-1 mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#2b3f63] bg-[#0F1B2D]/95 p-3 shadow-2xl backdrop-blur">
+          <div className="sobre-barra sticky bottom-0 z-10 -mx-1 mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-[#2b3f63] bg-[#0F1B2D]/95 p-3 shadow-2xl backdrop-blur">
             <p className="flex-1 text-sm text-[#E8EEF6]">
               <b className="text-[#D4AF37]">{totalMarcados}</b> marcado(s) para promover
             </p>
@@ -472,7 +472,7 @@ export default function ListaoClient({ lotesIniciais }: { lotesIniciais: Lote[] 
 
       {/* ---------------- lançamentos anteriores ---------------- */}
       {!res && lotes.length > 0 && (
-        <div className="mt-5 overflow-hidden rounded-xl border border-[#1d2c44] bg-[#0F1B2D]">
+        <div className="mt-5 overflow-hidden rounded-2xl border border-[#1d2c44] bg-[#0F1B2D]">
           <p className="border-b border-white/5 px-4 py-2.5 text-sm font-bold text-white">
             Lançamentos anteriores
           </p>

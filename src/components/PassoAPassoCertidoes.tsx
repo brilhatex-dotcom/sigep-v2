@@ -41,7 +41,7 @@ function ToqueAqui() {
 // a "telinha": um pedaço da tela das certidões
 function Tela({ legenda, children }: { legenda?: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-white/15 bg-[#0F1B2D] p-3 shadow-inner">
+    <div className="rounded-2xl border border-white/15 bg-[#0F1B2D] p-3 shadow-inner">
       {legenda && <p className="mb-2 text-[10.5px] font-semibold uppercase tracking-wider text-[#6f82a0]">{legenda}</p>}
       {children}
     </div>

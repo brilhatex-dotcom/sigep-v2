@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { avisar, confirmar } from "@/components/Avisos";
+import { comTema, letra } from "@/lib/tema";
 
 /* Arquivo das escalas publicadas (Fase 4). Lista o historico do que foi emitido,
    agrupado por mes, e permite rebaixar a versao exata (Word/PDF). */
@@ -92,15 +93,15 @@ export default function PublicacoesClient({ isAdmin }: { isAdmin: boolean }) {
 
   return (
     <div className="pub-wrap">
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: comTema(CSS) }} />
       <div className="pub-top">
         <div>
-          <h1 className="pub-tit">📄 Publicações</h1>
+          <h1 className="pub-tit">Publicações</h1>
           <p className="pub-sub">Arquivo das escalas emitidas. Publique na Escala Diária (botão “Publicar”) e o histórico oficial fica aqui.</p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           {nSubstituidas > 0 && (
-            <button className="pub-refresh" style={{ width: "auto", padding: "0 10px", fontSize: 12 }}
+            <button className="pub-refresh" style={{ width: "auto", padding: "0 10px", fontSize: letra(12) }}
               onClick={() => setVerAnteriores((v) => !v)}
               title="Quando a escala do mesmo dia é publicada de novo, vale a última; as anteriores ficam guardadas">
               {verAnteriores ? "ocultar" : `ver`} versões anteriores ({nSubstituidas})
@@ -150,11 +151,12 @@ export default function PublicacoesClient({ isAdmin }: { isAdmin: boolean }) {
 const CSS = `
 .pub-wrap{ color:#cdd9ea; }
 .pub-top{ display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:14px; }
-.pub-tit{ font-size:20px; font-weight:800; color:#fff; margin:0; }
+.pub-tit{ font-size:24px; font-weight:700; color:#fff; margin:0; }
+@media print{ .pub-tit{ font-size:20px; font-weight:800; } }
 .pub-sub{ font-size:13px; color:#8fa3bf; margin:2px 0 0; max-width:640px; }
 .pub-refresh{ background:#0a1626; color:#cdd9ea; border:1px solid #28395a; border-radius:8px; width:34px; height:34px; cursor:pointer; font-size:16px; }
 .pub-refresh:hover{ border-color:#D4AF37; color:#fff; }
-.pub-vazio{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:12px; padding:26px; text-align:center; color:#8fa3bf; }
+.pub-vazio{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:16px; padding:26px; text-align:center; color:#8fa3bf; }
 .pub-dica{ font-size:12px; color:#6f88a8; margin-top:8px; }
 .pub-lista{ display:flex; flex-direction:column; gap:20px; }
 .pub-mes{ display:flex; align-items:center; gap:8px; font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.1em; color:#D4AF37; margin:0 0 8px; }

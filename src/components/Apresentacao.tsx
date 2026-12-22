@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import {
   ChevronLeft, ChevronRight, Pause, Play, Shield, Volume2, VolumeX, X, type LucideIcon,
 } from "lucide-react";
+import { comTema } from "@/lib/tema";
 
 /* =========================================================================
    APRESENTAÇÃO EM SLIDES — o "motor" da Boas-vindas e do passo a passo das
@@ -236,7 +237,7 @@ export default function Apresentacao({
           </button>
         </div>
       </div>
-      <style>{`@keyframes fadeIn { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }`}</style>
+      <style dangerouslySetInnerHTML={{ __html: comTema(`@keyframes fadeIn { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }`) }} />
     </div>,
     document.body,
   );

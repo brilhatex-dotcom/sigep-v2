@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { comTema } from "@/lib/tema";
 
 /* Menu modular do bloco de Escalas. As telas prontas viram links; as das
    proximas fases aparecem como "em breve" (estrutura visivel desde ja). */
@@ -35,7 +36,7 @@ export default function EscalasNav({ soRp = false }: { soRp?: boolean }) {
   const itens = soRp ? ITENS_RP : ITENS;
   return (
     <div className="esc-nav no-print">
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: comTema(CSS) }} />
       <span className="esc-nav-tit">Escalas</span>
       <div className="esc-nav-itens">
         {itens.map((it) => {
@@ -60,10 +61,10 @@ export default function EscalasNav({ soRp = false }: { soRp?: boolean }) {
 }
 
 const CSS = `
-.esc-nav{ display:flex; align-items:center; gap:12px; background:#0F1B2D; border:1px solid #1d2c44; border-radius:12px; padding:8px 12px; margin-bottom:14px; }
+.esc-nav{ display:flex; align-items:center; gap:12px; background:#0F1B2D; border:1px solid #1d2c44; border-radius:16px; padding:8px 12px; margin-bottom:14px; }
 .esc-nav-tit{ font-size:12px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:#D4AF37; white-space:nowrap; }
 .esc-nav-itens{ display:flex; gap:6px; overflow-x:auto; scrollbar-width:thin; }
-.esc-item{ display:inline-flex; align-items:center; gap:7px; white-space:nowrap; background:#0a1626; color:#cdd9ea; border:1px solid #28395a; border-radius:9px; padding:7px 12px; font-size:13px; text-decoration:none; cursor:pointer; }
+.esc-item{ display:inline-flex; align-items:center; gap:7px; white-space:nowrap; background:#0a1626; color:#cdd9ea; border:1px solid #28395a; border-radius:8px; padding:7px 12px; font-size:13px; text-decoration:none; cursor:pointer; }
 .esc-item:hover{ border-color:#D4AF37; color:#fff; }
 .esc-item.on{ background:#D4AF37; color:#0a1020; border-color:#D4AF37; font-weight:700; }
 .esc-ic{ font-size:14px; }

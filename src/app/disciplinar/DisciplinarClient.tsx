@@ -13,6 +13,7 @@ import { dataParaISO, lerLevantamento } from "@/lib/levantamentoDisciplinar";
 import { PRAZOS } from "@/lib/pecas";
 import { fimDoPrazo, somaDias, somaDiasUteis } from "@/lib/pecas/prazo";
 import PassoAPassoDisciplinar from "@/components/PassoAPassoDisciplinar";
+import { comTema, corTexto, fundo } from "@/lib/tema";
 
 /* Modulo Disciplinar (FATD / Sindicancia / IPS / IPM). Para cada tipo:
    uma AREA DE CONTROLE no topo (criar novo + ver os passados) com os campos de
@@ -206,15 +207,15 @@ export default function DisciplinarClient({ tipo, tipoLabel, descricao, isAdmin 
   const limparFiltros = () => { setFAno(""); setFMes(0); setFPres(""); setFEsc(""); setFPol(""); setFCit(""); setFiltro(""); };
   const emAndamento = itens.filter((r) => r.status === "Em andamento" || r.status === "Prorrogado").length;
 
-  const cor = (s: string) => { const [bg, fg] = (STATUS_COR[s] || "#22262b;#9aa6b2").split(";"); return { background: bg, color: fg }; };
+  const cor = (s: string) => { const [bg, fg] = (STATUS_COR[s] || "#22262b;#9aa6b2").split(";"); return { ...fundo(bg), color: corTexto(fg) }; };
 
   return (
     <div className="dsc-wrap">
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: comTema(CSS) }} />
 
       <div className="dsc-top">
         <div>
-          <h1 className="dsc-tit">⚖️ {tipoLabel}</h1>
+          <h1 className="dsc-tit">{tipoLabel}</h1>
           <p className="dsc-sub">{descricao}</p>
         </div>
         {isAdmin && (
@@ -312,7 +313,7 @@ export default function DisciplinarClient({ tipo, tipoLabel, descricao, isAdmin 
                 }}>
                 {STATUS.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
-              {form.status === "Prorrogado" && <small style={{ color: "#fde68a" }}>Confira a nova data em “Prazo”: é por ela que o SIGEP avisa.</small>}
+              {form.status === "Prorrogado" && <small style={{ color: corTexto("#fde68a") }}>Confira a nova data em “Prazo”: é por ela que o SIGEP avisa.</small>}
             </label>
             <label className="dsc-col2">Envolvido(s)
               <SeletorEfetivo value={form.envolvido} onChange={(v) => set("envolvido", v)} efetivo={efetivo} placeholder="busque o militar envolvido…" />
@@ -460,7 +461,8 @@ const CSS = `
 .dsc-autos:hover{ filter:brightness(1.1); }
 .dsc-wrap{ color:#cdd9ea; }
 .dsc-top{ display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
-.dsc-tit{ font-size:20px; font-weight:800; color:#fff; margin:0; }
+.dsc-tit{ font-size:24px; font-weight:700; color:#fff; margin:0; }
+@media print{ .dsc-tit{ font-size:20px; font-weight:800; } }
 .dsc-sub{ font-size:13px; color:#8fa3bf; margin:2px 0 0; max-width:640px; }
 .dsc-novo{ background:#D4AF37; color:#1a1205; border:none; border-radius:9px; padding:9px 16px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; }
 .dsc-novo:hover{ filter:brightness(1.1); }
@@ -489,7 +491,7 @@ const CSS = `
 .dsc-busca{ flex:1; min-width:200px; background:#0a1626; color:#E8EEF6; border:1px solid #28395a; border-radius:8px; padding:7px 10px; font-size:13px; }
 .dsc-refresh{ background:#0a1626; color:#cdd9ea; border:1px solid #28395a; border-radius:8px; width:34px; height:34px; cursor:pointer; font-size:15px; }
 .dsc-refresh:hover{ border-color:#D4AF37; color:#fff; }
-.dsc-form{ background:#0F1B2D; border:1px solid #2b3f63; border-radius:12px; padding:16px; margin-bottom:16px; }
+.dsc-form{ background:#0F1B2D; border:1px solid #2b3f63; border-radius:16px; padding:16px; margin-bottom:16px; }
 .dsc-form-tit{ font-weight:700; color:#D4AF37; margin-bottom:12px; }
 .dsc-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 @media(max-width:640px){ .dsc-grid{ grid-template-columns:1fr; } }
@@ -500,10 +502,10 @@ const CSS = `
 .dsc-form-btns{ display:flex; gap:10px; margin-top:14px; }
 .dsc-form-btns button{ border:1px solid #2b3f63; background:#16243a; color:#E8EEF6; border-radius:8px; padding:8px 16px; font-size:13px; cursor:pointer; }
 .dsc-form-btns .ok{ background:#D4AF37; color:#1a1205; border-color:#D4AF37; font-weight:700; }
-.dsc-vazio{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:12px; padding:26px; text-align:center; color:#8fa3bf; }
+.dsc-vazio{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:16px; padding:26px; text-align:center; color:#8fa3bf; }
 .dsc-dica{ font-size:12px; color:#6f88a8; margin-top:8px; }
 .dsc-lista{ display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px; }
-.dsc-card{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:12px; padding:14px; }
+.dsc-card{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:16px; padding:14px; }
 .dsc-card-h{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:8px; }
 .dsc-num{ font-weight:800; color:#fff; font-size:15px; }
 .dsc-badge{ white-space:nowrap; font-size:11px; font-weight:700; border-radius:999px; padding:2px 10px; }

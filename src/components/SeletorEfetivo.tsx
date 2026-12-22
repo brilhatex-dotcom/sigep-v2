@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
    que já importam daqui continuarem funcionando. */
 export { refMilitar, type MilitarLite } from "@/lib/refMilitar";
 import { refMilitar, type MilitarLite } from "@/lib/refMilitar";
+import { comTema } from "@/lib/tema";
 
 export default function SeletorEfetivo({
   value, onChange, efetivo, placeholder,
@@ -56,11 +57,11 @@ export default function SeletorEfetivo({
           })}
         </div>
       )}
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: comTema(`
         .sel-ef-sug{ position:absolute; z-index:40; left:0; right:0; top:calc(100% + 4px); background:#0F1B2D; border:1px solid #2b3f63; border-radius:9px; padding:4px; max-height:260px; overflow:auto; box-shadow:0 10px 30px rgba(0,0,0,.5); }
         .sel-ef-sug button{ display:block; width:100%; text-align:left; background:none; border:none; color:#cdd9ea; padding:8px 10px; border-radius:6px; cursor:pointer; font-size:13px; }
         .sel-ef-sug button:hover{ background:#16233f; color:#fff; }
-      `}</style>
+      `) }} />
     </div>
   );
 }

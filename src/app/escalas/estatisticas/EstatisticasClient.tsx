@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { comTema } from "@/lib/tema";
 
 /* Estatisticas da escala (Fase 4): carga de servico por policial no mes, dias
    trabalhados, folgas e alertas de sobrecarga. Le os dias salvos da escala
@@ -90,10 +91,10 @@ export default function EstatisticasClient() {
 
   return (
     <div className="est-wrap">
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: comTema(CSS) }} />
       <div className="est-top">
         <div>
-          <h1 className="est-tit">📊 Estatísticas da Escala</h1>
+          <h1 className="est-tit">Estatísticas da Escala</h1>
           <p className="est-sub">Carga de serviço por policial, dias trabalhados e folgas — a partir da escala lançada.</p>
         </div>
         <div className="est-acoes">
@@ -150,7 +151,8 @@ export default function EstatisticasClient() {
 const CSS = `
 .est-wrap{ color:#cdd9ea; }
 .est-top{ display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
-.est-tit{ font-size:20px; font-weight:800; color:#fff; margin:0; }
+.est-tit{ font-size:24px; font-weight:700; color:#fff; margin:0; }
+@media print{ .est-tit{ font-size:20px; font-weight:800; } }
 .est-sub{ font-size:13px; color:#8fa3bf; margin:2px 0 0; }
 .est-acoes{ display:flex; align-items:center; gap:10px; }
 .est-mes{ background:#0a1626; color:#E8EEF6; border:1px solid #28395a; border-radius:8px; padding:7px 10px; font-size:13px; }
@@ -158,12 +160,12 @@ const CSS = `
 .est-refresh:hover{ border-color:#D4AF37; color:#fff; }
 .est-cards{ display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin-bottom:14px; }
 @media(min-width:700px){ .est-cards{ grid-template-columns:repeat(4,1fr); } }
-.est-card{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:3px; }
+.est-card{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:16px; padding:14px; display:flex; flex-direction:column; gap:3px; }
 .est-num{ font-size:24px; font-weight:800; color:#D4AF37; }
 .est-lbl{ font-size:12px; color:#8fa3bf; }
 .est-alerta{ background:#3a2410; border:1px solid #8a5a1f; color:#ffd9b0; border-radius:9px; padding:10px 12px; margin-bottom:14px; font-size:13px; }
 .est-alerta b{ color:#ffe1b0; }
-.est-vazio{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:12px; padding:26px; text-align:center; color:#8fa3bf; }
+.est-vazio{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:16px; padding:26px; text-align:center; color:#8fa3bf; }
 .est-dica{ font-size:12px; color:#6f88a8; margin-top:8px; }
 .est-scroll{ overflow-x:auto; border:1px solid #1d2c44; border-radius:12px; }
 .est-tab{ width:100%; border-collapse:collapse; font-size:13px; min-width:640px; }

@@ -301,7 +301,7 @@ function FormDocumento({
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/60 p-4" onClick={() => !etapa && onFechar()}>
-      <div className="mt-8 w-full max-w-lg rounded-xl border border-white/10 bg-[#0F1B2D] p-5" onClick={(e) => e.stopPropagation()}>
+      <div className="mt-8 w-full max-w-lg rounded-2xl border border-white/10 bg-[#0F1B2D] p-5" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="flex items-center gap-2 text-lg font-semibold text-white">
             <FileText className="h-5 w-5 text-[#D4AF37]" /> {editando ? "Corrigir documento" : "Adicionar documento"}

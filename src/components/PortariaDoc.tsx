@@ -115,7 +115,7 @@ export default function PortariaDoc({ reg, comandante = "", modelo = "instauraca
         contentEditable
         suppressContentEditableWarning
         spellCheck={false}
-        className="mx-auto my-6 bg-white text-black shadow-2xl outline-none print:my-0 print:shadow-none"
+        data-papel className="mx-auto my-6 bg-white text-black shadow-2xl outline-none print:my-0 print:shadow-none"
         style={{ width: "210mm", minHeight: "297mm", padding: "14mm 20mm", fontFamily: "Times New Roman, Times, serif", fontSize: "12pt", lineHeight: 1.5, position: "relative" }}
       >
         {/* Cabeçalho oficial */}
@@ -225,7 +225,7 @@ export default function PortariaDoc({ reg, comandante = "", modelo = "instauraca
         </>)}
       </div>
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         @media print {
           body > *:not(#port-overlay) { display: none !important; }
           #port-overlay { position: static !important; overflow: visible !important; background: #fff !important; inset: auto !important; display: block !important; }
@@ -233,7 +233,7 @@ export default function PortariaDoc({ reg, comandante = "", modelo = "instauraca
           html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
           @page { size: A4; margin: 0; }
         }
-      `}</style>
+      ` }} />
     </div>
   );
 

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Minus, Plus, Maximize2, Printer } from "lucide-react";
 import CarimboSigep from "@/components/CarimboSigep";
 import { linhasExtra } from "@/lib/escalaExtraCampos";
+import { comTema } from "@/lib/tema";
 
 // texto sem as marcações (o campo só sai se tiver conteúdo de verdade)
 function semTagsTxt(t: string): string {
@@ -231,7 +232,7 @@ export default function FolhaEscalaView({
 
   return (
     <div className="fev-root">
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: comTema(CSS) }} />
 
       {/* controles — não saem na impressão */}
       <div className="fev-barra no-print">
@@ -250,7 +251,7 @@ export default function FolhaEscalaView({
       {/* a folha branca, reduzida para caber na tela */}
       <div className="fev-box" ref={wrapRef} style={{ height: alturaCaixa || undefined }}>
         <div className="fev-scale" style={{ transform: `scale(${fator})` }}>
-          <div className={"doc-paper" + (ehJoe ? " landscape" : "")} ref={paperRef}>
+          <div data-papel className={"doc-paper" + (ehJoe ? " landscape" : "")} ref={paperRef}>
 
             {/* Cabeçalho */}
             <div className="hdr">

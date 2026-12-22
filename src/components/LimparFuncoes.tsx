@@ -35,7 +35,7 @@ export default function LimparFuncoes({ total }: { total: number }) {
   }
 
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-[#0F1B2D] px-4 py-3">
+    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#0F1B2D] px-4 py-3">
       <span className="text-sm text-[#cbd5e1]">
         <b className="text-white">{total}</b> ficha(s) ainda com a <b className="text-white">Função</b> preenchida.
       </span>

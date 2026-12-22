@@ -7,6 +7,32 @@
   --sigep-dourado: #c8a047;
 }
 
+/* ==========================================================
+   TEMA, CONTRASTE E TAMANHO DA LETRA (botao Aa)
+   Toda cor e todo tamanho do CSS viram um par escuro/claro na montagem do
+   site (postcss-tema.js; a regra esta em src/lib/tema/cores.js). Aqui ficam
+   so as chaves: --te sem valor = escuro; --tc sem valor = claro.
+   ========================================================== */
+html { --te: initial; --tc: ; --fs: 1; }
+html[data-tema="claro"] { --te: ; --tc: initial; color-scheme: light; }
+html[data-letra="menor"] { --fs: .9; }
+html[data-letra="grande"] { --fs: 1.15; }
+html[data-letra="maior"] { --fs: 1.3; }
+html[data-contraste="alto"] { --hct: #f4f7fb; --hcb: #8fa3bf; }
+html[data-tema="claro"][data-contraste="alto"] { --hct: #0b1220; --hcb: #55647d; }
+
+/* DOCUMENTO E PAPEL: sempre iguais, em qualquer tema, contraste ou letra.
+   data-escuro e para tela que so existe escura (login, aberturas). */
+[data-papel], [data-escuro] { --te: initial; --tc: ; --sobre: initial; --sobreb: initial; }
+[data-papel] { --fs: 1; --hct: initial; --hcb: initial; color-scheme: light; }
+/* a letra que a folha herdaria da tela; o tamanho proprio dela continua mandando */
+:where([data-papel]) { font-size: 16px; line-height: 1.5; }
+[data-escuro] { color-scheme: normal; }
+html[data-contraste="alto"] [data-escuro] { --hct: #f4f7fb; --hcb: #8fa3bf; }
+@media print {
+  html, html[data-tema], html[data-tema][data-contraste], html[data-letra] { --te: initial; --tc: ; --fs: 1; --hct: initial; --hcb: initial; }
+}
+
 html,
 body {
   padding: 0;
@@ -20,6 +46,7 @@ body {
      Ficha <-> Promocoes). Com o fundo escuro, a transicao fica imperceptivel. */
   background-color: #08111F;
   color: #0b1f3a;
+  font-size: 16px;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -120,6 +147,34 @@ button:disabled { cursor: not-allowed; }
   to   { opacity: 1; transform: translateY(0) scale(1); }
 }
 .dialogo-entra { animation: dialogo-entra 160ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+
+/* --- 6. BARRA DE ATALHOS NO CELULAR ---
+   Respeita a faixa de gestos do aparelho e some enquanto se digita. */
+.barra-celular { padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px)); }
+.espaco-barra-celular { height: calc(64px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 767px) {
+  html { --barra-cel: 60px; }
+  body:has(input:not([type="checkbox"]):not([type="radio"]):not([type="date"]):focus, textarea:focus, [contenteditable="true"]:focus) .barra-celular { display: none; }
+  /* o que fica preso ao pe da tela sobe para cima da barra */
+  .sobre-barra { bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important; }
+}
+@media print { .barra-celular, .espaco-barra-celular { display: none !important; } }
+
+/* --- 7. TABELA VIRA CARTAO NO CELULAR --- (components/TabelaCartao) */
+@media screen and (max-width: 640px) {
+  .tabela-cartao { overflow-x: visible !important; }
+  .tabela-cartao table { min-width: 0 !important; width: 100%; }
+  .tabela-cartao table, .tabela-cartao tbody { display: block; }
+  .tabela-cartao thead { display: none; }
+  .tabela-cartao tr { display: flex; flex-direction: column; padding: 12px 14px; }
+  .tabela-cartao td { display: flex; align-items: baseline; gap: 10px; padding: 3px 0 !important; border: 0 !important; width: auto !important; max-width: none !important; min-width: 0; text-align: left !important; white-space: normal !important; overflow-wrap: anywhere; }
+  .tabela-cartao td::before { content: attr(data-rotulo); flex: 0 0 34%; font-size: 12px; font-weight: 400; color: #94A3B8; overflow-wrap: normal; }
+  .tabela-cartao td[data-rotulo=""]::before, .tabela-cartao td[data-titulo]::before, .tabela-cartao td[data-inteira]::before { content: none; }
+  .tabela-cartao td[data-titulo] { order: -1; font-size: 15px; font-weight: 600; padding-bottom: 5px !important; }
+  .tabela-cartao td[data-titulo] > *, .tabela-cartao td[data-titulo] { display: block; }
+  .tabela-cartao td[data-inteira] { display: block; text-align: center !important; padding: 16px 0 !important; }
+  .tabela-cartao td[data-vazio] { display: none; }
+}
 
 /* ==========================================================
    >>> ADICIONAR ESTE BLOCO AO FINAL DO src/app/globals.css <<<

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { confirmar } from "@/components/Avisos";
+import { comTema } from "@/lib/tema";
 
 type Ficha = { id: string; postoGrad: string | null; numeroBarra: string | null; nome: string | null; nomeGuerra: string | null };
 type Interessado = { efetivoId: string; inscritoEm: string; ficha: Ficha | null };
@@ -105,7 +106,7 @@ export default function CursosClient({ perfil }: { perfil: string }) {
 
   return (
     <div className="cur-shell">
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: comTema(CSS) }} />
 
       <div className="cur-head">
         <div>
@@ -219,7 +220,8 @@ export default function CursosClient({ perfil }: { perfil: string }) {
 const CSS = `
 .cur-shell{ color:#E8EEF6; font-family: ui-sans-serif, system-ui, Segoe UI, Roboto, Arial, sans-serif; }
 .cur-head{ display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:14px; flex-wrap:wrap; }
-.cur-title{ margin:0; font-size:20px; font-weight:700; color:#D4AF37; }
+.cur-title{ margin:0; font-size:24px; font-weight:700; color:#fff; }
+@media print{ .cur-title{ font-size:20px; font-weight:700; color:#D4AF37; } }
 .cur-sub{ margin:3px 0 0; font-size:13px; color:#9fb0c7; }
 .cur-perfil{ font-size:12px; border-radius:999px; padding:4px 12px; white-space:nowrap; }
 .cur-perfil.adm{ background:#2a2410; color:#f3df9d; border:1px solid #6b5320; }
@@ -228,15 +230,15 @@ const CSS = `
 .cur-banner{ border-radius:9px; padding:10px 13px; font-size:13px; margin-bottom:12px; }
 .cur-banner.erro{ background:#3a1414; color:#ffb3b3; border:1px solid #7a1f1f; }
 .cur-banner.info{ background:#16243a; color:#9fb0c7; border:1px solid #2b3f63; }
-.cur-vazio{ background:#0F1B2D; border:1px dashed #2b3f63; border-radius:12px; padding:24px; text-align:center; color:#9fb0c7; font-size:14px; }
-.cur-card{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:12px; padding:14px; }
+.cur-vazio{ background:#0F1B2D; border:1px dashed #2b3f63; border-radius:16px; padding:24px; text-align:center; color:#9fb0c7; font-size:14px; }
+.cur-card{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:16px; padding:14px; }
 .cur-card.form{ margin-bottom:18px; }
 .cur-card-tit{ color:#D4AF37; font-weight:700; font-size:14px; margin-bottom:12px; }
 .cur-form-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:10px; }
-.cur-form-grid label{ display:flex; flex-direction:column; gap:4px; font-size:11px; color:#9fb0c7; }
+.cur-form-grid label{ min-width:0; display:flex; flex-direction:column; gap:4px; font-size:11px; color:#9fb0c7; }
 .cur-form-grid .f-nome{ grid-column: span 2; }
 .cur-form-grid .f-desc{ grid-column: 1 / -1; }
-.cur-form-grid input{ background:#0a1626; color:#E8EEF6; border:1px solid #28395a; border-radius:8px; padding:8px 10px; font-size:13px; }
+.cur-form-grid input{ width:100%; min-width:0; box-sizing:border-box; background:#0a1626; color:#E8EEF6; border:1px solid #28395a; border-radius:8px; padding:8px 10px; font-size:13px; }
 .cur-form-grid input:focus{ outline:none; border-color:#D4AF37; }
 .cur-form-acoes{ margin-top:12px; display:flex; justify-content:flex-end; }
 .btn{ background:#16243a; color:#E8EEF6; border:1px solid #2b3f63; border-radius:8px; padding:8px 14px; font-size:13px; cursor:pointer; }
@@ -244,7 +246,7 @@ const CSS = `
 .btn:disabled{ opacity:.5; cursor:default; }
 .btn.primary{ background:#D4AF37; color:#0a1020; border-color:#D4AF37; font-weight:700; }
 .btn.full{ width:100%; }
-.cur-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:14px; }
+.cur-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap:14px; }
 .cur-card.item{ display:flex; flex-direction:column; gap:10px; }
 .cur-card.item.off{ opacity:.72; }
 .ci-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }

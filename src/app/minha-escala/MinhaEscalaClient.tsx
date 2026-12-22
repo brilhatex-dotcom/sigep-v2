@@ -119,7 +119,7 @@ export default function MinhaEscalaClient() {
   }
   if (metas.length === 0) {
     return (
-      <div className="rounded-xl border border-[#1d2c44] bg-[#0F1B2D] p-8 text-center">
+      <div className="rounded-2xl border border-[#1d2c44] bg-[#0F1B2D] p-8 text-center">
         <CalendarDays className="mx-auto mb-2 h-8 w-8 text-[#5b6b85]" />
         <p className="text-sm text-[#94A3B8]">Nenhuma escala publicada ainda.</p>
         <p className="mt-1 text-xs text-[#5b6b85]">Assim que o P/1 publicar, ela aparece aqui automaticamente.</p>
@@ -130,7 +130,7 @@ export default function MinhaEscalaClient() {
   return (
     <>
       {/* seletor de dia */}
-      <div className="mb-4 rounded-xl border border-[#1d2c44] bg-[#0F1B2D] p-3">
+      <div className="mb-4 rounded-2xl border border-[#1d2c44] bg-[#0F1B2D] p-3">
         <div className="flex items-center gap-2">
           <button
             onClick={() => anterior && setDia(anterior.dataEscala)}
@@ -181,12 +181,12 @@ export default function MinhaEscalaClient() {
 
       {/* a folha */}
       {buscandoFolha ? (
-        <div className="rounded-xl border border-[#1d2c44] bg-[#0F1B2D] p-10 text-center">
+        <div className="rounded-2xl border border-[#1d2c44] bg-[#0F1B2D] p-10 text-center">
           <Loader2 className="mx-auto h-5 w-5 animate-spin text-[#D4AF37]" />
           <p className="mt-2 text-sm text-[#94A3B8]">Abrindo a escala…</p>
         </div>
       ) : !metaDoDia ? (
-        <div className="rounded-xl border border-[#1d2c44] bg-[#0F1B2D] p-8 text-center">
+        <div className="rounded-2xl border border-[#1d2c44] bg-[#0F1B2D] p-8 text-center">
           <CalendarDays className="mx-auto mb-2 h-8 w-8 text-[#5b6b85]" />
           <p className="text-sm text-white">Não há escala publicada para este dia.</p>
           <p className="mt-1 text-xs text-[#94A3B8]">
@@ -233,7 +233,7 @@ export default function MinhaEscalaClient() {
           </p>
         </>
       ) : (
-        <div className="rounded-xl border border-[#1d2c44] bg-[#0F1B2D] p-8 text-center text-sm text-[#94A3B8]">
+        <div className="rounded-2xl border border-[#1d2c44] bg-[#0F1B2D] p-8 text-center text-sm text-[#94A3B8]">
           Não foi possível abrir esta escala.
         </div>
       )}

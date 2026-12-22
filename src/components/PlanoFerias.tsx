@@ -29,6 +29,7 @@ import { grupoDoMilitar, rotuloDoGrupo } from "@/lib/distribuirEquipes";
 import { formatarLotacao } from "@/lib/formatarLotacao";
 import { avisar, confirmar } from "@/components/Avisos";
 import { compararAntiguidade } from "@/lib/antiguidade";
+import TabelaCartao from "@/components/TabelaCartao";
 
 export type MembroEquipe = {
   efetivoId: string;
@@ -1155,7 +1156,7 @@ export default function PlanoFerias({
                 Nenhum militar neste exercício.
               </p>
             ) : (
-              <div className="overflow-x-auto">
+              <TabelaCartao titulo={0} className="overflow-x-auto">
                 <table className="w-full min-w-[520px] text-left text-sm">
                   <thead className="border-b border-white/10 text-xs uppercase text-[#94A3B8]">
                     <tr>
@@ -1217,7 +1218,7 @@ export default function PlanoFerias({
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </TabelaCartao>
             )}
           </div>
         )}
@@ -1290,7 +1291,7 @@ export default function PlanoFerias({
       {/* ===== MODAL EDITAR DATAS ===== */}
       {editando && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4">
-          <div className="w-full max-w-lg rounded-xl border border-white/10 bg-[#0F1B2D] shadow-xl">
+          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#0F1B2D] shadow-xl">
             <div className="flex items-center justify-between rounded-t-xl border-b border-white/10 bg-white/5 px-5 py-4">
               <div className="flex items-center gap-2">
                 <Calendar className="h-5 w-5 text-[#D4AF37]" />
@@ -1492,7 +1493,7 @@ export default function PlanoFerias({
                 </div>
               )}
 
-              <div className={`overflow-y-auto rounded-lg border border-white/10 ${
+              <TabelaCartao titulo={3} className={`overflow-y-auto rounded-lg border border-white/10 ${
                 equipeCheia ? "min-h-0 flex-1" : "max-h-[50vh]"}`}>
                 <table className="min-w-full text-sm">
                   <thead className="sticky top-0 bg-[#0F1B2D]">
@@ -1600,7 +1601,7 @@ export default function PlanoFerias({
                     )}
                   </tbody>
                 </table>
-              </div>
+              </TabelaCartao>
 
               <div className="mt-4 flex shrink-0 justify-end">
                 <button
@@ -1618,7 +1619,7 @@ export default function PlanoFerias({
       {/* modal de permuta */}
       {permuta && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-md rounded-xl border border-white/10 bg-[#0F1B2D] shadow-xl">
+          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0F1B2D] shadow-xl">
             <div className="flex items-center justify-between rounded-t-xl border-b border-white/10 bg-white/5 px-5 py-4 text-white">
               <h3 className="font-bold">Editar Férias do Militar</h3>
               <button onClick={() => setPermuta(null)} aria-label="Fechar" className="text-[#94A3B8] hover:text-white">
@@ -1667,7 +1668,7 @@ export default function PlanoFerias({
       {/* Assinar memorandos da equipe em lote (Chefe do P/1) */}
       {assinarLote && aberta && (
         <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/60 p-4" onClick={() => !assinando && setAssinarLote(false)}>
-          <div className="mt-10 w-full max-w-lg rounded-xl border border-[#D4AF37]/30 bg-[#0F1B2D] shadow-xl" onClick={(e) => e.stopPropagation()}>
+          <div className="mt-10 w-full max-w-lg rounded-2xl border border-[#D4AF37]/30 bg-[#0F1B2D] shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-white/10 px-5 py-4 text-white">
               <h3 className="flex items-center gap-2 font-bold"><ShieldCheck className="h-5 w-5 text-[#D4AF37]" /> {papelAss === "cmt" ? "Visto do Comandante" : "Assinar memorandos (P/1)"} — Equipe {aberta.numeroEquipe}</h3>
               <button onClick={() => !assinando && setAssinarLote(false)} className="text-[#94A3B8] hover:text-white"><X className="h-5 w-5" /></button>
@@ -1741,7 +1742,7 @@ function BuscaNoPlano({ equipes, ano, onAbrir }: { equipes: EquipeView[]; ano: s
   }, [q, equipes]);
 
   return (
-    <div className="mb-3 rounded-xl border border-white/10 bg-[#0F1B2D] p-3">
+    <div className="mb-3 rounded-2xl border border-white/10 bg-[#0F1B2D] p-3">
       <div className="flex items-center gap-2">
         <Search className="h-4 w-4 shrink-0 text-[#D4AF37]" />
         <input

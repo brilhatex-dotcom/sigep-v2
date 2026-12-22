@@ -30,7 +30,9 @@ export function imprimirElemento(
     `<!doctype html><html><head><meta charset="utf-8">` +
     `<base href="${base}/">` +
     `<title>${tituloSeguro}</title>` +
-    `<style>@page{size:${size};margin:0;} html,body{margin:0;padding:0;background:#fff;} ` +
+    /* --tc vazio = cores originais (lib/tema): nesta página limpa não existe o
+       globals.css, e sem isto a cor ficaria inválida e sairia sem borda. */
+    `<style>:root{--tc: ;--fs:1;}@page{size:${size};margin:0;} html,body{margin:0;padding:0;background:#fff;} ` +
     `*{-webkit-print-color-adjust:exact;print-color-adjust:exact;}` +
     /* Na tela o Tailwind mede tudo com a margem interna DENTRO da largura
        (border-box); aqui não tem Tailwind. Sem esta linha, a folha de 210mm

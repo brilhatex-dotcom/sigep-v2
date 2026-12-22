@@ -268,7 +268,7 @@ export default function FolhaUnidadeRp({
       )}
       {msg && <div className="no-print bg-[#0b1626] px-3 pb-2 text-xs text-emerald-300">{msg}</div>}
 
-      <div id="folha-print" className="mx-auto my-6 bg-white text-black shadow-2xl print:my-0 print:shadow-none"
+      <div id="folha-print" data-papel className="mx-auto my-6 bg-white text-black shadow-2xl print:my-0 print:shadow-none"
         style={{ width: "210mm", minHeight: "297mm", padding: "12mm 16mm", fontFamily: "Times New Roman, Times, serif", fontSize: "11pt", lineHeight: 1.3, position: "relative" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "4mm" }}>
           <img src={brasoes.pmma} alt="" title="Clique para trocar a logo (esquerda)" onClick={() => pickBrasao("pmma")}
@@ -345,7 +345,7 @@ export default function FolhaUnidadeRp({
         </div>
       )}
 
-      <style>{`.brasao-troca{border-radius:4px;transition:outline .1s;} .brasao-troca:hover{outline:2px dashed #2e6b48;outline-offset:2px;} @media print {
+      <style dangerouslySetInnerHTML={{ __html: `.brasao-troca{border-radius:4px;transition:outline .1s;} .brasao-troca:hover{outline:2px dashed #2e6b48;outline-offset:2px;} @media print {
         /* Vence a regra global de outras telas (ex.: o mapa faz body*{visibility:hidden}). */
         body *{ visibility:hidden !important; }
         #folha-overlay, #folha-overlay *{ visibility:visible !important; }
@@ -356,7 +356,7 @@ export default function FolhaUnidadeRp({
         #folha-print{position:static!important;margin:0 auto!important;box-shadow:none!important;min-height:0!important;width:100%!important;padding:12mm 14mm!important;}
         html,body{margin:0!important;padding:0!important;background:#fff!important;}
         @page{size:A4 portrait;margin:0;}
-      } `}</style>
+      } ` }} />
     </div>
   ), document.body);
 }

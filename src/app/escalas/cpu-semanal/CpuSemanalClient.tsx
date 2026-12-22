@@ -5,6 +5,7 @@ import CarimboSigep from "@/components/CarimboSigep";
 import { ehJms, jmsDoDia, textoJms } from "@/lib/escalaMotor";
 import { useGravacao } from "@/lib/gravacaoEscala";
 import { avisar } from "@/components/Avisos";
+import { comTema, corBorda, corTexto, fundo, letra } from "@/lib/tema";
 
 /* =========================================================================
    Escala de Serviço SEMANAL do CPU (paisagem) — no padrão da Escala Diária.
@@ -349,7 +350,7 @@ export default function CpuSemanalClient() {
   };
 
   const Pagina = ({ dias, ultima }: { dias: string[]; ultima: boolean }) => (
-    <div className={"cpuw-paper" + (ultima ? "" : " quebra")}>
+    <div data-papel className={"cpuw-paper" + (ultima ? "" : " quebra")}>
       <div className="cpuw-hdr">
         <BrasaoImg k="pmma" cls="cpuw-hleft" />
         <div className="cpuw-center">
@@ -408,7 +409,7 @@ export default function CpuSemanalClient() {
 
   return (
     <div className="cpuw-wrap">
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: comTema(CSS) }} />
 
       <div className="cpuw-bar no-print">
         <a className="cpuw-btn" href="/escalas/servico/cpu">← Voltar</a>
@@ -432,30 +433,30 @@ export default function CpuSemanalClient() {
       {/* Assinar VISTO do Cmt (avançada SIGEP) — seleciona as semanas, uma senha */}
       {assinarAberto && (
         <div className="no-print" onClick={() => !assinando && setAssinarAberto(false)}
-          style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 16, overflow: "auto" }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ marginTop: 40, width: "100%", maxWidth: 460, background: "#0F1B2D", border: "1px solid #2b3f63", borderRadius: 14, padding: 18 }}>
-            <h3 style={{ color: "#fff", fontWeight: 700, margin: "0 0 4px" }}>🔏 Visto do Comandante — Escala Semanal CPU</h3>
-            <p style={{ color: "#94A3B8", fontSize: 12, margin: "0 0 10px" }}>Assinatura <b>avançada SIGEP</b> (com sua senha). Marque as semanas que deseja assinar — sai um carimbo com QR verificável em cada uma.</p>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#94A3B8", marginBottom: 6 }}>
+          style={{ position: "fixed", inset: 0, zIndex: 90, ...fundo("rgba(0,0,0,.6)"), display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 16, overflow: "auto" }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ marginTop: 40, width: "100%", maxWidth: 460, ...fundo("#0F1B2D"), border: corBorda("1px solid #2b3f63"), borderRadius: 14, padding: 18 }}>
+            <h3 style={{ color: corTexto("#fff"), fontWeight: 700, margin: "0 0 4px" }}>🔏 Visto do Comandante — Escala Semanal CPU</h3>
+            <p style={{ color: corTexto("#94A3B8"), fontSize: letra(12), margin: "0 0 10px" }}>Assinatura <b>avançada SIGEP</b> (com sua senha). Marque as semanas que deseja assinar — sai um carimbo com QR verificável em cada uma.</p>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: letra(12), color: corTexto("#94A3B8"), marginBottom: 6 }}>
               <span>{selSem.size} de {inicioSemanas.length} selecionadas</span>
               <div style={{ display: "flex", gap: 8 }}>
                 <button className="cpuw-btn" onClick={() => setSelSem(new Set(inicioSemanas))}>Todas</button>
                 <button className="cpuw-btn" onClick={() => setSelSem(new Set())}>Nenhuma</button>
               </div>
             </div>
-            <div style={{ border: "1px solid #28395a", borderRadius: 8, overflow: "hidden", marginBottom: 10 }}>
+            <div style={{ border: corBorda("1px solid #28395a"), borderRadius: 8, overflow: "hidden", marginBottom: 10 }}>
               {inicioSemanas.map((ini) => (
-                <label key={ini} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderBottom: "1px solid rgba(255,255,255,.06)", color: "#E8EEF6", fontSize: 13, cursor: "pointer" }}>
+                <label key={ini} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderBottom: corBorda("1px solid rgba(255,255,255,.06)"), color: corTexto("#E8EEF6"), fontSize: letra(13), cursor: "pointer" }}>
                   <input type="checkbox" checked={selSem.has(ini)}
                     onChange={(ev) => setSelSem((s) => { const n = new Set(s); if (ev.target.checked) n.add(ini); else n.delete(ini); return n; })} />
                   <span>{rotuloSemana(ini)}</span>
-                  {assCmt[ini] && <span style={{ marginLeft: "auto", color: "#9fe6bd", fontSize: 11 }}>já assinada</span>}
+                  {assCmt[ini] && <span style={{ marginLeft: "auto", color: corTexto("#9fe6bd"), fontSize: letra(11) }}>já assinada</span>}
                 </label>
               ))}
             </div>
             <input type="password" value={senhaAss} onChange={(ev) => setSenhaAss(ev.target.value)} placeholder="Sua senha"
-              style={{ width: "100%", boxSizing: "border-box", background: "#0a1626", color: "#E8EEF6", border: "1px solid #28395a", borderRadius: 8, padding: "9px 11px", fontSize: 14 }} />
-            {assMsg && <div style={{ color: assMsg.startsWith("✅") ? "#9fe6bd" : "#ffb3b3", fontSize: 12, marginTop: 8 }}>{assMsg}</div>}
+              style={{ width: "100%", boxSizing: "border-box", ...fundo("#0a1626"), color: corTexto("#E8EEF6"), border: corBorda("1px solid #28395a"), borderRadius: 8, padding: "9px 11px", fontSize: letra(14) }} />
+            {assMsg && <div style={{ color: corTexto(assMsg.startsWith("✅") ? "#9fe6bd" : "#ffb3b3"), fontSize: letra(12), marginTop: 8 }}>{assMsg}</div>}
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 14 }}>
               <button className="cpuw-btn" onClick={() => setAssinarAberto(false)} disabled={assinando}>Fechar</button>
               <button className="cpuw-btn primary" onClick={assinarCmt} disabled={assinando || !senhaAss || selSem.size === 0}>{assinando ? "Assinando…" : `Assinar (${selSem.size})`}</button>
@@ -469,22 +470,22 @@ export default function CpuSemanalClient() {
       {/* Seletor do oficial de dia (autocomplete) — grava na fonte unica */}
       {editCpu && (
         <div className="no-print" onClick={() => setEditCpu(null)}
-          style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          style={{ position: "fixed", inset: 0, zIndex: 80, ...fundo("rgba(0,0,0,.6)"), display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
           <div onClick={(e) => e.stopPropagation()}
-            style={{ width: "100%", maxWidth: 380, background: "#0F1B2D", border: "1px solid rgba(255,255,255,.1)", borderRadius: 14 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", borderBottom: "1px solid rgba(255,255,255,.1)" }}>
-              <b style={{ color: "#fff" }}>CPU de dia · {brData(editCpu)}</b>
-              <button onClick={() => setEditCpu(null)} style={{ background: "none", border: "none", color: "#94A3B8", cursor: "pointer", fontSize: 18 }}>×</button>
+            style={{ width: "100%", maxWidth: 380, ...fundo("#0F1B2D"), border: corBorda("1px solid rgba(255,255,255,.1)"), borderRadius: 14 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", borderBottom: corBorda("1px solid rgba(255,255,255,.1)") }}>
+              <b style={{ color: corTexto("#fff") }}>CPU de dia · {brData(editCpu)}</b>
+              <button onClick={() => setEditCpu(null)} style={{ background: "none", border: "none", color: corTexto("#94A3B8"), cursor: "pointer", fontSize: letra(18) }}>×</button>
             </div>
             <div style={{ padding: 14 }}>
-              <div style={{ fontSize: 12, color: "#94A3B8", marginBottom: 8 }}>Atual: <b style={{ color: "#E8EEF6" }}>{nomeDe(editCpu) || "—"}</b></div>
+              <div style={{ fontSize: letra(12), color: corTexto("#94A3B8"), marginBottom: 8 }}>Atual: <b style={{ color: corTexto("#E8EEF6") }}>{nomeDe(editCpu) || "—"}</b></div>
               <input autoFocus value={buscaCpu} onChange={(e) => setBuscaCpu(e.target.value)} placeholder="Buscar oficial..."
-                style={{ width: "100%", background: "#0a1626", border: "1px solid rgba(255,255,255,.12)", borderRadius: 8, padding: "8px 10px", color: "#fff", outline: "none", fontSize: 13 }} />
+                style={{ width: "100%", ...fundo("#0a1626"), border: corBorda("1px solid rgba(255,255,255,.12)"), borderRadius: 8, padding: "8px 10px", color: corTexto("#fff"), outline: "none", fontSize: letra(13) }} />
               {buscaCpu.trim().length >= 1 && (
-                <div style={{ marginTop: 6, maxHeight: 220, overflowY: "auto", border: "1px solid rgba(255,255,255,.1)", borderRadius: 8 }}>
+                <div style={{ marginTop: 6, maxHeight: 220, overflowY: "auto", border: corBorda("1px solid rgba(255,255,255,.1)"), borderRadius: 8 }}>
                   {Object.values(efMap).filter((m) => (nomeCpu(m) + " " + (m.nomeGuerra || "") + " " + (m.nome || "")).toLowerCase().includes(buscaCpu.trim().toLowerCase())).slice(0, 14).map((m) => (
                     <button key={m.id} onClick={() => { setCpuEscala(editCpu, m.id); setEditCpu(null); }}
-                      style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 10px", background: "none", border: "none", borderBottom: "1px solid rgba(255,255,255,.05)", color: "#fff", cursor: "pointer", fontSize: 13 }}>
+                      style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 10px", background: "none", border: "none", borderBottom: corBorda("1px solid rgba(255,255,255,.05)"), color: corTexto("#fff"), cursor: "pointer", fontSize: letra(13) }}>
                       {nomeCpu(m)}
                     </button>
                   ))}
@@ -492,13 +493,13 @@ export default function CpuSemanalClient() {
               )}
               <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
                 <button onClick={() => { setCpuEscala(editCpu, "__FOLGA__"); setEditCpu(null); }}
-                  style={{ flex: 1, minWidth: 92, padding: "8px 10px", background: "#241a08", border: "1px solid #6b5320", borderRadius: 8, color: "#e8c877", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>Folga</button>
+                  style={{ flex: 1, minWidth: 92, padding: "8px 10px", ...fundo("#241a08"), border: corBorda("1px solid #6b5320"), borderRadius: 8, color: corTexto("#e8c877"), cursor: "pointer", fontSize: letra(13), fontWeight: 600 }}>Folga</button>
                 <button onClick={() => { setCpuEscala(editCpu, ""); setEditCpu(null); }}
-                  style={{ flex: 1, minWidth: 92, padding: "8px 10px", background: "#2a1414", border: "1px solid #7a1f1f", borderRadius: 8, color: "#ffb3b3", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>Excluir</button>
+                  style={{ flex: 1, minWidth: 92, padding: "8px 10px", ...fundo("#2a1414"), border: corBorda("1px solid #7a1f1f"), borderRadius: 8, color: corTexto("#ffb3b3"), cursor: "pointer", fontSize: letra(13), fontWeight: 600 }}>Excluir</button>
                 <button onClick={() => { setCpuEscala(editCpu, null); setEditCpu(null); }}
-                  style={{ flex: 1, minWidth: 92, padding: "8px 10px", background: "#0b1626", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "#cdd9ea", cursor: "pointer", fontSize: 13 }}>Automático</button>
+                  style={{ flex: 1, minWidth: 92, padding: "8px 10px", ...fundo("#0b1626"), border: corBorda("1px solid rgba(255,255,255,.15)"), borderRadius: 8, color: corTexto("#cdd9ea"), cursor: "pointer", fontSize: letra(13) }}>Automático</button>
               </div>
-              <p style={{ fontSize: 11, color: "#94A3B8", marginTop: 10 }}>Vale para todas as telas (escala diária, mapa e impressão).</p>
+              <p style={{ fontSize: letra(11), color: corTexto("#94A3B8"), marginTop: 10 }}>Vale para todas as telas (escala diária, mapa e impressão).</p>
             </div>
           </div>
         </div>
@@ -509,7 +510,7 @@ export default function CpuSemanalClient() {
 
 const CSS = `
 .cpuw-wrap{ color:#E8EEF6; font-family: ui-sans-serif, system-ui, Segoe UI, Roboto, Arial, sans-serif; }
-.cpuw-bar{ display:flex; align-items:center; flex-wrap:wrap; gap:10px; background:#0F1B2D; border:1px solid #1d2c44; border-radius:12px; padding:12px 14px; margin-bottom:14px; }
+.cpuw-bar{ display:flex; align-items:center; flex-wrap:wrap; gap:10px; background:#0F1B2D; border:1px solid #1d2c44; border-radius:16px; padding:12px 14px; margin-bottom:14px; }
 .cpuw-btn{ background:#16243a; color:#E8EEF6; border:1px solid #2b3f63; border-radius:8px; padding:8px 14px; font-size:13px; cursor:pointer; text-decoration:none; }
 .cpuw-mes{ font-weight:700; color:#E8EEF6; text-transform:capitalize; min-width:120px; text-align:center; }
 .cpuw-semweeks{ display:inline-flex; align-items:center; gap:4px; font-size:11px; color:#9fb0c7; }

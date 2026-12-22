@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { avisar, confirmar } from "@/components/Avisos";
 import { sorteadaParaSite, type ItemConferido, type ResultadoConferencia } from "@/lib/conferenciaCertidoes";
+import TabelaCartao from "@/components/TabelaCartao";
 
 export type LinhaParticipante = {
   efetivoId: string;
@@ -486,7 +487,7 @@ export default function PainelPromocoes({
       </div>
 
       {/* Cabecalho do periodo */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#D4AF37]/20 bg-[#0F1B2D] p-4 text-white">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#D4AF37]/20 bg-[#0F1B2D] p-4 text-white">
         <ClipboardCheck className="h-6 w-6 text-[#D4AF37]" />
         <div className="flex-1">
           <p className="text-sm font-semibold">{periodoNome}</p>
@@ -630,7 +631,7 @@ export default function PainelPromocoes({
       </div>
 
       {/* Tabela */}
-      <div className="overflow-x-auto rounded-xl border border-white/5 bg-[#0F1B2D]">
+      <TabelaCartao titulo={1} className="overflow-x-auto rounded-2xl border border-white/5 bg-[#0F1B2D]">
         <table className="min-w-full text-sm">
           <thead>
             <tr className="border-b border-white/10 text-left text-xs uppercase tracking-wider text-[#94A3B8]">
@@ -767,7 +768,7 @@ export default function PainelPromocoes({
             )}
           </tbody>
         </table>
-      </div>
+      </TabelaCartao>
 
       {/* Detalhe da conferência automática */}
       {detalhe && (
@@ -796,7 +797,7 @@ export default function PainelPromocoes({
       {/* Modal Arquivadas */}
       {modalArquivadas && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4" onClick={() => setModalArquivadas(false)}>
-          <div className="w-full max-w-lg rounded-xl border border-white/10 bg-[#0F1B2D] p-5" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#0F1B2D] p-5" onClick={(e) => e.stopPropagation()}>
             <div className="mb-4 flex items-center justify-between">
               <h3 className="flex items-center gap-2 text-lg font-semibold text-white">
                 <Archive className="h-5 w-5 text-[#D4AF37]" /> Promoções arquivadas
@@ -877,7 +878,7 @@ function ModalNovaPromocao({
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4" onClick={onFechar}>
-      <div className="w-full max-w-md rounded-xl border border-white/10 bg-[#0F1B2D] p-5" onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0F1B2D] p-5" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="flex items-center gap-2 text-lg font-semibold text-white">
             <CalendarPlus className="h-5 w-5 text-[#D4AF37]" /> Nova promoção
@@ -1020,7 +1021,7 @@ function DetalheConferencia({
   const quando = new Date(c.conferidoEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
   return (
     <div className="fixed inset-0 z-40 flex items-start justify-center overflow-auto bg-black/60 p-4" onClick={onFechar}>
-      <div className="mt-10 w-full max-w-2xl rounded-xl border border-white/10 bg-[#0F1B2D] p-5" onClick={(e) => e.stopPropagation()}>
+      <div className="mt-10 w-full max-w-2xl rounded-2xl border border-white/10 bg-[#0F1B2D] p-5" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
             <h3 className="flex items-center gap-2 text-lg font-semibold text-white">

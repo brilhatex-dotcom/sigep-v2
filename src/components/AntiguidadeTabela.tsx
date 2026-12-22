@@ -193,7 +193,7 @@ export default function AntiguidadeTabela({
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-white/5 bg-[#0F1B2D]">
+      <div className="overflow-x-auto rounded-2xl border border-white/5 bg-[#0F1B2D]">
         <table className="min-w-full text-sm">
           <thead className="sticky top-0 z-10 bg-[#0F1B2D]">
             <tr className="border-b border-white/10 text-left text-xs uppercase tracking-wider text-[#94A3B8]">

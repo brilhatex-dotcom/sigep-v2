@@ -10,6 +10,7 @@ import { mesclar3 } from "@/lib/escalaMescla";
 import { novaEscala } from "../EscalaClient";
 import { avisar, confirmar } from "@/components/Avisos";
 import { compararAntiguidade } from "@/lib/antiguidade";
+import { comTema, corBorda, corSombra, corTexto, fundo, letra } from "@/lib/tema";
 
 /* Lugares selecionáveis (DPM/CIA/Pelotão/seções) para o botão "mudar de
    lotação" no quadro de equipes. Achatado do organograma (sem a raiz). */
@@ -1027,12 +1028,12 @@ function QuadroEquipes({
                 {f.label}
                 {isLast && (
                   <button className="no-print" title="Adicionar outra linha desta função"
-                    style={{ ...btnSt, background: "#12351f", color: "#9fe6bd" }}
+                    style={{ ...btnSt, ...fundo("#12351f"), color: corTexto("#9fe6bd") }}
                     onClick={() => addLinha(f.baseKey)}>＋</button>
                 )}
                 {f.extra !== 0 && isLast && (
                   <button className="no-print" title="Remover esta linha"
-                    style={{ ...btnSt, background: "#3a1d24", color: "#f0a0a0" }}
+                    style={{ ...btnSt, ...fundo("#3a1d24"), color: corTexto("#f0a0a0") }}
                     onClick={() => removeLinha(f.baseKey)}>－</button>
                 )}
               </td>
@@ -1065,13 +1066,13 @@ function QuadroEquipes({
                     {id ? (
                       <div
                         className={"mp-q-chip" + (af ? " af" : "")}
-                        style={af ? undefined : (cor ? { background: cor, borderColor: cor } : undefined)}
+                        style={af ? undefined : (cor ? { ...fundo(cor), borderColor: corBorda(cor) } : undefined)}
                         draggable
                         onDragStart={() => setDrag({ team: lt, fk: f.key })}
                         onDragEnd={() => setDrag(null)}
                         title={nomeDe(id) + textoAf(afReg) + (jmsReg ? ` · ${textoJms(jmsReg)}` : "") + " · arraste para mover"}
                       >
-                        <span className="mp-q-nome" style={af ? undefined : { color: "#0a1020" }}>{nomeDe(id)}</span>
+                        <span className="mp-q-nome" style={af ? undefined : { color: corTexto("#0a1020") }}>{nomeDe(id)}</span>
                         {jmsReg && <span className="mp-jms-tag no-print">JMS</span>}
                         <span className="mp-q-acoes no-print">
                           {onBaixar && (
@@ -1113,7 +1114,7 @@ function QuadroEquipes({
                             fora — é a leitura que o escalante precisa conferir
                             contra o memorando, e não as duas datas soltas. */}
                         {afIni && afFim && fimDoRetorno(afFim) >= afIni && (
-                          <div style={{ fontSize: 10, color: "#9fb4d6", lineHeight: 1.3 }}>
+                          <div style={{ fontSize: letra(10), color: corTexto("#9fb4d6"), lineHeight: 1.3 }}>
                             fora de <b>{brCurto(afIni)}</b> a <b>{brCurto(fimDoRetorno(afFim))}</b>
                             {" — volta "}<b>{brCurto(afFim)}</b>
                           </div>
@@ -1128,13 +1129,13 @@ function QuadroEquipes({
                     {movCell && movCell.team === lt && movCell.fk === f.key && (
                       <div className="mp-q-afform no-print" style={{ minWidth: 230 }}>
                         <div style={{ fontWeight: 700, marginBottom: 2 }}>Mudar {sobrenome(nomeDe(id))}</div>
-                        <div style={{ fontSize: 11, color: "#9fb0c7", margin: "2px 0" }}>Para outra função (quadro):</div>
+                        <div style={{ fontSize: letra(11), color: corTexto("#9fb0c7"), margin: "2px 0" }}>Para outra função (quadro):</div>
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
                           {FUNCOES_EQUIPE.filter((ff) => ff.key !== f.baseKey).map((ff) => (
                             <button key={ff.key} onClick={() => moverFuncao(lt, f.key, id, ff.key)}>{ff.label}</button>
                           ))}
                         </div>
-                        <div style={{ fontSize: 11, color: "#9fb0c7", margin: "6px 0 2px" }}>Ou mudar de lotação (DPM/CIA/Pel.):</div>
+                        <div style={{ fontSize: letra(11), color: corTexto("#9fb0c7"), margin: "6px 0 2px" }}>Ou mudar de lotação (DPM/CIA/Pel.):</div>
                         <input value={movBusca} placeholder="buscar lugar…" onChange={(e) => setMovBusca(e.target.value)} />
                         {movBusca.trim() !== "" && (
                           <div className="mp-q-res">
@@ -1145,7 +1146,7 @@ function QuadroEquipes({
                             ))}
                           </div>
                         )}
-                        {movMsg && <div style={{ fontSize: 11, color: "#9fe6bd", marginTop: 4 }}>{movMsg}</div>}
+                        {movMsg && <div style={{ fontSize: letra(11), color: corTexto("#9fe6bd"), marginTop: 4 }}>{movMsg}</div>}
                         <div className="mp-q-afbtns"><button onClick={() => { setMovCell(null); setMovMsg(""); }}>Fechar</button></div>
                       </div>
                     )}
@@ -1886,7 +1887,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
 
   return (
     <div className="mapa-shell">
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: comTema(CSS) }} />
 
       {/* ---- Cabecalho ---- */}
       <div className="mp-top no-print">
@@ -1896,21 +1897,21 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
             <div className="mp-title">
               {grupo ? grupo.titulo : "Mapa de Escala"}{" "}
               {grupo
-                ? <span className="mp-tag" style={{ background: grupo.cor + "22", color: grupo.cor, borderColor: grupo.cor }}>serviço</span>
+                ? <span className="mp-tag" style={{ ...fundo(grupo.cor + "22"), color: corTexto(grupo.cor), borderColor: corBorda(grupo.cor) }}>serviço</span>
                 : <span className="mp-tag">Guardião</span>}
             </div>
             <div className="mp-sub">{grupo ? "Tela do serviço · mapa colorido + equipes editáveis" : "Visão do mês inteiro, gerada automaticamente. Atualiza sozinho — não precisa salvar."}</div>
             {escopo && (
               <div className="no-print" style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <span style={{ fontSize: 12.5, color: "#9fb0c7" }}>Como funciona a escala desta unidade:</span>
+                <span style={{ fontSize: letra(12.5), color: corTexto("#9fb0c7") }}>Como funciona a escala desta unidade:</span>
                 <input
                   value={cad.padraoEscala ?? "3 por 6"}
                   onChange={(e) => setCad((c) => ({ ...c, padraoEscala: e.target.value }))}
                   placeholder="ex.: 3 por 6"
-                  style={{ background: "#0a1626", color: "#E8EEF6", border: "1px solid #28395a", borderRadius: 8, padding: "6px 10px", fontSize: 13, minWidth: 140 }}
+                  style={{ ...fundo("#0a1626"), color: corTexto("#E8EEF6"), border: corBorda("1px solid #28395a"), borderRadius: 8, padding: "6px 10px", fontSize: letra(13), minWidth: 140 }}
                 />
-                <span style={{ fontSize: 11, color: "#6f82a0" }}>(cada unidade define o seu padrão)</span>
-                <button className="mp-btn" style={{ background: "#1b3a2a", borderColor: "#2e6b48", color: "#bff0d0" }} onClick={() => setFolhaAberta(true)}>📄 Folha da semana (RP)</button>
+                <span style={{ fontSize: letra(11), color: corTexto("#6f82a0") }}>(cada unidade define o seu padrão)</span>
+                <button className="mp-btn" style={{ ...fundo("#1b3a2a"), borderColor: corBorda("#2e6b48"), color: corTexto("#bff0d0") }} onClick={() => setFolhaAberta(true)}>📄 Folha da semana (RP)</button>
               </div>
             )}
           </div>
@@ -1982,7 +1983,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
       <div className="mp-legenda cores no-print">
         <b className="mp-leg-tit">Cores:</b>
         {LEGENDA_CORES.map((c) => (
-          <span key={c.nome}><i className="lg" style={{ background: c.cor }} /> {c.nome}</span>
+          <span key={c.nome}><i className="lg" style={{ ...fundo(c.cor) }} /> {c.nome}</span>
         ))}
       </div>
 
@@ -2093,7 +2094,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
                                 setArrasto({ iso, campo: srv.key, indice: i, nome: nomeDe(n) });
                               } : undefined}
                               onDragEnd={editavelDia ? () => { setArrasto(null); setAlvo(""); setSobreLixo(false); } : undefined}
-                              style={conf ? undefined : (cor ? { background: cor, color: "#0a1020" } : undefined)}
+                              style={conf ? undefined : (cor ? { ...fundo(cor), color: corTexto("#0a1020") } : undefined)}
                               /* O nome ocupa quase toda a celula, entao ELE e o alvo natural
                                  do clique. Antes o clique aqui so destacava o militar no mes, e
                                  para abrir a alteracao do dia era preciso acertar a tira de
@@ -2203,15 +2204,15 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
         <div className="mp-quadro no-print">
           <div className="mp-quadro-tit">{grupo ? `${grupo.titulo} · por equipes` : "Escala por equipes"}</div>
           <div className="mp-quadro-sub">
-            <b style={{ color: "#9fe6bd" }}>Este quadro é a fonte da escala</b> — mexeu aqui, muda o mapa e a diária. Equipes {equipesDoPadrao(cad.padraoEscala).join("/")} no {cad.padraoEscala ? `padrão ${cad.padraoEscala}` : "ciclo 24/72"}; em cima de cada letra, o dia de serviço.{!grupo && " O CPU não entra aqui."}
+            <b style={{ color: corTexto("#9fe6bd") }}>Este quadro é a fonte da escala</b> — mexeu aqui, muda o mapa e a diária. Equipes {equipesDoPadrao(cad.padraoEscala).join("/")} no {cad.padraoEscala ? `padrão ${cad.padraoEscala}` : "ciclo 24/72"}; em cima de cada letra, o dia de serviço.{!grupo && " O CPU não entra aqui."}
           </div>
           <div style={{ margin: "0 0 10px" }}>
-            <button className="mp-btn" style={{ background: "#1b3a2a", borderColor: "#2e6b48", color: "#bff0d0" }}
+            <button className="mp-btn" style={{ ...fundo("#1b3a2a"), borderColor: corBorda("#2e6b48"), color: corTexto("#bff0d0") }}
               onClick={aplicarQuadroFuturo}
               title="Aplica o quadro atual aos dias JÁ SALVOS a partir de hoje (ex.: militar novo passa a valer já no próximo dia). Preserva as permutas.">
               🔄 Aplicar o quadro aos dias futuros
             </button>
-            <span style={{ marginLeft: 8, fontSize: 11.5, color: "#8fa3bf" }}>Agora é <b>automático</b> ao mexer no quadro; este botão é só para reforçar/forçar quando quiser.</span>
+            <span style={{ marginLeft: 8, fontSize: letra(11.5), color: corTexto("#8fa3bf") }}>Agora é <b>automático</b> ao mexer no quadro; este botão é só para reforçar/forçar quando quiser.</span>
           </div>
 
           {/* Correr os dias: mostra em que data cada equipe cai mais a frente. */}
@@ -2226,7 +2227,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
             <button className="mp-btn" onClick={() => setDesloc((d) => d + 1)} title="Um dia para frente">+ 1 dia</button>
             <button className="mp-btn" onClick={() => setDesloc((d) => d + cicloDias)} title="Próximo ciclo">›</button>
             {desloc !== 0 && (
-              <button className="mp-btn" style={{ borderColor: "#6b5320", color: "#f3df9d" }}
+              <button className="mp-btn" style={{ borderColor: corBorda("#6b5320"), color: corTexto("#f3df9d") }}
                 onClick={() => setDesloc(0)}>voltar para hoje</button>
             )}
             <span className="mp-desliza-aviso">
@@ -2343,40 +2344,40 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
       {/* Editor do CPU do dia (excecao na linha) */}
       {editCpu && (
         <div className="no-print" onClick={() => setEditCpu(null)}
-          style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          style={{ position: "fixed", inset: 0, zIndex: 80, ...fundo("rgba(0,0,0,.6)"), display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
           <div onClick={(e) => e.stopPropagation()}
-            style={{ width: "100%", maxWidth: 380, background: "#0F1B2D", border: "1px solid rgba(255,255,255,.1)", borderRadius: 14, boxShadow: "0 20px 60px rgba(0,0,0,.5)" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", borderBottom: "1px solid rgba(255,255,255,.1)" }}>
-              <b style={{ color: "#fff" }}>CPU de dia · {brCurto(editCpu)}</b>
-              <button onClick={() => setEditCpu(null)} style={{ background: "none", border: "none", color: "#94A3B8", cursor: "pointer", fontSize: 18 }}>×</button>
+            style={{ width: "100%", maxWidth: 380, ...fundo("#0F1B2D"), border: corBorda("1px solid rgba(255,255,255,.1)"), borderRadius: 14, boxShadow: corSombra("0 20px 60px rgba(0,0,0,.5)") }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", borderBottom: corBorda("1px solid rgba(255,255,255,.1)") }}>
+              <b style={{ color: corTexto("#fff") }}>CPU de dia · {brCurto(editCpu)}</b>
+              <button onClick={() => setEditCpu(null)} style={{ background: "none", border: "none", color: corTexto("#94A3B8"), cursor: "pointer", fontSize: letra(18) }}>×</button>
             </div>
             <div style={{ padding: 14 }}>
-              <div style={{ fontSize: 12, color: "#94A3B8", marginBottom: 8 }}>
-                Atual: <b style={{ color: "#E8EEF6" }}>{(() => { const c = assign[editCpu]?.cpu?.[0]; return c ? nomeDe(c) : "—"; })()}</b>
-                {cad.cpuOverrides?.[editCpu] !== undefined && <span style={{ color: "#e8c877" }}> · (editado manualmente)</span>}
+              <div style={{ fontSize: letra(12), color: corTexto("#94A3B8"), marginBottom: 8 }}>
+                Atual: <b style={{ color: corTexto("#E8EEF6") }}>{(() => { const c = assign[editCpu]?.cpu?.[0]; return c ? nomeDe(c) : "—"; })()}</b>
+                {cad.cpuOverrides?.[editCpu] !== undefined && <span style={{ color: corTexto("#e8c877") }}> · (editado manualmente)</span>}
               </div>
               <input autoFocus value={buscaCpu} onChange={(e) => setBuscaCpu(e.target.value)} placeholder="Buscar militar para colocar como CPU..."
-                style={{ width: "100%", background: "#0b1626", border: "1px solid rgba(255,255,255,.12)", borderRadius: 8, padding: "8px 10px", color: "#fff", outline: "none", fontSize: 13 }} />
+                style={{ width: "100%", ...fundo("#0b1626"), border: corBorda("1px solid rgba(255,255,255,.12)"), borderRadius: 8, padding: "8px 10px", color: corTexto("#fff"), outline: "none", fontSize: letra(13) }} />
               {buscaCpu.trim().length >= 1 && (
-                <div style={{ marginTop: 6, maxHeight: 220, overflowY: "auto", border: "1px solid rgba(255,255,255,.1)", borderRadius: 8 }}>
+                <div style={{ marginTop: 6, maxHeight: 220, overflowY: "auto", border: corBorda("1px solid rgba(255,255,255,.1)"), borderRadius: 8 }}>
                   {efetivo.filter((m) => (fmtMilitar(m) + " " + (m.matricula || "")).toLowerCase().includes(buscaCpu.trim().toLowerCase())).slice(0, 12).map((m) => (
                     <button key={m.id} onClick={() => { setCpuOverride(editCpu, m.id); setEditCpu(null); }}
-                      style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 10px", background: "none", border: "none", borderBottom: "1px solid rgba(255,255,255,.05)", color: "#fff", cursor: "pointer", fontSize: 13 }}>
-                      {fmtMilitar(m)}{m.matricula ? <span style={{ color: "#94A3B8", fontSize: 11 }}> · {m.matricula}</span> : null}
+                      style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 10px", background: "none", border: "none", borderBottom: corBorda("1px solid rgba(255,255,255,.05)"), color: corTexto("#fff"), cursor: "pointer", fontSize: letra(13) }}>
+                      {fmtMilitar(m)}{m.matricula ? <span style={{ color: corTexto("#94A3B8"), fontSize: letra(11) }}> · {m.matricula}</span> : null}
                     </button>
                   ))}
                 </div>
               )}
               <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
                 <button onClick={() => { setCpuOverride(editCpu, "__FOLGA__"); setEditCpu(null); }}
-                  style={{ flex: 1, minWidth: 92, padding: "8px 10px", background: "#241a08", border: "1px solid #6b5320", borderRadius: 8, color: "#e8c877", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>Folga</button>
+                  style={{ flex: 1, minWidth: 92, padding: "8px 10px", ...fundo("#241a08"), border: corBorda("1px solid #6b5320"), borderRadius: 8, color: corTexto("#e8c877"), cursor: "pointer", fontSize: letra(13), fontWeight: 600 }}>Folga</button>
                 <button onClick={() => { setCpuOverride(editCpu, ""); setEditCpu(null); }}
                   title="Deixa o dia sem CPU (célula em branco)"
-                  style={{ flex: 1, minWidth: 92, padding: "8px 10px", background: "#2a1414", border: "1px solid #7a1f1f", borderRadius: 8, color: "#ffb3b3", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>Excluir</button>
+                  style={{ flex: 1, minWidth: 92, padding: "8px 10px", ...fundo("#2a1414"), border: corBorda("1px solid #7a1f1f"), borderRadius: 8, color: corTexto("#ffb3b3"), cursor: "pointer", fontSize: letra(13), fontWeight: 600 }}>Excluir</button>
                 <button onClick={() => { setCpuOverride(editCpu, null); setEditCpu(null); }}
-                  style={{ flex: 1, minWidth: 92, padding: "8px 10px", background: "#0b1626", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "#cdd9ea", cursor: "pointer", fontSize: 13 }}>Automático (rodízio)</button>
+                  style={{ flex: 1, minWidth: 92, padding: "8px 10px", ...fundo("#0b1626"), border: corBorda("1px solid rgba(255,255,255,.15)"), borderRadius: 8, color: corTexto("#cdd9ea"), cursor: "pointer", fontSize: letra(13) }}>Automático (rodízio)</button>
               </div>
-              <p style={{ fontSize: 11, color: "#94A3B8", marginTop: 10 }}>
+              <p style={{ fontSize: letra(11), color: corTexto("#94A3B8"), marginTop: 10 }}>
                 Vale só para <b>{brCurto(editCpu)}</b> e reflete na escala do dia.
                 <b> Folga</b> escreve &ldquo;Folga&rdquo;; <b>Excluir</b> deixa em branco; <b>Automático</b> volta ao rodízio.
               </p>
@@ -2393,7 +2394,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
           onDragOver={(e) => { e.preventDefault(); setSobreLixo(true); }}
           onDragLeave={() => setSobreLixo(false)}
           onDrop={(e) => { e.preventDefault(); soltarNoLixo(); }}
-          style={sobreLixo ? { background: "#7a1f1f", borderColor: "#ffb3b3", color: "#fff" } : undefined}
+          style={sobreLixo ? { ...fundo("#7a1f1f"), borderColor: corBorda("#ffb3b3"), color: corTexto("#fff") } : undefined}
         >
           🗑 Solte aqui para <b>tirar {arrasto.nome}</b> da escala de {brCurto(arrasto.iso)}
         </div>
@@ -2419,17 +2420,17 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
         };
         return (
           <div className="no-print" onClick={() => setEditDia(null)}
-            style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+            style={{ position: "fixed", inset: 0, zIndex: 80, ...fundo("rgba(0,0,0,.6)"), display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
             <div onClick={(e) => e.stopPropagation()}
-              style={{ width: "100%", maxWidth: 420, background: "#0F1B2D", border: "1px solid rgba(255,255,255,.1)", borderRadius: 14, boxShadow: "0 20px 60px rgba(0,0,0,.5)" }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", borderBottom: "1px solid rgba(255,255,255,.1)" }}>
-                <b style={{ color: "#fff" }}>{label} · {brCurto(iso)} {DSEM[parseISO(iso).getDay()]}</b>
-                <button onClick={() => setEditDia(null)} style={{ background: "none", border: "none", color: "#94A3B8", cursor: "pointer", fontSize: 18 }}>×</button>
+              style={{ width: "100%", maxWidth: 420, ...fundo("#0F1B2D"), border: corBorda("1px solid rgba(255,255,255,.1)"), borderRadius: 14, boxShadow: corSombra("0 20px 60px rgba(0,0,0,.5)") }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", borderBottom: corBorda("1px solid rgba(255,255,255,.1)") }}>
+                <b style={{ color: corTexto("#fff") }}>{label} · {brCurto(iso)} {DSEM[parseISO(iso).getDay()]}</b>
+                <button onClick={() => setEditDia(null)} style={{ background: "none", border: "none", color: corTexto("#94A3B8"), cursor: "pointer", fontSize: letra(18) }}>×</button>
               </div>
               <div style={{ padding: 14 }}>
-                <div style={{ fontSize: 12, color: "#94A3B8", marginBottom: 8 }}>
+                <div style={{ fontSize: letra(12), color: corTexto("#94A3B8"), marginBottom: 8 }}>
                   Neste dia
-                  {estaTravado && <span style={{ color: "#D4AF37" }}> · 🔒 alterado à mão</span>}
+                  {estaTravado && <span style={{ color: corTexto("#D4AF37") }}> · 🔒 alterado à mão</span>}
                 </div>
 
                 {/* Quem esta no dia, com as duas acoes ao lado. O "destacar"
@@ -2439,34 +2440,34 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
                   <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
                     {atuais.map((n, i) => (
                       <div key={n + i}
-                        style={{ display: "flex", alignItems: "center", gap: 6, background: "#0b1626", border: "1px solid #2b3f63", borderRadius: 8, padding: "5px 6px 5px 9px" }}>
-                        <span style={{ flex: 1, color: "#E8EEF6", fontSize: 13 }}>{n}</span>
+                        style={{ display: "flex", alignItems: "center", gap: 6, ...fundo("#0b1626"), border: corBorda("1px solid #2b3f63"), borderRadius: 8, padding: "5px 6px 5px 9px" }}>
+                        <span style={{ flex: 1, color: corTexto("#E8EEF6"), fontSize: letra(13) }}>{n}</span>
                         <button title="Destacar este militar em todo o mês"
                           onClick={() => { clickNome(tokens[i]); setEditDia(null); }}
-                          style={{ background: "#241a08", border: "1px solid #6b5320", borderRadius: 6, padding: "3px 8px", color: "#e8c877", fontSize: 11.5, cursor: "pointer", whiteSpace: "nowrap" }}>
+                          style={{ ...fundo("#241a08"), border: corBorda("1px solid #6b5320"), borderRadius: 6, padding: "3px 8px", color: corTexto("#e8c877"), fontSize: letra(11.5), cursor: "pointer", whiteSpace: "nowrap" }}>
                           ★ destacar
                         </button>
                         <button title={ehLista ? "Tirar deste dia" : "Deixar o lugar vazio neste dia"}
                           onClick={() => { gravarDia(iso, campo, ehLista ? atuais.filter((_, k) => k !== i) : []); setEditDia(null); }}
-                          style={{ background: "#2a1414", border: "1px solid #7a1f1f", borderRadius: 6, padding: "3px 8px", color: "#ffb3b3", fontSize: 11.5, cursor: "pointer", whiteSpace: "nowrap" }}>
+                          style={{ ...fundo("#2a1414"), border: corBorda("1px solid #7a1f1f"), borderRadius: 6, padding: "3px 8px", color: corTexto("#ffb3b3"), fontSize: letra(11.5), cursor: "pointer", whiteSpace: "nowrap" }}>
                           × tirar
                         </button>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div style={{ fontSize: 12.5, color: "#6f82a0", marginBottom: 10, fontStyle: "italic" }}>ninguém escalado aqui neste dia</div>
+                  <div style={{ fontSize: letra(12.5), color: corTexto("#6f82a0"), marginBottom: 10, fontStyle: "italic" }}>ninguém escalado aqui neste dia</div>
                 )}
 
                 <input autoFocus value={buscaDia} onChange={(e) => setBuscaDia(e.target.value)}
                   placeholder={ehLista ? "Buscar militar para ACRESCENTAR neste dia..." : "Buscar militar para COLOCAR neste dia..."}
-                  style={{ width: "100%", background: "#0b1626", border: "1px solid rgba(255,255,255,.12)", borderRadius: 8, padding: "8px 10px", color: "#fff", outline: "none", fontSize: 13 }} />
+                  style={{ width: "100%", ...fundo("#0b1626"), border: corBorda("1px solid rgba(255,255,255,.12)"), borderRadius: 8, padding: "8px 10px", color: corTexto("#fff"), outline: "none", fontSize: letra(13) }} />
                 {achados.length > 0 && (
-                  <div style={{ marginTop: 6, maxHeight: 220, overflowY: "auto", border: "1px solid rgba(255,255,255,.1)", borderRadius: 8 }}>
+                  <div style={{ marginTop: 6, maxHeight: 220, overflowY: "auto", border: corBorda("1px solid rgba(255,255,255,.1)"), borderRadius: 8 }}>
                     {achados.map((m) => (
                       <button key={m.id} onClick={() => por(fmtMilitar(m))}
-                        style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 10px", background: "none", border: "none", borderBottom: "1px solid rgba(255,255,255,.05)", color: "#fff", cursor: "pointer", fontSize: 13 }}>
-                        {fmtMilitar(m)}{m.matricula ? <span style={{ color: "#94A3B8", fontSize: 11 }}> · {m.matricula}</span> : null}
+                        style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 10px", background: "none", border: "none", borderBottom: corBorda("1px solid rgba(255,255,255,.05)"), color: corTexto("#fff"), cursor: "pointer", fontSize: letra(13) }}>
+                        {fmtMilitar(m)}{m.matricula ? <span style={{ color: corTexto("#94A3B8"), fontSize: letra(11) }}> · {m.matricula}</span> : null}
                       </button>
                     ))}
                   </div>
@@ -2475,13 +2476,13 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
                 <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
                   {estaTravado && (
                     <button onClick={() => { soltarDia(iso, campo); setEditDia(null); }}
-                      style={{ flex: 1, minWidth: 140, padding: "8px 10px", background: "#0b1626", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "#cdd9ea", cursor: "pointer", fontSize: 13 }}>
+                      style={{ flex: 1, minWidth: 140, padding: "8px 10px", ...fundo("#0b1626"), border: corBorda("1px solid rgba(255,255,255,.15)"), borderRadius: 8, color: corTexto("#cdd9ea"), cursor: "pointer", fontSize: letra(13) }}>
                       Voltar ao rodízio
                     </button>
                   )}
                 </div>
 
-                <p style={{ fontSize: 11, color: "#94A3B8", marginTop: 10, lineHeight: 1.5 }}>
+                <p style={{ fontSize: letra(11), color: corTexto("#94A3B8"), marginTop: 10, lineHeight: 1.5 }}>
                   Vale <b>só para {brCurto(iso)}</b>. O lugar fica marcado com 🔒 e a
                   aplicação do quadro por equipes <b>não reescreve</b> — é assim que uma
                   troca combinada para o fim do mês sobrevive até chegar o dia.
@@ -2519,7 +2520,7 @@ const CSS = `
 .mp-tag{ font-size:11px; background:#1b3a2a; color:#bff0d0; border:1px solid #2e6b48; border-radius:999px; padding:2px 8px; margin-left:6px; }
 .mp-sub{ font-size:12px; color:#9fb0c7; margin-top:2px; }
 .mp-controls{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-.mp-nav{ display:flex; gap:6px; align-items:center; }
+.mp-nav{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
 .mp-btn{ background:#16243a; color:#E8EEF6; border:1px solid #2b3f63; border-radius:8px; padding:8px 12px; font-size:13px; cursor:pointer; text-decoration:none; display:inline-block; }
 .mp-btn:hover{ border-color:#D4AF37; }
 .mp-btn.back{ background:#22324f; font-weight:600; }
@@ -2586,7 +2587,7 @@ const CSS = `
 .mp-nome.arrastando{ opacity:.35; }
 .mp-nome[draggable="true"]{ cursor:grab; }
 .mp-nome[draggable="true"]:active{ cursor:grabbing; }
-.mp-lixo{ position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:90;
+.mp-lixo{ position:fixed; left:50%; bottom:calc(18px + var(--barra-cel,0px)); transform:translateX(-50%); z-index:90;
   background:#2a1414; border:1px dashed #7a1f1f; color:#ffb3b3; border-radius:12px;
   padding:10px 18px; font-size:13px; box-shadow:0 10px 30px rgba(0,0,0,.5); pointer-events:auto; }
 .mp-cel.travado{ box-shadow:inset 0 0 0 1px #D4AF37; position:relative; }
@@ -2621,7 +2622,7 @@ const CSS = `
 .mp-rodape{ margin-top:10px; font-size:12px; color:#6f82a0; }
 
 /* Composicao das equipes */
-.mp-equipes{ margin-top:14px; background:#0F1B2D; border:1px solid #1d2c44; border-radius:12px; padding:14px; }
+.mp-equipes{ margin-top:14px; background:#0F1B2D; border:1px solid #1d2c44; border-radius:16px; padding:14px; }
 .mp-equipes-tit{ color:#D4AF37; font-weight:700; font-size:15px; }
 .mp-equipes-sub{ font-size:12px; color:#9fb0c7; margin:3px 0 12px; }
 .mp-eq-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:12px; }
@@ -2735,7 +2736,7 @@ const CSS = `
 .mp-saida-tag{ font-size:10px; background:#6b5320; color:#ffe9a8; border-radius:999px; padding:1px 7px; }
 
 /* Quadro de escala por equipes A/B/C/D (visual) */
-.mp-quadro{ margin-top:14px; background:#0F1B2D; border:1px solid #1d2c44; border-radius:12px; padding:14px; }
+.mp-quadro{ margin-top:14px; background:#0F1B2D; border:1px solid #1d2c44; border-radius:16px; padding:14px; }
 .mp-quadro-tit{ color:#D4AF37; font-weight:700; font-size:15px; }
 .mp-quadro-sub{ font-size:12px; color:#9fb0c7; margin:3px 0 12px; }
 .mp-quadro-scroll{ overflow:auto; }

@@ -5,6 +5,7 @@ import { Search, Eye, FileDown, MapPin, Loader2 } from "lucide-react";
 import SolicitacaoPermutaDoc, { type PermutaDoc } from "@/components/SolicitacaoPermutaDoc";
 import { avisar } from "@/components/Avisos";
 import { nomeDaResposta } from "@/lib/nomeArquivo";
+import TabelaCartao from "@/components/TabelaCartao";
 
 type Item = PermutaDoc & { localId: string; localRotulo: string; lotacao: string; criadoEm: string };
 type Local = { id: string; rotulo: string };
@@ -120,7 +121,7 @@ export default function ArquivoPermutasClient() {
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-[#1d2c44]">
+      <TabelaCartao titulo={1} className="overflow-x-auto rounded-xl border border-[#1d2c44]">
         <table className="w-full min-w-[760px] text-left text-sm">
           <thead>
             <tr className="bg-[#0F1B2D] text-[11px] uppercase tracking-wide text-[#94A3B8]">
@@ -157,7 +158,7 @@ export default function ArquivoPermutasClient() {
             })}
           </tbody>
         </table>
-      </div>
+      </TabelaCartao>
       <p className="mt-2 text-xs text-[#64748b]">Clique em <b>Ver</b> para abrir a permuta na tela — de lá dá para <b>Baixar PDF</b> e <b>Baixar Word</b>. O arquivo agrupa as permutas por lugar (a lotação do solicitante define o local).</p>
 
       {doc && <SolicitacaoPermutaDoc doc={doc} onFechar={() => setDoc(null)} />}

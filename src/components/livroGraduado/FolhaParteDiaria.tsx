@@ -121,6 +121,7 @@ export default function FolhaParteDiaria({ data, dados, vistoEm, vistoPor, modo,
   return (
     <div
       id={ID_FOLHA}
+      data-papel
       style={{
         width: "210mm", minHeight: "297mm", boxSizing: "border-box", padding: "14mm 16mm 16mm",
         background: "#fff", color: "#000", fontFamily: fonte, fontSize: "12pt", lineHeight: 1.35,

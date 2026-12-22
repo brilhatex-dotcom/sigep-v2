@@ -55,7 +55,7 @@ export default function EditarCertidaoP1({ titulo, campos, ajustado, onSalvar, o
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/60 p-4" onClick={onFechar}>
-      <div className="mt-8 w-full max-w-2xl rounded-xl border border-white/10 bg-[#0F1B2D] p-5" onClick={(e) => e.stopPropagation()}>
+      <div className="mt-8 w-full max-w-2xl rounded-2xl border border-white/10 bg-[#0F1B2D] p-5" onClick={(e) => e.stopPropagation()}>
         <div className="mb-1 flex items-center justify-between gap-3">
           <h3 className="text-lg font-semibold text-white">Editar declaração — {titulo}</h3>
           <button onClick={onFechar} className="text-[#94A3B8] hover:text-white"><X className="h-5 w-5" /></button>

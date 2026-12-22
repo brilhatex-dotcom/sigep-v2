@@ -169,7 +169,7 @@ export default function LotacaoLista({
       </div>
 
       {painel && (
-        <div className="mb-4 rounded-xl border border-white/10 bg-[#0F1B2D] p-4">
+        <div className="mb-4 rounded-2xl border border-white/10 bg-[#0F1B2D] p-4">
           <div className="mb-2 flex items-center gap-3 text-sm">
             <span className="font-semibold text-white">Lotações na impressão</span>
             <button onClick={marcarTodas} className="text-[#D4AF37] hover:underline">marcar todas</button>

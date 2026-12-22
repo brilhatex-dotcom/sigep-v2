@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { ChangeEvent } from "react";
+import { corBorda, corTexto, fundo, letra } from "@/lib/tema";
 
 /* =========================================================================
    AvatarUpload — o circulo do cabecalho. Mostra a foto (se houver) ou a
@@ -97,7 +98,7 @@ export default function AvatarUpload({
         style={{
           width: tamanho, height: tamanho, borderRadius: "9999px", overflow: "hidden",
           display: "flex", alignItems: "center", justifyContent: "center",
-          background: "rgba(212,175,55,0.15)", color: "#D4AF37",
+          ...fundo("rgba(212,175,55,0.15)"), color: corTexto("#D4AF37"),
           fontSize: Math.round(tamanho * 0.4), fontWeight: 700, border: "none",
           cursor: podeEditar ? "pointer" : "default", padding: 0,
         }}
@@ -113,8 +114,8 @@ export default function AvatarUpload({
       {enviando && (
         <div style={{
           position: "absolute", inset: 0, borderRadius: "9999px",
-          background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center",
-          justifyContent: "center", fontSize: 9, color: "#fff",
+          ...fundo("rgba(0,0,0,0.5)"), display: "flex", alignItems: "center",
+          justifyContent: "center", fontSize: letra(9), color: corTexto("#fff"),
         }}>...</div>
       )}
 
@@ -131,8 +132,8 @@ export default function AvatarUpload({
       {erro && (
         <div style={{
           position: "absolute", top: tamanho + 6, right: 0, whiteSpace: "nowrap",
-          background: "#3a1414", color: "#ffb3b3", border: "1px solid #7a1f1f",
-          borderRadius: 6, padding: "4px 8px", fontSize: 11, zIndex: 50,
+          ...fundo("#3a1414"), color: corTexto("#ffb3b3"), border: corBorda("1px solid #7a1f1f"),
+          borderRadius: 6, padding: "4px 8px", fontSize: letra(11), zIndex: 50,
         }}>{erro}</div>
       )}
     </div>

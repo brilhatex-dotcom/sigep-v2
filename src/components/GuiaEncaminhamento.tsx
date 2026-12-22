@@ -237,7 +237,7 @@ export default function GuiaEncaminhamento() {
       {sel && !carregando && (
         <div
           key={sel.id}
-          className="folha-diaria mx-auto bg-white text-black shadow-2xl print:shadow-none"
+          data-papel className="folha-diaria mx-auto bg-white text-black shadow-2xl print:shadow-none"
           style={{ ...FOLHA_A4, outline: editando ? "2px solid #f59e0b" : "none" }}
           contentEditable={editando}
           suppressContentEditableWarning
@@ -288,7 +288,7 @@ export default function GuiaEncaminhamento() {
         </div>
       )}
 
-      <style>{ESTILO_FOLHA}</style>
+      <style dangerouslySetInnerHTML={{ __html: ESTILO_FOLHA }} />
     </>
   );
 }

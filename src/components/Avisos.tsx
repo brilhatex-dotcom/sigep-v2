@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { CheckCircle2, AlertTriangle, Info, X, HelpCircle } from "lucide-react";
+import { corBorda } from "@/lib/tema";
 
 /* =========================================================================
    AVISOS E CONFIRMAÇÕES COM A CARA DO SISTEMA
@@ -163,7 +164,7 @@ export default function CentralAvisos() {
     <>
       {/* ---- avisos empilhados no canto ---- */}
       <div
-        className="nao-imprimir pointer-events-none fixed bottom-4 right-4 z-[9998] flex w-[min(92vw,380px)] flex-col gap-2"
+        className="nao-imprimir sobre-barra pointer-events-none fixed bottom-4 right-4 z-[9998] flex w-[min(92vw,380px)] flex-col gap-2"
         aria-live="polite"
       >
         {avisos.map((a) => {
@@ -172,8 +173,8 @@ export default function CentralAvisos() {
             <div
               key={a.id}
               role="status"
-              className="aviso-entra pointer-events-auto flex items-start gap-2.5 rounded-xl border border-white/10 bg-[#0F1B2D] px-3.5 py-3 shadow-2xl"
-              style={{ borderLeft: `3px solid ${c.barra}` }}
+              className="aviso-entra pointer-events-auto flex items-start gap-2.5 rounded-2xl border border-white/10 bg-[#0F1B2D] px-3.5 py-3 shadow-2xl"
+              style={{ borderLeft: corBorda(`3px solid ${c.barra}`) }}
             >
               <c.Icone className={`mt-0.5 h-[18px] w-[18px] shrink-0 ${c.icone}`} />
               <span className="min-w-0 flex-1 whitespace-pre-line text-[13.5px] leading-snug text-white">{a.texto}</span>

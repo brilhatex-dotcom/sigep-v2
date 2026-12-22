@@ -5,6 +5,8 @@ import { Printer, Upload, Search, Loader2, UserSearch, X } from "lucide-react";
 import { avisar, confirmar } from "@/components/Avisos";
 import { lerLevantamento } from "@/lib/levantamentoDisciplinar";
 import { imprimirElemento } from "@/lib/imprimir";
+import { corBorda, corTexto, fundo, letra } from "@/lib/tema";
+import TabelaCartao from "@/components/TabelaCartao";
 
 /* Controle de Procedimentos (P/1): rodízio dos encarregados, procedimentos
    do ano e participações de uma pessoa. */
@@ -235,7 +237,7 @@ export default function ControleProcedimentosClient() {
         {procs.length === 0 ? (
           <p className="p-6 text-center text-sm text-[#94A3B8]">Nenhum procedimento com esses filtros.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <TabelaCartao titulo={1} className="overflow-x-auto">
             <table className="w-full min-w-[820px] text-[13px]">
               <thead>
                 <tr className="bg-white/5 text-left text-[11px] uppercase text-[#94A3B8]">
@@ -259,7 +261,7 @@ export default function ControleProcedimentosClient() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TabelaCartao>
         )}
       </section>
 
@@ -303,23 +305,23 @@ export default function ControleProcedimentosClient() {
 
       {/* folha para imprimir (fora da tela) */}
       <div style={{ position: "absolute", left: -10000, top: 0 }} aria-hidden>
-        <div ref={folha} style={{ width: "297mm", padding: "12mm", fontFamily: "Arial, sans-serif", color: "#000", background: "#fff" }}>
-          <div style={{ textAlign: "center", fontWeight: 700, fontSize: 14, marginBottom: 4 }}>
+        <div data-papel ref={folha} style={{ width: "297mm", padding: "12mm", fontFamily: "Arial, sans-serif", color: corTexto("#000"), ...fundo("#fff") }}>
+          <div style={{ textAlign: "center", fontWeight: 700, fontSize: letra(14), marginBottom: 4 }}>
             CONTROLE DE {tipos.map((t) => ROTULO_TIPO[t].toUpperCase()).join(" E ")} - ENCARREGADOS
           </div>
-          <div style={{ textAlign: "center", fontWeight: 700, fontSize: 13, marginBottom: 8 }}>{ano}</div>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+          <div style={{ textAlign: "center", fontWeight: 700, fontSize: letra(13), marginBottom: 8 }}>{ano}</div>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: letra(11) }}>
             <thead>
               <tr>
-                {["ENCARREGADO", ...MESES, ...(mapa?.semData ? ["S/ DATA"] : []), "TOTAL"].map((h) => <th key={h} style={{ border: "1px solid #000", padding: "4px 3px", background: "#e5e7eb" }}>{h}</th>)}
+                {["ENCARREGADO", ...MESES, ...(mapa?.semData ? ["S/ DATA"] : []), "TOTAL"].map((h) => <th key={h} style={{ border: corBorda("1px solid #000"), padding: "4px 3px", ...fundo("#e5e7eb") }}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
               {(mapa?.rodizio ?? []).map((l) => (
                 <tr key={l.chave}>
-                  <td style={{ border: "1px solid #000", padding: "4px 6px", fontWeight: 700, textTransform: "uppercase" }}>{l.rotulo}</td>
-                  {(mapa?.semData ? [...l.meses, l.semData] : l.meses).map((c, i) => <td key={i} style={{ border: "1px solid #000", textAlign: "center" }}>{c.qtd ? (c.qtd === 1 ? "X" : c.qtd) : ""}</td>)}
-                  <td style={{ border: "1px solid #000", textAlign: "center", fontWeight: 700 }}>{String(l.total).padStart(2, "0")}</td>
+                  <td style={{ border: corBorda("1px solid #000"), padding: "4px 6px", fontWeight: 700, textTransform: "uppercase" }}>{l.rotulo}</td>
+                  {(mapa?.semData ? [...l.meses, l.semData] : l.meses).map((c, i) => <td key={i} style={{ border: corBorda("1px solid #000"), textAlign: "center" }}>{c.qtd ? (c.qtd === 1 ? "X" : c.qtd) : ""}</td>)}
+                  <td style={{ border: corBorda("1px solid #000"), textAlign: "center", fontWeight: 700 }}>{String(l.total).padStart(2, "0")}</td>
                 </tr>
               ))}
             </tbody>

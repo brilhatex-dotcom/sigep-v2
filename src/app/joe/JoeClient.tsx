@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { joeNoPeriodo, conferirPeriodo, periodoOk, type AutorizacaoJoe, type SaldoJoe } from "@/lib/joeSaldo";
 import { confirmar } from "@/components/Avisos";
 import { compararAntiguidade } from "@/lib/antiguidade";
+import { comTema, corTexto } from "@/lib/tema";
 
 /* =========================================================================
    SIGEP-18BPM · JOE — Jornada Operacional Extraordinaria.
@@ -359,7 +360,7 @@ export default function JoeClient({ perfil }: { perfil: string }) {
 
   return (
     <div className="joe-shell">
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: comTema(CSS) }} />
 
       <div className="joe-head">
         <div>
@@ -1058,7 +1059,7 @@ function JoeCardComp({
                 href={`/api/joe/${j.id}/rene`}
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ color: "#D4AF37" }}
+                style={{ color: corTexto("#D4AF37") }}
               >
                 📄 Gerar RENE
               </a>
@@ -1080,7 +1081,8 @@ const CSS = `
 .joe-shell{ color:#E8EEF6; font-family: ui-sans-serif, system-ui, Segoe UI, Roboto, Arial, sans-serif; }
 
 .joe-head{ display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:14px; flex-wrap:wrap; }
-.joe-title{ margin:0; font-size:20px; font-weight:700; color:#D4AF37; }
+.joe-title{ margin:0; font-size:24px; font-weight:700; color:#fff; }
+@media print{ .joe-title{ font-size:20px; font-weight:700; color:#D4AF37; } }
 .joe-sub{ margin:3px 0 0; font-size:13px; color:#9fb0c7; }
 .joe-head-acoes{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .saldo-btn{ font-weight:600; }
@@ -1092,9 +1094,9 @@ const CSS = `
 .joe-banner{ border-radius:9px; padding:10px 13px; font-size:13px; margin-bottom:12px; }
 .joe-banner.erro{ background:#3a1414; color:#ffb3b3; border:1px solid #7a1f1f; }
 .joe-banner.info{ background:#16243a; color:#9fb0c7; border:1px solid #2b3f63; }
-.joe-vazio{ background:#0F1B2D; border:1px dashed #2b3f63; border-radius:12px; padding:24px; text-align:center; color:#9fb0c7; font-size:14px; }
+.joe-vazio{ background:#0F1B2D; border:1px dashed #2b3f63; border-radius:16px; padding:24px; text-align:center; color:#9fb0c7; font-size:14px; }
 
-.joe-card{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:12px; padding:14px; }
+.joe-card{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:16px; padding:14px; }
 .joe-card.form{ margin-bottom:18px; }
 .joe-card-tit{ color:#D4AF37; font-weight:700; font-size:14px; margin-bottom:12px; }
 .joe-form-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px; }

@@ -120,7 +120,7 @@ export default function HistoricoJms() {
   );
 
   return (
-    <div className="rounded-xl border border-white/10 bg-[#0F1B2D] p-4">
+    <div className="rounded-2xl border border-white/10 bg-[#0F1B2D] p-4">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Chip id="todos" rotulo="Todos" />
         <Chip id="oficio" rotulo="Ofícios" />

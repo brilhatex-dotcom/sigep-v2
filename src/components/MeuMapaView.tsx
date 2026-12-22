@@ -38,7 +38,7 @@ function Mes({ ano, mes, mapa, hojeISO }: { ano: number; mes: number; mapa: Map<
   while (celulas.length % 7 !== 0) celulas.push(null);
 
   return (
-    <div className="rounded-xl border border-[#1d2c44] bg-[#0F1B2D] p-3">
+    <div className="rounded-2xl border border-[#1d2c44] bg-[#0F1B2D] p-3">
       <h2 className="mb-2 text-center text-sm font-bold text-white">{MESES[mes]} de {ano}</h2>
       <div className="grid grid-cols-7 gap-1">
         {DOW.map((d) => (
@@ -99,7 +99,7 @@ export default function MeuMapaView({
       </p>
 
       {!meuId ? (
-        <div className="rounded-xl border border-[#1d2c44] bg-[#0F1B2D] p-6 text-center text-sm text-[#94A3B8]">Seu login não está vinculado a uma ficha. Procure o P/1.</div>
+        <div className="rounded-2xl border border-[#1d2c44] bg-[#0F1B2D] p-6 text-center text-sm text-[#94A3B8]">Seu login não está vinculado a uma ficha. Procure o P/1.</div>
       ) : !temPrevisao ? (
         <div className="rounded-xl border border-amber-700/40 bg-amber-950/20 p-6 text-center text-sm text-amber-200">
           Você não tem previsão de serviço na sede. Esta aba é para o efetivo da sede que entra no rodízio (RP, FT, ROTEM, permanência, CPU…).
@@ -113,7 +113,7 @@ export default function MeuMapaView({
             ))}
           </div>
 
-          <div className="mt-4 rounded-xl border border-[#1d2c44] bg-[#0F1B2D] p-3">
+          <div className="mt-4 rounded-2xl border border-[#1d2c44] bg-[#0F1B2D] p-3">
             <div className="mb-1 text-xs font-semibold text-white">Legenda das siglas</div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#94A3B8]">
               {Object.entries(ABBR_SERVICO).map(([k, ab]) => (

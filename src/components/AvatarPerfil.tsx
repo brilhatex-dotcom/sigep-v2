@@ -6,6 +6,7 @@ import type { ChangeEvent, PointerEvent as ReactPointerEvent } from "react";
 import { X, Upload, Trash2, Move, Loader2, Check, ImagePlus } from "lucide-react";
 import { confirmar } from "@/components/Avisos";
 import { esquecerEu } from "@/lib/euCache";
+import { corBorda, corTexto, fundo } from "@/lib/tema";
 
 type Ajuste = { zoom: number; x: number; y: number };
 const PADRAO: Ajuste = { zoom: 1, x: 0, y: 0 };
@@ -35,7 +36,7 @@ async function redimensionar(file: File): Promise<Blob> {
 
 function Circulo({ src, ajuste, size, inicial }: { src: string | null; ajuste: Ajuste; size: number; inicial: string }) {
   return (
-    <div style={{ width: size, height: size, borderRadius: "9999px", overflow: "hidden", position: "relative", background: "rgba(212,175,55,0.15)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+    <div style={{ width: size, height: size, borderRadius: "9999px", overflow: "hidden", position: "relative", ...fundo("rgba(212,175,55,0.15)"), display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt={inicial} draggable={false} style={{
@@ -43,7 +44,7 @@ function Circulo({ src, ajuste, size, inicial }: { src: string | null; ajuste: A
           transform: `translate(-50%, -50%) translate(${ajuste.x}%, ${ajuste.y}%) scale(${ajuste.zoom})`,
         }} />
       ) : (
-        <span style={{ color: "#D4AF37", fontWeight: 700, fontSize: Math.round(size * 0.4) }}>{inicial}</span>
+        <span style={{ color: corTexto("#D4AF37"), fontWeight: 700, fontSize: Math.round(size * 0.4) }}>{inicial}</span>
       )}
     </div>
   );
@@ -167,7 +168,7 @@ export default function AvatarPerfil({
         type="button"
         onClick={() => { setAberto(true); setModo("ver"); }}
         title="Ver/editar foto de perfil"
-        style={{ width: tamanho, height: tamanho, borderRadius: "9999px", border: "2px solid rgba(212,175,55,0.35)", padding: 0, cursor: "pointer", background: "transparent" }}
+        style={{ width: tamanho, height: tamanho, borderRadius: "9999px", border: corBorda("2px solid rgba(212,175,55,0.35)"), padding: 0, cursor: "pointer", background: "transparent" }}
       >
         <Circulo src={src} ajuste={ajuste} size={tamanho} inicial={inicial} />
       </button>

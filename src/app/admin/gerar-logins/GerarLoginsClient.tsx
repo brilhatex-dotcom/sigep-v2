@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import EncargosManager from "@/components/EncargosManager";
 import { confirmar } from "@/components/Avisos";
+import { corBorda, corTexto, fundo, letra } from "@/lib/tema";
 
 type Preservado = { efetivoId: string; nome: string; motivo: string };
 type Previa = { totalEfetivo: number; aCorrigir: number; aCriar: number; jaNoPadrao?: number; semMatricula: number; adminsPreservados: number; preservados?: number; preservadosLista?: Preservado[] };
@@ -173,16 +174,16 @@ export default function GerarLoginsClient() {
   const totalAcao = previa ? previa.aCorrigir + previa.aCriar : 0;
 
   return (
-    <div style={{ maxWidth: 680, margin: "0 auto", color: "#E8EEF6", fontFamily: "ui-sans-serif, system-ui, sans-serif" }}>
-      <h1 style={{ fontSize: 22, fontWeight: 700, color: "#fff", marginBottom: 4 }}>Acessos dos policiais</h1>
-      <p style={{ fontSize: 13, color: "#94A3B8", marginBottom: 18 }}>
+    <div style={{ maxWidth: 680, margin: "0 auto", color: corTexto("#E8EEF6"), fontFamily: "ui-sans-serif, system-ui, sans-serif" }}>
+      <h1 style={{ fontSize: letra(24), fontWeight: 700, color: corTexto("#fff"), marginBottom: 4 }}>Acessos dos policiais</h1>
+      <p style={{ fontSize: letra(13), color: corTexto("#94A3B8"), marginBottom: 18 }}>
         Padronize os logins em massa ou resete a senha de um policial individualmente.
       </p>
 
       {/* ===== BLOCO 1: padronizacao ===== */}
-      <div style={{ background: "#0F1B2D", border: "1px solid #1d2c44", borderRadius: 12, padding: 18, marginBottom: 22 }}>
-        <div style={{ fontSize: 14, fontWeight: 700, color: "#D4AF37", marginBottom: 4 }}>Padronizar logins (login = ID · senha 12345678)</div>
-        <p style={{ fontSize: 12, color: "#94A3B8", margin: "0 0 12px" }}>
+      <div style={{ ...fundo("#0F1B2D"), border: corBorda("1px solid #1d2c44"), borderRadius: 12, padding: 18, marginBottom: 22 }}>
+        <div style={{ fontSize: letra(14), fontWeight: 700, color: corTexto("#D4AF37"), marginBottom: 4 }}>Padronizar logins (login = ID · senha 12345678)</div>
+        <p style={{ fontSize: letra(12), color: corTexto("#94A3B8"), margin: "0 0 12px" }}>
           Cada policial passa a logar pelo <b>ID</b> com a senha inicial <b>12345678</b> e, no primeiro acesso,
           é obrigado a criar uma senha nova e assinar o termo LGPD. Só entra quem está FORA do padrão (sem
           login, ou com login antigo): quem já entra pelo ID mantém a senha que criou. A conta do Ten Silas e
@@ -204,18 +205,18 @@ export default function GerarLoginsClient() {
 
         {previa && !carregando && (previa.preservadosLista?.length ?? 0) > 0 && (
           <details style={{ marginBottom: 12 }}>
-            <summary style={{ cursor: "pointer", fontSize: 12.5, color: "#D4AF37", userSelect: "none" }}>
+            <summary style={{ cursor: "pointer", fontSize: letra(12.5), color: corTexto("#D4AF37"), userSelect: "none" }}>
               Ver os {previa.preservadosLista!.length} preservados (mantêm a senha atual)
             </summary>
             <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 6 }}>
               {previa.preservadosLista!.map((p) => (
-                <div key={p.efetivoId} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 12.5, color: "#cdd9ea", background: "#0a1626", border: "1px solid #1d2c44", borderRadius: 8, padding: "7px 10px" }}>
-                  <span><b style={{ color: "#E8EEF6" }}>{p.nome}</b> <span style={{ color: "#6f82a0" }}>· ID {p.efetivoId}</span></span>
-                  <span style={{ color: p.motivo === "administrador" ? "#7fb8ff" : "#f3df9d" }}>{p.motivo}</span>
+                <div key={p.efetivoId} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: letra(12.5), color: corTexto("#cdd9ea"), ...fundo("#0a1626"), border: corBorda("1px solid #1d2c44"), borderRadius: 8, padding: "7px 10px" }}>
+                  <span><b style={{ color: corTexto("#E8EEF6") }}>{p.nome}</b> <span style={{ color: corTexto("#6f82a0") }}>· ID {p.efetivoId}</span></span>
+                  <span style={{ color: corTexto(p.motivo === "administrador" ? "#7fb8ff" : "#f3df9d") }}>{p.motivo}</span>
                 </div>
               ))}
             </div>
-            <p style={{ fontSize: 11.5, color: "#6f82a0", marginTop: 8, lineHeight: 1.5 }}>
+            <p style={{ fontSize: letra(11.5), color: corTexto("#6f82a0"), marginTop: 8, lineHeight: 1.5 }}>
               Quem aparece como <b>administrador</b> não é migrado (mantém a senha). Se algum deles NÃO deveria
               ser admin, rebaixe o perfil em <b>Gerenciar administradores</b> e rode a padronização de novo — aí ele
               migra para login = ID + senha 12345678.
@@ -231,11 +232,11 @@ export default function GerarLoginsClient() {
 
         {previa && totalAcao > 0 && !resultado && (
           confirmando ? (
-            <div style={{ background: "#2a2410", border: "1px solid #6b5320", borderRadius: 10, padding: 14 }}>
-              <p style={{ fontSize: 13, color: "#f3df9d", margin: "0 0 10px" }}>
+            <div style={{ ...fundo("#2a2410"), border: corBorda("1px solid #6b5320"), borderRadius: 10, padding: 14 }}>
+              <p style={{ fontSize: letra(13), color: corTexto("#f3df9d"), margin: "0 0 10px" }}>
                 Confirmar padronizacao de <b>{totalAcao}</b> logins? Login vira o ID, senha vira <b>12345678</b> e exige troca + termo LGPD no proximo acesso.
               </p>
-              <div style={{ display: "flex", gap: 8 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                 <button style={btn("#D4AF37", "#0a1020")} disabled={gerando} onClick={aplicar}>
                   {gerando ? "Aplicando..." : "Sim, aplicar"}
                 </button>
@@ -252,20 +253,20 @@ export default function GerarLoginsClient() {
       </div>
 
       {/* ===== BLOCO 2: reset individual ===== */}
-      <div style={{ background: "#0F1B2D", border: "1px solid #1d2c44", borderRadius: 12, padding: 18 }}>
-        <div style={{ fontSize: 14, fontWeight: 700, color: "#D4AF37", marginBottom: 4 }}>Resetar senha de um policial</div>
-        <p style={{ fontSize: 12, color: "#94A3B8", margin: "0 0 12px" }}>
+      <div style={{ ...fundo("#0F1B2D"), border: corBorda("1px solid #1d2c44"), borderRadius: 12, padding: 18 }}>
+        <div style={{ fontSize: letra(14), fontWeight: 700, color: corTexto("#D4AF37"), marginBottom: 4 }}>Resetar senha de um policial</div>
+        <p style={{ fontSize: letra(12), color: corTexto("#94A3B8"), margin: "0 0 12px" }}>
           Quando alguem esquecer a senha. A senha volta a ser 12345678 e ele cria uma nova (e assina o termo LGPD) no proximo acesso.
           Quem aparecer <b>(sem login)</b> — militar cadastrado depois da padronização — ganha o login aqui mesmo, em <b>Criar login</b>.
         </p>
 
-        <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
           <input
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") buscar(); }}
             placeholder="Nome, nome de guerra, matricula ou ID..."
-            style={{ flex: 1, background: "#0a1626", color: "#E8EEF6", border: "1px solid #28395a", borderRadius: 8, padding: "9px 12px", fontSize: 13 }}
+            style={{ flex: 1, ...fundo("#0a1626"), color: corTexto("#E8EEF6"), border: corBorda("1px solid #28395a"), borderRadius: 8, padding: "9px 12px", fontSize: letra(13) }}
           />
           <button style={btn("#16243a", "#E8EEF6", "#2b3f63")} disabled={buscando} onClick={buscar}>
             {buscando ? "..." : "Buscar"}
@@ -279,10 +280,10 @@ export default function GerarLoginsClient() {
         {lista.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {lista.map((m) => (
-              <div key={m.efetivoId} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, background: "#0a1626", border: "1px solid #1d2c44", borderRadius: 8, padding: "8px 12px" }}>
+              <div key={m.efetivoId} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, ...fundo("#0a1626"), border: corBorda("1px solid #1d2c44"), borderRadius: 8, padding: "8px 12px" }}>
                 <div>
-                  <div style={{ fontSize: 13, color: "#E8EEF6" }}>{nomeMil(m)}</div>
-                  <div style={{ fontSize: 11, color: "#6f82a0" }}>
+                  <div style={{ fontSize: letra(13), color: corTexto("#E8EEF6") }}>{nomeMil(m)}</div>
+                  <div style={{ fontSize: letra(11), color: corTexto("#6f82a0") }}>
                     Mat: {soDig(m.matricula)} · ID: {m.idSimples} {m.temLogin ? "" : "· (sem login)"}
                   </div>
                 </div>
@@ -317,25 +318,25 @@ export default function GerarLoginsClient() {
       <EncargosManager />
 
       {/* ===== BLOCO 3: gerenciar admins ===== */}
-      <div style={{ background: "#0F1B2D", border: "1px solid #1d2c44", borderRadius: 12, padding: 18, marginTop: 22 }}>
-        <div style={{ fontSize: 14, fontWeight: 700, color: "#D4AF37", marginBottom: 4 }}>Administradores do sistema</div>
-        <p style={{ fontSize: 12, color: "#94A3B8", margin: "0 0 12px" }}>
+      <div style={{ ...fundo("#0F1B2D"), border: corBorda("1px solid #1d2c44"), borderRadius: 12, padding: 18, marginTop: 22 }}>
+        <div style={{ fontSize: letra(14), fontWeight: 700, color: corTexto("#D4AF37"), marginBottom: 4 }}>Administradores do sistema</div>
+        <p style={{ fontSize: letra(12), color: corTexto("#94A3B8"), margin: "0 0 12px" }}>
           Quem tem acesso total. Promova ou rebaixe pelo nome/matricula. Todas as mudancas ficam registradas na auditoria.
         </p>
 
         {msgAdm && <div style={box("#10301f", "#2e6b48", "#bff0d0")}>{msgAdm}</div>}
 
         {/* admins atuais */}
-        <div style={{ fontSize: 12, color: "#9fb0c7", marginBottom: 6 }}>Admins atuais ({admins.length})</div>
+        <div style={{ fontSize: letra(12), color: corTexto("#9fb0c7"), marginBottom: 6 }}>Admins atuais ({admins.length})</div>
         {admins.length === 0 ? (
           <div style={box("#16243a", "#2b3f63", "#9fb0c7")}>Nenhum admin encontrado.</div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 16 }}>
             {admins.map((a) => (
-              <div key={a.login} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, background: "#0a1626", border: "1px solid #1d2c44", borderRadius: 8, padding: "8px 12px" }}>
+              <div key={a.login} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, ...fundo("#0a1626"), border: corBorda("1px solid #1d2c44"), borderRadius: 8, padding: "8px 12px" }}>
                 <div>
-                  <div style={{ fontSize: 13, color: "#E8EEF6" }}>{a.nome}</div>
-                  <div style={{ fontSize: 11, color: "#6f82a0" }}>Login: {a.matricula}</div>
+                  <div style={{ fontSize: letra(13), color: corTexto("#E8EEF6") }}>{a.nome}</div>
+                  <div style={{ fontSize: letra(11), color: corTexto("#6f82a0") }}>Login: {a.matricula}</div>
                 </div>
                 {a.efetivoId ? (
                   <button
@@ -346,7 +347,7 @@ export default function GerarLoginsClient() {
                     {mexendoAdm === a.efetivoId ? "..." : "Remover admin"}
                   </button>
                 ) : (
-                  <span style={{ fontSize: 11, color: "#6f82a0" }}>conta de sistema</span>
+                  <span style={{ fontSize: letra(11), color: corTexto("#6f82a0") }}>conta de sistema</span>
                 )}
               </div>
             ))}
@@ -354,14 +355,14 @@ export default function GerarLoginsClient() {
         )}
 
         {/* buscar para promover */}
-        <div style={{ fontSize: 12, color: "#9fb0c7", marginBottom: 6 }}>Adicionar novo admin</div>
-        <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+        <div style={{ fontSize: letra(12), color: corTexto("#9fb0c7"), marginBottom: 6 }}>Adicionar novo admin</div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
           <input
             value={buscaAdm}
             onChange={(e) => setBuscaAdm(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") carregarAdmins(buscaAdm); }}
             placeholder="Nome, nome de guerra, matricula ou ID..."
-            style={{ flex: 1, background: "#0a1626", color: "#E8EEF6", border: "1px solid #28395a", borderRadius: 8, padding: "9px 12px", fontSize: 13 }}
+            style={{ flex: 1, ...fundo("#0a1626"), color: corTexto("#E8EEF6"), border: corBorda("1px solid #28395a"), borderRadius: 8, padding: "9px 12px", fontSize: letra(13) }}
           />
           <button style={btn("#16243a", "#E8EEF6", "#2b3f63")} disabled={buscandoAdm} onClick={() => carregarAdmins(buscaAdm)}>
             {buscandoAdm ? "..." : "Buscar"}
@@ -371,15 +372,15 @@ export default function GerarLoginsClient() {
         {listaAdm.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {listaAdm.map((m) => (
-              <div key={m.efetivoId} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, background: "#0a1626", border: "1px solid #1d2c44", borderRadius: 8, padding: "8px 12px" }}>
+              <div key={m.efetivoId} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, ...fundo("#0a1626"), border: corBorda("1px solid #1d2c44"), borderRadius: 8, padding: "8px 12px" }}>
                 <div>
-                  <div style={{ fontSize: 13, color: "#E8EEF6" }}>{m.nome}</div>
-                  <div style={{ fontSize: 11, color: "#6f82a0" }}>
+                  <div style={{ fontSize: letra(13), color: corTexto("#E8EEF6") }}>{m.nome}</div>
+                  <div style={{ fontSize: letra(11), color: corTexto("#6f82a0") }}>
                     Mat: {m.matricula} {m.jaAdmin ? "· ja e admin" : m.temLogin ? "" : "· (sem login)"}
                   </div>
                 </div>
                 {m.jaAdmin ? (
-                  <span style={{ fontSize: 12, color: "#9fe6bd" }}>✓ admin</span>
+                  <span style={{ fontSize: letra(12), color: corTexto("#9fe6bd") }}>✓ admin</span>
                 ) : (
                   <button
                     style={btn(m.temLogin ? "#D4AF37" : "#16243a", m.temLogin ? "#0a1020" : "#6f82a0", m.temLogin ? "#D4AF37" : "#2b3f63")}
@@ -398,7 +399,7 @@ export default function GerarLoginsClient() {
         )}
       </div>
 
-      <p style={{ fontSize: 12, color: "#6f82a0", marginTop: 18, lineHeight: 1.5 }}>
+      <p style={{ fontSize: letra(12), color: corTexto("#6f82a0"), marginTop: 18, lineHeight: 1.5 }}>
         Instrucao para a tropa: &quot;Seu login e o seu ID e a senha inicial e 12345678. No primeiro acesso o sistema pede para criar uma senha nova (minimo 8 caracteres, misturando letras com numeros ou simbolos) e assinar o termo LGPD.&quot;
       </p>
     </div>
@@ -410,16 +411,16 @@ function soDig(v: string | null): string { return String(v || "").replace(/\D/g,
 function Num({ v, l, destaque, alerta }: { v: number; l: string; destaque?: boolean; alerta?: boolean }) {
   const cor = alerta ? "#f3df9d" : destaque ? "#D4AF37" : "#E8EEF6";
   return (
-    <div style={{ background: "#0a1626", border: "1px solid #1d2c44", borderRadius: 9, padding: 12 }}>
-      <div style={{ fontSize: 22, fontWeight: 700, color: cor }}>{v}</div>
-      <div style={{ fontSize: 11, color: "#6f82a0", marginTop: 2 }}>{l}</div>
+    <div style={{ ...fundo("#0a1626"), border: corBorda("1px solid #1d2c44"), borderRadius: 9, padding: 12 }}>
+      <div style={{ fontSize: letra(22), fontWeight: 700, color: corTexto(cor) }}>{v}</div>
+      <div style={{ fontSize: letra(11), color: corTexto("#6f82a0"), marginTop: 2 }}>{l}</div>
     </div>
   );
 }
 
 function box(bg: string, bd: string, fg: string): React.CSSProperties {
-  return { background: bg, border: "1px solid " + bd, color: fg, borderRadius: 10, padding: "11px 14px", fontSize: 13, marginBottom: 14 };
+  return { ...fundo(bg), border: corBorda("1px solid " + bd), color: corTexto(fg), borderRadius: 10, padding: "11px 14px", fontSize: letra(13), marginBottom: 14 };
 }
 function btn(bg: string, fg: string, bd?: string): React.CSSProperties {
-  return { background: bg, color: fg, border: "1px solid " + (bd || bg), borderRadius: 9, padding: "9px 14px", fontSize: 13, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" };
+  return { ...fundo(bg), color: corTexto(fg), border: corBorda("1px solid " + (bd || bg)), borderRadius: 9, padding: "9px 14px", fontSize: letra(13), fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" };
 }

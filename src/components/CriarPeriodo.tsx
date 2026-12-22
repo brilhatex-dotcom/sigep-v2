@@ -37,7 +37,7 @@ export default function CriarPeriodo() {
   }
 
   return (
-    <div className="mx-auto max-w-md rounded-xl border border-white/10 bg-[#0F1B2D] p-6">
+    <div className="mx-auto max-w-md rounded-2xl border border-white/10 bg-[#0F1B2D] p-6">
       <h2 className="mb-1 text-lg font-semibold text-white">
         Abrir período de promoção
       </h2>

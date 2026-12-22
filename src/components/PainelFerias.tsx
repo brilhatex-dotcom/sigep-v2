@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Plane, ChevronRight, Users, CalendarClock, AlertTriangle } from "lucide-react";
 import { COR_FAIXA, FaixaFerias, IndicadoresFerias, ItemFerias } from "@/lib/feriasPainel";
+import { corBorda, corTexto, fundo } from "@/lib/tema";
 
 /* Painel "Efetivo em férias" do Dashboard (P/1): contagem regressiva por
    cartão, barra do período cumprido e indicadores de recomposição. */
@@ -48,7 +49,7 @@ export default function PainelFerias({ cartoes, indicadores, totalMilitares, pct
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-[#94A3B8]">
           {LEGENDA.map((l) => (
             <span key={l.faixa} className="inline-flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: COR_FAIXA[l.faixa] }} />
+              <span className="h-2 w-2 rounded-full" style={{ ...fundo(COR_FAIXA[l.faixa], "backgroundColor") }} />
               {l.rotulo}
             </span>
           ))}
@@ -69,7 +70,7 @@ function Indicador({ Icone, cor, valor, rotulo, dica }: {
   return (
     <div className="rounded-lg border border-white/5 bg-white/5 px-2.5 py-2" title={dica}>
       <div className="flex items-center gap-1.5">
-        <Icone className="h-3.5 w-3.5 shrink-0" style={{ color: cor }} />
+        <Icone className="h-3.5 w-3.5 shrink-0" style={{ color: corTexto(cor) }} />
         <span className="text-lg font-bold leading-none text-white">{valor}</span>
       </div>
       <p className="mt-1 text-[10px] leading-tight text-[#94A3B8]">{rotulo}</p>
@@ -108,13 +109,13 @@ function Cartao({ c }: { c: ItemFerias }) {
         {/* tarjeta da contagem regressiva */}
         <div
           className="flex w-[76px] shrink-0 flex-col items-center justify-center rounded-lg border px-1 py-2 text-center"
-          style={{ borderColor: `${cor}66`, backgroundColor: `${cor}1f` }}
+          style={{ borderColor: corBorda(`${cor}66`), ...fundo(`${cor}1f`, "backgroundColor") }}
           title={terminaHoje ? "As férias terminam hoje" : `${c.restam} ${c.restam === 1 ? "dia restante" : "dias restantes"} até o término`}
         >
-          <span className="text-2xl font-extrabold leading-none" style={{ color: cor }}>
+          <span className="text-2xl font-extrabold leading-none" style={{ color: corTexto(cor) }}>
             {terminaHoje ? "HOJE" : c.restam}
           </span>
-          <span className="mt-1 text-[8.5px] font-bold uppercase leading-tight tracking-wide" style={{ color: cor }}>
+          <span className="mt-1 text-[8.5px] font-bold uppercase leading-tight tracking-wide" style={{ color: corTexto(cor) }}>
             {terminaHoje ? "último dia" : c.restam === 1 ? "dia restante" : "dias restantes"}
           </span>
         </div>
@@ -128,7 +129,7 @@ function Cartao({ c }: { c: ItemFerias }) {
             role="progressbar" aria-valuenow={c.pct} aria-valuemin={0} aria-valuemax={100}
             aria-label="Período de férias cumprido"
           >
-            <div className="h-full rounded-full" style={{ width: `${c.pct}%`, backgroundColor: cor }} />
+            <div className="h-full rounded-full" style={{ width: `${c.pct}%`, ...fundo(cor, "backgroundColor") }} />
           </div>
           <p className="mt-1 flex justify-between text-[10px] text-[#94A3B8]">
             <span><b className="text-white/90">{c.pct}%</b> cumprido</span>

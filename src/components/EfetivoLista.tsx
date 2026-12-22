@@ -3,6 +3,7 @@
 import { useMemo, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Search, ChevronRight } from "lucide-react";
+import TabelaCartao from "@/components/TabelaCartao";
 
 type Militar = {
   id: string;
@@ -109,7 +110,7 @@ export default function EfetivoLista({
         Mostrando <span className="font-semibold text-white">{filtrados.length}</span> de {militares.length} militares
       </p>
 
-      <div className="overflow-x-auto rounded-xl border border-white/5 bg-[#0F1B2D]">
+      <TabelaCartao titulo={1} className="overflow-x-auto rounded-2xl border border-white/5 bg-[#0F1B2D]">
         <table className="min-w-full text-sm">
           <thead>
             <tr className="border-b border-white/10 text-left text-xs uppercase tracking-wider text-[#94A3B8]">
@@ -156,7 +157,7 @@ export default function EfetivoLista({
             )}
           </tbody>
         </table>
-      </div>
+      </TabelaCartao>
     </div>
   );
 }

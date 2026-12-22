@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Loader2, NotebookPen, CalendarCheck, RefreshCw } from "lucide-react";
 import { avisar, confirmar } from "@/components/Avisos";
+import TabelaCartao from "@/components/TabelaCartao";
 
 /* A tela da conferência das datas de inclusão (ver lib/inclusaoBarra e
    /api/efetivo/inclusao). Cada linha já vem com a data sugerida no campo;
@@ -96,7 +97,7 @@ export default function InclusaoBarraClient() {
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-white/10">
+      <TabelaCartao titulo={0} className="overflow-x-auto rounded-xl border border-white/10">
         <table className="min-w-full text-sm">
           <thead className="bg-[#0F1B2D] text-left text-[11px] uppercase tracking-wider text-[#94A3B8]">
             <tr>
@@ -147,7 +148,7 @@ export default function InclusaoBarraClient() {
             ))}
           </tbody>
         </table>
-      </div>
+      </TabelaCartao>
     </div>
   );
 }

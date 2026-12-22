@@ -195,7 +195,7 @@ export default function PlanilhaPadraoPainel() {
   const r = dados?.resumo;
 
   return (
-    <div className="rounded-xl border border-[#D4AF37]/20 bg-[#0F1B2D] text-white">
+    <div className="rounded-2xl border border-[#D4AF37]/20 bg-[#0F1B2D] text-white">
       <button onClick={() => setAberto((v) => !v)} className="flex w-full items-center gap-3 p-4 text-left">
         <FileSpreadsheet className="h-6 w-6 shrink-0 text-[#D4AF37]" />
         <div className="flex-1">

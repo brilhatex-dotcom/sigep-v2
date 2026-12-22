@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { ehJms, jmsDoDia, textoJms } from "@/lib/escalaMotor";
 import { useGravacao } from "@/lib/gravacaoEscala";
 import { avisar } from "@/components/Avisos";
+import { comTema, corBorda, corSombra, corTexto, fundo, letra } from "@/lib/tema";
 
 /* =========================================================================
    CPU de dia — calendário mensal (colunas por semana, terça→segunda).
@@ -192,7 +193,7 @@ export default function CpuCalendarioClient() {
 
   return (
     <div className="cpuc-wrap">
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: comTema(CSS) }} />
       <div className="cpuc-bar">
         <a className="cpuc-btn" href="/escalas/mapa">← Voltar</a>
         <button className="cpuc-btn" title="Mês anterior" onClick={() => irMes(-1)}>◀</button>
@@ -257,45 +258,45 @@ export default function CpuCalendarioClient() {
 
       {/* Prévia EDITÁVEL da folha semanal (com telefones) para imprimir */}
       {previewSem && montado && createPortal((
-        <div id="cpuprev-overlay" style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.6)", overflow: "auto" }}>
-          <div className="no-print" style={{ position: "sticky", top: 0, display: "flex", gap: 8, alignItems: "center", background: "#0b1626", padding: "8px 12px" }}>
-            <button onClick={() => window.print()} style={{ background: "#2563eb", color: "#fff", border: "none", borderRadius: 8, padding: "8px 14px", cursor: "pointer", fontWeight: 600 }}>🖨 Imprimir / PDF</button>
-            <button onClick={() => setPreviewSem(null)} style={{ background: "#dc2626", color: "#fff", border: "none", borderRadius: 8, padding: "8px 14px", cursor: "pointer" }}>Fechar</button>
-            <span style={{ color: "#94A3B8", fontSize: 12, marginLeft: 6 }}>Você pode editar os nomes e telefones antes de imprimir (clique nas células).</span>
+        <div id="cpuprev-overlay" style={{ position: "fixed", inset: 0, zIndex: 90, ...fundo("rgba(0,0,0,.6)"), overflow: "auto" }}>
+          <div className="no-print" style={{ position: "sticky", top: 0, display: "flex", gap: 8, alignItems: "center", ...fundo("#0b1626"), padding: "8px 12px" }}>
+            <button onClick={() => window.print()} style={{ ...fundo("#2563eb"), color: corTexto("#fff"), border: "none", borderRadius: 8, padding: "8px 14px", cursor: "pointer", fontWeight: 600 }}>🖨 Imprimir / PDF</button>
+            <button onClick={() => setPreviewSem(null)} style={{ ...fundo("#dc2626"), color: corTexto("#fff"), border: "none", borderRadius: 8, padding: "8px 14px", cursor: "pointer" }}>Fechar</button>
+            <span style={{ color: corTexto("#94A3B8"), fontSize: letra(12), marginLeft: 6 }}>Você pode editar os nomes e telefones antes de imprimir (clique nas células).</span>
           </div>
-          <div id="cpuprev-sheet" style={{ background: "#fff", color: "#000", width: "277mm", maxWidth: "100%", margin: "16px auto", padding: "12mm", fontFamily: '"Times New Roman", Times, serif', boxShadow: "0 10px 40px rgba(0,0,0,.4)" }}>
+          <div data-papel id="cpuprev-sheet" style={{ ...fundo("#fff"), color: corTexto("#000"), width: "277mm", maxWidth: "100%", margin: "16px auto", padding: "12mm", fontFamily: '"Times New Roman", Times, serif', boxShadow: corSombra("0 10px 40px rgba(0,0,0,.4)") }}>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <div style={{ width: "26mm", height: "24mm", display: "flex", alignItems: "center", justifyContent: "center" }}>{brasoes.pmma ? <img src={brasoes.pmma} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} /> : null}</div>
               <div style={{ flex: 1, textAlign: "center" }}>
                 {brasoes.ma ? <img src={brasoes.ma} alt="" style={{ height: "17mm", objectFit: "contain", display: "block", margin: "0 auto" }} /> : null}
-                {ORG.map((l, i) => <div key={i} style={{ fontSize: i >= 5 ? 10.5 : 13, fontWeight: i >= 5 ? 400 : 700, lineHeight: 1.28 }}>{l}</div>)}
+                {ORG.map((l, i) => <div key={i} style={{ fontSize: letra(i >= 5 ? 10.5 : 13), fontWeight: i >= 5 ? 400 : 700, lineHeight: 1.28 }}>{l}</div>)}
               </div>
               <div style={{ width: "26mm", height: "24mm", display: "flex", alignItems: "center", justifyContent: "center" }}>{brasoes.bpm ? <img src={brasoes.bpm} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} /> : null}</div>
             </div>
             <div style={{ display: "flex", alignItems: "flex-end", gap: 10, margin: "8px 0" }}>
-              <div style={{ textAlign: "center", fontSize: 11 }}>
+              <div style={{ textAlign: "center", fontSize: letra(11) }}>
                 <div style={{ fontWeight: 700 }}>VISTO</div>
                 {chefe.cmtAssinatura ? <img src={chefe.cmtAssinatura} alt="" style={{ height: "14mm", objectFit: "contain" }} /> : <div style={{ height: "14mm" }} />}
                 <div>Cmt. do 18º BPM</div>
               </div>
-              <div style={{ flex: 1, textAlign: "center", fontWeight: 700, textDecoration: "underline", fontSize: 14 }}>ESCALA DE SERVIÇO SEMANAL CPU (18º BPM)</div>
+              <div style={{ flex: 1, textAlign: "center", fontWeight: 700, textDecoration: "underline", fontSize: letra(14) }}>ESCALA DE SERVIÇO SEMANAL CPU (18º BPM)</div>
             </div>
             <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 8 }}>
               <thead>
                 <tr>{Array.from({ length: 7 }, (_, i) => somaDias(previewSem, i)).map((iso) => (
-                  <th key={iso} style={{ border: "1px solid #000", padding: "6px 4px", fontSize: 11, textAlign: "center" }}>
+                  <th key={iso} style={{ border: corBorda("1px solid #000"), padding: "6px 4px", fontSize: letra(11), textAlign: "center" }}>
                     <div>{DSEM_FULL[parseISO(iso).getDay()].replace("-FEIRA", "")}</div><div>({brData(iso)})</div>
                   </th>
                 ))}</tr>
               </thead>
               <tbody>
                 <tr>{Array.from({ length: 7 }, (_, i) => somaDias(previewSem, i)).map((iso) => (
-                  <td key={iso} style={{ border: "1px solid #000", padding: "6px 4px", textAlign: "center", fontStyle: "italic", fontSize: 13, height: "48px", verticalAlign: "middle" }}>
+                  <td key={iso} style={{ border: corBorda("1px solid #000"), padding: "6px 4px", textAlign: "center", fontStyle: "italic", fontSize: letra(13), height: "48px", verticalAlign: "middle" }}>
                     <EdCell init={nomeDe(iso).nome || ""} />
                   </td>
                 ))}</tr>
                 <tr>{Array.from({ length: 7 }, (_, i) => somaDias(previewSem, i)).map((iso) => (
-                  <td key={iso} style={{ border: "1px solid #000", padding: "6px 4px", textAlign: "center", fontSize: 11 }}>
+                  <td key={iso} style={{ border: corBorda("1px solid #000"), padding: "6px 4px", textAlign: "center", fontSize: letra(11) }}>
                     <EdCell init={foneDe(iso)} />
                   </td>
                 ))}</tr>
@@ -304,11 +305,11 @@ export default function CpuCalendarioClient() {
             {/* Assinatura do chefe — bem mais abaixo, com espaço para assinar */}
             <div style={{ textAlign: "center", marginTop: "42mm" }}>
               {!chefe.assinarGov && chefe.assinatura ? <img src={chefe.assinatura} alt="" style={{ height: "16mm", objectFit: "contain", display: "block", margin: "0 auto" }} /> : null}
-              <div style={{ fontWeight: 700, fontSize: 12 }}>{chefe.nome || "—"}</div>
-              <div style={{ fontSize: 11 }}>{chefe.funcao || ""}</div>
+              <div style={{ fontWeight: 700, fontSize: letra(12) }}>{chefe.nome || "—"}</div>
+              <div style={{ fontSize: letra(11) }}>{chefe.funcao || ""}</div>
             </div>
           </div>
-          <style>{`
+          <style dangerouslySetInnerHTML={{ __html: `
             @media print {
               body > *:not(#cpuprev-overlay){ display:none !important; }
               #cpuprev-overlay{ position:static !important; overflow:visible !important; background:#fff !important; }
@@ -316,7 +317,7 @@ export default function CpuCalendarioClient() {
               #cpuprev-sheet{ box-shadow:none !important; margin:0 !important; width:100% !important; padding:8mm !important; }
               @page{ size:A4 landscape; margin:8mm; }
             }
-          `}</style>
+          ` }} />
         </div>
       ), document.body)}
     </div>
@@ -325,7 +326,7 @@ export default function CpuCalendarioClient() {
 
 const CSS = `
 .cpuc-wrap{ color:#E8EEF6; }
-.cpuc-bar{ display:flex; align-items:center; flex-wrap:wrap; gap:10px; background:#0F1B2D; border:1px solid #1d2c44; border-radius:12px; padding:12px 14px; margin-bottom:14px; }
+.cpuc-bar{ display:flex; align-items:center; flex-wrap:wrap; gap:10px; background:#0F1B2D; border:1px solid #1d2c44; border-radius:16px; padding:12px 14px; margin-bottom:14px; }
 .cpuc-btn{ background:#16243a; color:#E8EEF6; border:1px solid #2b3f63; border-radius:8px; padding:8px 12px; font-size:13px; cursor:pointer; text-decoration:none; }
 .cpuc-btn:hover{ border-color:#D4AF37; }
 .cpuc-mes{ font-weight:700; text-transform:capitalize; min-width:130px; text-align:center; }

@@ -277,7 +277,7 @@ export default function MinhasFeriasPainel({ cartoes }: { cartoes: CartaoFerias[
 
       {/* ---------- as que já passaram ---------- */}
       {anteriores.length > 0 && (
-        <details className="group rounded-xl border border-[#1d2c44] bg-[#0F1B2D]">
+        <details className="group rounded-2xl border border-[#1d2c44] bg-[#0F1B2D]">
           <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold text-[#cdd9ea]">
             <History className="h-4 w-4 text-[#94A3B8]" /> Férias anteriores ({anteriores.length})
             <ChevronDown className="ml-auto h-4 w-4 text-[#94A3B8] transition group-open:rotate-180" />
@@ -301,7 +301,7 @@ export default function MinhasFeriasPainel({ cartoes }: { cartoes: CartaoFerias[
       {/* confirmação da assinatura */}
       {assinando && (
         <div className="fixed inset-0 z-[80] grid place-items-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-xl border border-white/15 bg-[#0F1B2D] p-5">
+          <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#0F1B2D] p-5">
             <h3 className="mb-1 flex items-center gap-2 text-base font-bold text-white">
               <FileSignature className="h-5 w-5 text-[#D4AF37]" /> Assinar memorando
             </h3>

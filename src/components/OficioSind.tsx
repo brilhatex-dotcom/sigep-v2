@@ -114,7 +114,7 @@ export default function OficioSind(props: Props) {
       <label className="text-white">Edite o texto abaixo e confira o resultado na folha. Mantenha cada campo em uma linha.
       <textarea disabled={ocupado} aria-label="Texto do ofício" className="mt-2 w-full rounded p-3" style={{color:"black",background:"white"}} rows={10} maxLength={16000} value={texto} onChange={e=>editar(e.target.value)}/></label>
     </section>}
-    <article className="mx-auto bg-white text-black" style={{maxWidth:"210mm",padding:"15mm 20mm 20mm 30mm",boxSizing:"border-box",fontFamily:"Times New Roman, serif",fontSize:"12pt",lineHeight:1.35}}>
+    <article data-papel className="mx-auto bg-white text-black" style={{maxWidth:"210mm",padding:"15mm 20mm 20mm 30mm",boxSizing:"border-box",fontFamily:"Times New Roman, serif",fontSize:"12pt",lineHeight:1.35}}>
       {/* Cabeçalho oficial */}
         <div style={{ display: "flex", alignItems: "center", gap: "4mm" }} contentEditable={false}>
           <img src="/brasoes/pmma-190.jpg" alt="" style={{ width: "26mm", height: "22mm", objectFit: "contain" }} onError={(e) => { (e.target as HTMLImageElement).style.visibility = "hidden"; }} />
@@ -143,7 +143,7 @@ export default function OficioSind(props: Props) {
         }}>{l.campo && <strong>{l.campo}</strong>}{l.texto.slice(l.campo.length) || (!l.campo && "\u00a0")}</p>)}
       </div>
     </article>
-    <style>{`
+    <style dangerouslySetInnerHTML={{ __html: `
       #oficio-sind fieldset :is(button,label,select){border:1px solid #64748b;padding:6px 10px;border-radius:6px;cursor:pointer}
       @media screen and (max-width:790px) {
         #oficio-sind article{padding:20px 4%!important;font-size:11pt!important}
@@ -157,6 +157,6 @@ export default function OficioSind(props: Props) {
         #oficio-sind fieldset,#oficio-sind section{display:none!important}
         #oficio-sind article>div:last-child{display:block!important}
         @page{size:A4;margin:15mm 20mm 20mm 30mm}
-      }`}</style>
+      }` }} />
   </div>, document.body);
 }

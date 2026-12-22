@@ -4,6 +4,7 @@ import AppShell from "@/components/AppShell";
 import BackupBotao from "@/components/BackupBotao";
 import AvisoPrivacidadeDoc from "@/components/AvisoPrivacidadeDoc";
 import DocumentosLgpd from "@/components/DocumentosLgpd";
+import { corTexto, fundo } from "@/lib/tema";
 
 export const dynamic = "force-dynamic";
 
@@ -80,10 +81,10 @@ export default async function GovernancaPage() {
           {ITENS.map((it) => {
             const c = COR[it.status];
             return (
-              <div key={it.titulo} className="rounded-xl border border-[#1d2c44] bg-[#0F1B2D] p-4">
+              <div key={it.titulo} className="rounded-2xl border border-[#1d2c44] bg-[#0F1B2D] p-4">
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <h2 className="text-sm font-bold text-white">{it.titulo}</h2>
-                  <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: c.bg, color: c.fg }}>{c.rot}</span>
+                  <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ ...fundo(c.bg), color: corTexto(c.fg) }}>{c.rot}</span>
                 </div>
                 <p className="text-xs leading-relaxed text-[#94A3B8]">{it.texto}</p>
               </div>
@@ -97,13 +98,13 @@ export default async function GovernancaPage() {
           <AvisoPrivacidadeDoc />
         </div>
 
-        <div className="mt-4 rounded-xl border border-[#1d2c44] bg-[#0F1B2D] p-4">
+        <div className="mt-4 rounded-2xl border border-[#1d2c44] bg-[#0F1B2D] p-4">
           <h2 className="mb-1 text-sm font-bold text-white">📄 Documentos LGPD</h2>
           <p className="mb-3 text-xs text-[#94A3B8]">Além do Aviso de Privacidade: política de retenção/descarte, designação do Encarregado (DPO) e o registro das operações de tratamento (ROPA). Editáveis e imprimíveis — completam a parte documental exigida pela LGPD.</p>
           <DocumentosLgpd />
         </div>
 
-        <div className="mt-4 rounded-xl border border-[#1d2c44] bg-[#0F1B2D] p-4">
+        <div className="mt-4 rounded-2xl border border-[#1d2c44] bg-[#0F1B2D] p-4">
           <h2 className="mb-1 text-sm font-bold text-white">💾 Backup externo</h2>
           <p className="mb-3 text-xs text-[#94A3B8]">
             Cópia completa dos dados FORA do provedor do banco. Baixe e guarde no e-mail/Drive, ou configure o envio automático por e-mail.

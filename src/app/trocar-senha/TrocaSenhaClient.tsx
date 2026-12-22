@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
+import { comTema, corBorda, corSombra, corTexto, fundo, letra } from "@/lib/tema";
 
 export default function TrocaSenhaClient({ nome }: { nome: string }) {
   const router = useRouter();
@@ -40,10 +41,10 @@ export default function TrocaSenhaClient({ nome }: { nome: string }) {
 
   return (
     <div style={S.wrap}>
-      <style dangerouslySetInnerHTML={{ __html: GLOBAL }} />
+      <style dangerouslySetInnerHTML={{ __html: comTema(GLOBAL) }} />
       <div style={S.card}>
         <div style={S.brasaoLinha}>
-          <div style={S.logoTxt}>SIGEP-<span style={{ color: "#D4AF37" }}>18BPM</span></div>
+          <div style={S.logoTxt}>SIGEP-<span style={{ color: corTexto("#D4AF37") }}>18BPM</span></div>
         </div>
 
         <h1 style={S.titulo}>Defina sua senha</h1>
@@ -89,16 +90,16 @@ export default function TrocaSenhaClient({ nome }: { nome: string }) {
 const GLOBAL = `body{ margin:0; background:#08111F; }`;
 
 const S: Record<string, React.CSSProperties> = {
-  wrap: { minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "#08111F", padding: 20, fontFamily: "ui-sans-serif, system-ui, Segoe UI, Roboto, Arial, sans-serif" },
-  card: { width: "100%", maxWidth: 380, background: "#0F1B2D", border: "1px solid #1d2c44", borderRadius: 16, padding: 26, boxShadow: "0 20px 60px rgba(0,0,0,.5)", color: "#E8EEF6" },
+  wrap: { minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", ...fundo("#08111F"), padding: 20, fontFamily: "ui-sans-serif, system-ui, Segoe UI, Roboto, Arial, sans-serif" },
+  card: { width: "100%", maxWidth: 380, ...fundo("#0F1B2D"), border: corBorda("1px solid #1d2c44"), borderRadius: 16, padding: 26, boxShadow: corSombra("0 20px 60px rgba(0,0,0,.5)"), color: corTexto("#E8EEF6") },
   brasaoLinha: { display: "flex", justifyContent: "center", marginBottom: 14 },
-  logoTxt: { fontSize: 18, fontWeight: 800, letterSpacing: ".5px" },
-  titulo: { margin: "0 0 6px", fontSize: 19, fontWeight: 700, color: "#D4AF37", textAlign: "center" },
-  sub: { margin: "0 0 18px", fontSize: 13, color: "#9fb0c7", lineHeight: 1.5, textAlign: "center" },
-  label: { display: "flex", flexDirection: "column", gap: 5, fontSize: 12, color: "#9fb0c7", marginBottom: 12 },
-  input: { background: "#0a1626", color: "#E8EEF6", border: "1px solid #28395a", borderRadius: 9, padding: "10px 12px", fontSize: 14 },
-  erro: { background: "#3a1414", color: "#ffb3b3", border: "1px solid #7a1f1f", borderRadius: 9, padding: "9px 12px", fontSize: 13, marginBottom: 12 },
-  sucesso: { background: "#10301f", color: "#bff0d0", border: "1px solid #2e6b48", borderRadius: 9, padding: "12px 14px", fontSize: 14, textAlign: "center" },
-  btn: { width: "100%", background: "#D4AF37", color: "#0a1020", border: "none", borderRadius: 9, padding: "11px", fontSize: 14, fontWeight: 700, cursor: "pointer" },
-  sair: { width: "100%", marginTop: 10, background: "none", color: "#9fb0c7", border: "1px solid #2b3f63", borderRadius: 9, padding: "9px", fontSize: 13, cursor: "pointer" },
+  logoTxt: { fontSize: letra(18), fontWeight: 800, letterSpacing: ".5px" },
+  titulo: { margin: "0 0 6px", fontSize: letra(19), fontWeight: 700, color: corTexto("#D4AF37"), textAlign: "center" },
+  sub: { margin: "0 0 18px", fontSize: letra(13), color: corTexto("#9fb0c7"), lineHeight: 1.5, textAlign: "center" },
+  label: { display: "flex", flexDirection: "column", gap: 5, fontSize: letra(12), color: corTexto("#9fb0c7"), marginBottom: 12 },
+  input: { ...fundo("#0a1626"), color: corTexto("#E8EEF6"), border: corBorda("1px solid #28395a"), borderRadius: 9, padding: "10px 12px", fontSize: letra(14) },
+  erro: { ...fundo("#3a1414"), color: corTexto("#ffb3b3"), border: corBorda("1px solid #7a1f1f"), borderRadius: 9, padding: "9px 12px", fontSize: letra(13), marginBottom: 12 },
+  sucesso: { ...fundo("#10301f"), color: corTexto("#bff0d0"), border: corBorda("1px solid #2e6b48"), borderRadius: 9, padding: "12px 14px", fontSize: letra(14), textAlign: "center" },
+  btn: { width: "100%", ...fundo("#D4AF37"), color: corTexto("#0a1020"), border: "none", borderRadius: 9, padding: "11px", fontSize: letra(14), fontWeight: 700, cursor: "pointer" },
+  sair: { width: "100%", marginTop: 10, background: "none", color: corTexto("#9fb0c7"), border: corBorda("1px solid #2b3f63"), borderRadius: 9, padding: "9px", fontSize: letra(13), cursor: "pointer" },
 };

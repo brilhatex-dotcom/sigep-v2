@@ -618,7 +618,7 @@ export default function ConversaChat({
       {encaminhando && (
         <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-auto bg-black/60 p-4"
           onClick={() => setEncaminhando(null)}>
-          <div className="mt-16 w-full max-w-md overflow-hidden rounded-xl border border-[#2b3f63] bg-[#0F1B2D]"
+          <div className="mt-16 w-full max-w-md overflow-hidden rounded-2xl border border-[#2b3f63] bg-[#0F1B2D]"
             onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-3 border-b border-white/5 p-4">
               <div className="min-w-0">
@@ -661,7 +661,7 @@ export default function ConversaChat({
       {compartilhar && (
         <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-auto bg-black/60 p-4"
           onClick={() => setCompartilhar(false)}>
-          <div className="mt-16 w-full max-w-md overflow-hidden rounded-xl border border-[#2b3f63] bg-[#0F1B2D]"
+          <div className="mt-16 w-full max-w-md overflow-hidden rounded-2xl border border-[#2b3f63] bg-[#0F1B2D]"
             onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-3 border-b border-white/5 p-4">
               <div className="min-w-0">

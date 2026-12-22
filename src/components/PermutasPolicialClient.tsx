@@ -387,7 +387,7 @@ export default function PermutasPolicialClient({ isAdmin, temFicha }: { isAdmin:
       {/* MODAL nova permuta */}
       {novo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4" onClick={() => setNovo(false)}>
-          <div className="w-full max-w-md rounded-xl border border-white/10 bg-[#0F1B2D] shadow-xl" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0F1B2D] shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
               <h3 className="font-bold text-white">Nova solicitação de permuta</h3>
               <button onClick={() => setNovo(false)} className="text-[#94A3B8] hover:text-white"><X className="h-5 w-5" /></button>
@@ -461,7 +461,7 @@ export default function PermutasPolicialClient({ isAdmin, temFicha }: { isAdmin:
       {/* MODAL análise: parecer (P/1) ou visto (Subcmt) */}
       {analisar && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4" onClick={() => setAnalisar(null)}>
-          <div className="w-full max-w-md rounded-xl border border-white/10 bg-[#0F1B2D] shadow-xl" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0F1B2D] shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
               <h3 className="font-bold text-white">{analisar.modo === "parecer" ? "Parecer do Chefe do P/1" : "Visto do Subcomandante"}</h3>
               <button onClick={() => setAnalisar(null)} className="text-[#94A3B8] hover:text-white"><X className="h-5 w-5" /></button>
@@ -546,7 +546,7 @@ export default function PermutasPolicialClient({ isAdmin, temFicha }: { isAdmin:
       {/* MODAL assinar "concordo" (reautenticação por senha) */}
       {assinarPend && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4" onClick={() => setAssinarPend(null)}>
-          <div className="w-full max-w-sm rounded-xl border border-white/10 bg-[#0F1B2D] shadow-xl" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#0F1B2D] shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
               <h3 className="font-bold text-white">Assinar o &ldquo;concordo&rdquo;</h3>
               <button onClick={() => setAssinarPend(null)} className="text-[#94A3B8] hover:text-white"><X className="h-5 w-5" /></button>

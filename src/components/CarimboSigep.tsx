@@ -39,7 +39,7 @@ export default function CarimboSigep({
   const codigo = assinatura ? assinatura.id : codigoDe(`${nome}|${cargo}|${quando}`);
 
   return (
-    <div style={{
+    <div data-papel style={{
       width: largura, margin: "0 auto", border: "1px solid #1351b4", borderRadius: 3,
       padding: `${mm(1.5)} ${mm(2)}`, fontFamily: "Arial, Helvetica, sans-serif", fontSize: pt(7.2),
       lineHeight: 1.25, color: "#111", textAlign: "left", background: "#fff",

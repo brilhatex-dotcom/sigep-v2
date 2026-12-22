@@ -125,7 +125,7 @@ export default function AtivarNotificacoes() {
 
   if (estado === "carregando") {
     return (
-      <div className="rounded-xl border border-white/10 bg-[#0F1B2D] p-4 text-sm text-[#94A3B8]">
+      <div className="rounded-2xl border border-white/10 bg-[#0F1B2D] p-4 text-sm text-[#94A3B8]">
         Verificando suporte a notificações...
       </div>
     );
@@ -133,7 +133,7 @@ export default function AtivarNotificacoes() {
 
   if (estado === "indisponivel") {
     return (
-      <div className="rounded-xl border border-white/10 bg-[#0F1B2D] p-4 text-sm text-[#94A3B8]">
+      <div className="rounded-2xl border border-white/10 bg-[#0F1B2D] p-4 text-sm text-[#94A3B8]">
         <div className="flex items-center gap-2 text-[#E8EEF6]">
           <BellOff className="h-4 w-4" />
           <span className="font-medium">Notificações indisponíveis</span>
@@ -162,7 +162,7 @@ export default function AtivarNotificacoes() {
   }
 
   return (
-    <div className="rounded-xl border border-white/10 bg-[#0F1B2D] p-4">
+    <div className="rounded-2xl border border-white/10 bg-[#0F1B2D] p-4">
       <div className="flex items-center gap-2 text-[#E8EEF6]">
         {estado === "ativo" ? (
           <BellRing className="h-5 w-5 text-[#D4AF37]" />

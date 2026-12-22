@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getServerSession } from "next-auth";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import AtivarNotificacoes from "@/components/AtivarNotificacoes";
 import { prisma } from "@/lib/prisma";
@@ -20,6 +21,8 @@ import { idsFeriasAdiadas } from "@/lib/feriasAdiadas";
 import { feriasAvulsasHoje } from "@/lib/feriasAvulsas";
 import { montarItemFerias, ordenarItensFerias, indicadoresFerias, ItemFerias } from "@/lib/feriasPainel";
 import PainelFerias from "@/components/PainelFerias";
+import PainelPersonalizavel from "@/components/PainelPersonalizavel";
+import { COOKIE_PAINEL, lerPainel } from "@/lib/painelPreferencias";
 import { idsInativos, semInativos } from "@/lib/inativos";
 import {
   hojeBR, paraData, dataBR, diffDias, idade, diasAteAniversario, tempoServico,
@@ -28,6 +31,7 @@ import {
   Users, Cake, HeartPulse, CheckCircle2, Plane, ShieldAlert, Hourglass,
 } from "lucide-react";
 import { compararAntiguidade } from "@/lib/antiguidade";
+import { corTexto, fundo } from "@/lib/tema";
 
 export const dynamic = "force-dynamic";
 
@@ -300,15 +304,21 @@ export default async function DashboardPage() {
   return (
     <AppShell userName={session.user.name ?? ""} perfil={session.user.perfil}>
       <div className="mx-auto max-w-6xl space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-white">Centro de Comando — 18º BPM</h1>
-          <p className="text-sm text-[#94A3B8]">Visão estratégica do efetivo.</p>
-        </div>
-
-        <FraseRotativa />
-        <BannerAlertas alertas={alertas} />
-
-        {/* Centro de Comando P1 */}
+        <PainelPersonalizavel
+          inicial={lerPainel(cookies().get(COOKIE_PAINEL)?.value)}
+          cabecalho={(
+            <div>
+              <h1 className="text-2xl font-bold text-white">Centro de Comando — 18º BPM</h1>
+              <p className="text-sm text-[#94A3B8]">Visão estratégica do efetivo.</p>
+            </div>
+          )}
+          antes={<>
+            <FraseRotativa />
+            {/* alerta não se esconde: é o que não pode passar batido */}
+            <BannerAlertas alertas={alertas} />
+          </>}
+          blocos={[
+            { id: "centro", nome: "Números do efetivo", largo: true, conteudo: (
         <section className="ui-card p-5">
           <h2 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-white">
             <span className="h-4 w-1 rounded bg-[#D4AF37]" /> Centro de Comando · P1
@@ -322,16 +332,16 @@ export default async function DashboardPage() {
             <Mini Icone={Cake} cor="#EC4899" valor={aniversariantesHoje} rotulo="Aniv. hoje" href="/efetivo" />
           </div>
         </section>
-
-        {/* graficos */}
-        <div className="grid gap-4 lg:grid-cols-2">
+            ) },
+            { id: "posto", nome: "Efetivo por posto", conteudo: (
           <section className="ui-card p-5">
             <h2 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-white">
               <span className="h-4 w-1 rounded bg-[#D4AF37]" /> Efetivo por posto
             </h2>
             <BarrasPosto dados={postos} />
           </section>
-
+            ) },
+            { id: "situacao", nome: "Efetivo por situação", conteudo: (
           <section className="ui-card p-5">
             <h2 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-white">
               <span className="h-4 w-1 rounded bg-[#D4AF37]" /> Efetivo por situação
@@ -359,20 +369,19 @@ export default async function DashboardPage() {
               <span>♀ Feminino: <b className="text-white">{fem}</b></span>
             </div>
           </section>
-        </div>
-
-        {/* JMS */}
-        <JmsTabela linhas={linhasJms} />
-
-        {/* ferias (por equipe) + aniversariantes */}
-        <div className="grid gap-4 lg:grid-cols-2">
+            ) },
+            { id: "jms", nome: "Junta Médica de Saúde", largo: true, conteudo: (
+          <JmsTabela linhas={linhasJms} />
+            ) },
+            { id: "ferias", nome: "Efetivo em férias", conteudo: (
           <PainelFerias
             cartoes={cartoesFerias}
             indicadores={indicFerias}
             totalMilitares={totalMilitaresFerias}
             pct={pctFerias}
           />
-
+            ) },
+            { id: "aniversarios", nome: "Aniversariantes", conteudo: (
           <section className="ui-card p-5">
             <h2 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-white">
               <Cake className="h-4 w-4 text-[#D4AF37]" /> Aniversariantes de {MESES[mesAtual]} ({aniversariantes.length})
@@ -402,7 +411,9 @@ export default async function DashboardPage() {
               </ul>
             )}
           </section>
-        </div>
+            ) },
+          ]}
+        />
 
         {/* Notificacoes no celular (movido para o final) */}
         <AtivarNotificacoes />
@@ -417,8 +428,8 @@ function Mini({ Icone, cor, valor, rotulo, href }:{
 }) {
   const conteudo = (
     <>
-      <div className="mb-1.5 flex h-8 w-8 items-center justify-center rounded-lg" style={{backgroundColor:`${cor}22`}}>
-        <Icone className="h-4 w-4" style={{color:cor}} />
+      <div className="mb-1.5 flex h-8 w-8 items-center justify-center rounded-lg" style={{...fundo(`${cor}22`, "backgroundColor")}}>
+        <Icone className="h-4 w-4" style={{color:corTexto(cor)}} />
       </div>
       <p className="text-xl font-bold text-white">{valor}</p>
       <p className="text-[11px] text-[#94A3B8]">{rotulo}</p>
