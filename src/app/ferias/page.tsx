@@ -77,7 +77,7 @@ export default async function FeriasPage({
       ? prisma.config.findUnique({ where: { chave: `ferias_reequilibrio_backup_${anoSelecionado}` }, select: { valor: true } }).catch(() => null)
       : Promise.resolve(null),
     // Numeração contínua dos memorandos do ano (plano + férias avulsas
-    // intercaladas). A LP continua a partir do último número.
+    // intercaladas); de 2027 em diante a LP entra na mesma fila.
     numeracaoDoAno(anoSelecionado),
   ]);
   const ids = Array.from(new Set(membros.map((m) => m.idPmma)));

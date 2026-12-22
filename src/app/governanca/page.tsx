@@ -44,7 +44,7 @@ const ITENS: Item[] = [
   {
     titulo: "Backup e trilha de auditoria",
     status: "ok",
-    texto: "Trilha de auditoria completa e lacrada (acima). Backup EXTERNO: o admin baixa o backup completo (JSON) quando quiser e há envio automático por e-mail (cópia fora do provedor do banco). Basta configurar o SMTP para o envio semanal automático.",
+    texto: "Trilha de auditoria completa e lacrada (acima). Backup EXTERNO: o admin baixa o backup completo (todas as tabelas do banco) quando quiser e há envio automático por e-mail (cópia fora do provedor do banco). Basta configurar o SMTP para o envio semanal automático.",
   },
   {
     titulo: "Proteção de dados pessoais (LGPD)",
@@ -107,6 +107,7 @@ export default async function GovernancaPage() {
           <h2 className="mb-1 text-sm font-bold text-white">💾 Backup externo</h2>
           <p className="mb-3 text-xs text-[#94A3B8]">
             Cópia completa dos dados FORA do provedor do banco. Baixe e guarde no e-mail/Drive, ou configure o envio automático por e-mail.
+            Não inclui as senhas nem os arquivos enviados (PDFs, fotos e acervo), que ficam no Cloudflare R2.
           </p>
           <BackupBotao />
         </div>

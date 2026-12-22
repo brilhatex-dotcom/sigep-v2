@@ -1,15 +1,27 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { UltimoEnvio } from "@/lib/backup";
 import { Download, Loader2, Mail } from "lucide-react";
 
 /* Botões de backup externo na tela de Governança.
-   - "Baixar backup agora": baixa o JSON completo (cópia externa manual).
-   - "Enviar por e-mail": dispara o envio (se o SMTP estiver configurado). */
+   - "Baixar backup agora": baixa o arquivo completo (cópia externa manual).
+   - "Enviar por e-mail": dispara o envio (se o SMTP estiver configurado).
+   - Embaixo, quando foi o último envio por e-mail: sem isso ninguém percebe que
+     a cópia automática de segunda-feira parou. */
 export default function BackupBotao() {
   const [baixando, setBaixando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [msg, setMsg] = useState<string>("");
+  const [ultimo, setUltimo] = useState<UltimoEnvio | null | undefined>(undefined);
+
+  const verUltimo = useCallback(async () => {
+    try {
+      const r = await fetch("/api/backup?ultimo=1");
+      if (r.ok) setUltimo((await r.json()).ultimo ?? null);
+    } catch {}
+  }, []);
+  useEffect(() => { void verUltimo(); }, [verUltimo]);
 
   const baixar = async () => {
     setBaixando(true);
@@ -21,12 +33,13 @@ export default function BackupBotao() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `sigep-18bpm-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `sigep-18bpm-backup-${new Date().toISOString().slice(0, 10)}.json.gz`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      setMsg("Backup baixado. Guarde o arquivo no e-mail ou no Drive.");
+      const falhas = Number(r.headers.get("X-Backup-Falhas") || 0);
+      setMsg(`${falhas ? `⚠ Backup baixado, mas ${falhas} tabela(s) não puderam ser copiadas.` : "Backup baixado"}: ${r.headers.get("X-Backup-Tabelas")} tabelas, ${r.headers.get("X-Backup-Registros")} registros. Guarde o arquivo no e-mail ou no Drive.`);
     } catch {
       setMsg("Falha ao gerar o backup.");
     } finally {
@@ -43,7 +56,7 @@ export default function BackupBotao() {
       if (d?.configurado === false) {
         setMsg("E-mail automático ainda não configurado (falta o SMTP nas variáveis de ambiente).");
       } else if (d?.ok) {
-        setMsg(`Backup enviado para ${d.enviadoPara}.`);
+        setMsg(`Backup enviado para ${d.enviadoPara}: ${d.tabelas} tabelas, ${d.registros} registros.${d.falhas ? ` ⚠ ${d.falhas} tabela(s) não puderam ser copiadas.` : ""}`);
       } else {
         setMsg(d?.error || "Falha ao enviar por e-mail.");
       }
@@ -51,6 +64,7 @@ export default function BackupBotao() {
       setMsg("Falha ao enviar por e-mail.");
     } finally {
       setEnviando(false);
+      void verUltimo();
     }
   };
 
@@ -75,6 +89,17 @@ export default function BackupBotao() {
         </button>
       </div>
       {msg && <p className="text-xs text-[#94A3B8]">{msg}</p>}
+      {ultimo !== undefined && (() => {
+        const dias = ultimo ? Math.floor((Date.now() - new Date(ultimo.em).getTime()) / 864e5) : 0;
+        const bom = !!ultimo?.ok && dias <= 8;
+        return (
+          <p className={`text-xs ${bom ? "text-emerald-400" : "text-amber-300"}`}>
+            {!ultimo
+              ? "⚠ Nenhum envio por e-mail registrado ainda. O automático sai toda segunda-feira."
+              : `${bom ? "✓" : "⚠"} Último envio por e-mail: ${new Date(ultimo.em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" })}${ultimo.registros ? ` · ${ultimo.tabelas} tabelas, ${ultimo.registros} registros` : ""}${ultimo.erro ? ` · ${ultimo.erro}` : ""}${ultimo.ok && !bom ? " · deveria ter saído outro depois desse" : ""}`}
+          </p>
+        );
+      })()}
     </div>
   );
 }

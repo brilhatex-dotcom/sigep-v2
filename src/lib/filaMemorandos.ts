@@ -2,22 +2,26 @@ import { classificarPatente } from "@/lib/patentes";
 import { paraData } from "@/lib/ferias";
 import { compararAntiguidade, type ParaAntiguidade } from "@/lib/antiguidade";
 
-/* FILA UNICA DOS MEMORANDOS DE FERIAS (logica pura, sem banco)
+/* FILA UNICA DOS MEMORANDOS DE FERIAS E DE LICENCA-PREMIO (logica pura, sem banco)
 
-   Uma unica serie por ano, na ordem cronologica do plano:
+   A partir de 2027 (pedido do P/1): UMA listagem para os dois tipos, que
+   recomeca do 001 a cada ano e segue a DATA DE INICIO das equipes:
 
-     equipe 1 (001..044) · avulsos gerados no periodo da equipe 1 · equipe 2 · ...
+     ferias equipe 1 · LP equipe 1 · ferias equipe 2 · ...
 
-   e a Licenca-Premio continua a partir do ultimo numero (`ultimo` + 1).
+   Quando ferias e LP comecam no mesmo dia, as ferias vem primeiro. Equipe ainda
+   sem data vai para o fim da fila ate ganhar data.
 
-   O avulso NAO tem serie propria: entra na fila logo depois da equipe que
-   estava de ferias na data em que foi cadastrado, e as equipes seguintes sobem
-   um numero. Como o avulso sempre cai DEPOIS do que ja foi impresso, as equipes
-   que ja sairam de ferias nao mudam de numero.
+   Ate 2026 fica como foi impresso: primeiro todas as ferias do ano e a LP a
+   partir do ultimo numero delas.
 
-   Nada e gravado: o numero e derivado da posicao na fila, do mesmo jeito que o
-   plano por equipes ja funcionava. Assim nunca existem dois memorandos com o
-   mesmo numero. */
+   A ferias AVULSA nao tem serie propria: entra na fila logo depois da equipe que
+   tinha comecado por ultimo na data em que a avulsa foi cadastrada, e as
+   seguintes sobem um numero. Como ela sempre cai DEPOIS do que ja comecou, quem
+   ja saiu nao muda de numero.
+
+   Nada e gravado: o numero e derivado da posicao na fila. Assim nunca existem
+   dois memorandos com o mesmo numero. */
 
 export type EquipeFila = { numeroEquipe: string; periodo1Inicio: string | null };
 export type MembroFila = {
@@ -29,11 +33,13 @@ export type MembroFila = {
   numeroBarra?: string | null;
 };
 export type AvulsaFila = { id: string; ancora: string };
+export type EquipeLpFila = { numeroEquipe: string; periodoInicio: string | null };
+export type MembroLpFila = MembroFila & { membroId: string };
 
 export type Fila = {
   militares: Record<string, number>; // idPmma -> numero do memorando
   avulsas: Record<string, number>; // id da avulsa -> numero do memorando
-  ultimo: number; // ultimo numero usado no ano; a LP continua em ultimo + 1
+  licencas: Record<string, number>; // id do membro da LP -> numero do memorando
 };
 
 /* A ORDEM DENTRO DA EQUIPE — e o número do memorando sai dela, por isso a
@@ -54,7 +60,9 @@ export function compararNoPlano(ano: string | number): (a: ParaAntiguidade, b: P
   };
 }
 
-function ordenar(lista: MembroFila[], ano: string): MembroFila[] {
+export const ANO_LISTA_UNICA = 2027;
+
+function ordenar<T extends MembroFila>(lista: T[], ano: string): T[] {
   return [...lista].sort(compararNoPlano(ano));
 }
 
@@ -63,13 +71,25 @@ export function montarFila(
   membros: MembroFila[],
   avulsas: AvulsaFila[],
   ano = "",
+  equipesLp: EquipeLpFila[] = [],
+  membrosLp: MembroLpFila[] = [],
 ): Fila {
   const equipesOrdenadas = [...equipes].sort(
     (a, b) => Number(a.numeroEquipe) - Number(b.numeroEquipe)
   );
-  const inicioEquipe = equipesOrdenadas.map((e) => paraData(e.periodo1Inicio));
+  const lpOrdenadas = [...equipesLp].sort((a, b) => Number(a.numeroEquipe) - Number(b.numeroEquipe));
+  const listaUnica = Number(ano) >= ANO_LISTA_UNICA;
 
-  // Cada avulsa cai no "balde" da ultima equipe cujas ferias ja tinham comecado
+  // Os blocos da fila, na ordem em que recebem numero.
+  type Bloco = { lp: boolean; numeroEquipe: string; inicio: Date | null };
+  const blocos: Bloco[] = equipesOrdenadas.map((e) => ({ lp: false, numeroEquipe: e.numeroEquipe, inicio: paraData(e.periodo1Inicio) }));
+  if (listaUnica) {
+    blocos.push(...lpOrdenadas.map((e) => ({ lp: true, numeroEquipe: e.numeroEquipe, inicio: paraData(e.periodoInicio) })));
+    const quando = (b: Bloco) => b.inicio?.getTime() ?? Number.MAX_SAFE_INTEGER;
+    blocos.sort((a, b) => quando(a) - quando(b)); // empate mantem a ordem acima: ferias antes
+  }
+
+  // Cada avulsa cai no "balde" da ultima equipe que ja tinha comecado
   // na data de ancora. Avulsa anterior a 1a equipe cai no balde -1 e abre a
   // numeracao do ano.
   const baldes = new Map<number, AvulsaFila[]>();
@@ -80,8 +100,8 @@ export function montarFila(
     const d = paraData(a.ancora);
     let idx = -1;
     if (d) {
-      for (let i = 0; i < inicioEquipe.length; i++) {
-        const ini = inicioEquipe[i];
+      for (let i = 0; i < blocos.length; i++) {
+        const ini = blocos[i].inicio;
         if (ini && ini <= d) idx = i;
       }
     }
@@ -92,21 +112,28 @@ export function montarFila(
 
   const militares: Record<string, number> = {};
   const numAvulsas: Record<string, number> = {};
+  const licencas: Record<string, number> = {};
   let seq = 0;
+  const numerarLp = (numeroEquipe: string) => {
+    for (const m of ordenar(membrosLp.filter((x) => x.numeroEquipe === numeroEquipe), ano)) licencas[m.membroId] = ++seq;
+  };
 
   for (const a of baldes.get(-1) ?? []) numAvulsas[a.id] = ++seq;
-  equipesOrdenadas.forEach((e, i) => {
-    for (const m of ordenar(membros.filter((x) => x.numeroEquipe === e.numeroEquipe), ano)) {
+  blocos.forEach((e, i) => {
+    if (e.lp) numerarLp(e.numeroEquipe);
+    else for (const m of ordenar(membros.filter((x) => x.numeroEquipe === e.numeroEquipe), ano)) {
       militares[m.idPmma] = ++seq;
     }
     for (const a of baldes.get(i) ?? []) numAvulsas[a.id] = ++seq;
   });
 
   // Rede de seguranca: membro cuja equipe nao existe mais na tabela de equipes
-  // continua contando para a base da LP, como contava antes.
+  // continua na contagem do ano, como contava antes.
   for (const m of ordenar(membros.filter((x) => militares[x.idPmma] === undefined), ano)) {
     militares[m.idPmma] = ++seq;
   }
 
-  return { militares, avulsas: numAvulsas, ultimo: seq };
+  if (!listaUnica) for (const e of lpOrdenadas) numerarLp(e.numeroEquipe);
+
+  return { militares, avulsas: numAvulsas, licencas };
 }
