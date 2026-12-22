@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { permutasParaOSino } from "@/lib/permutaPedidos";
 import { lerEncargos, podeComoEncargo, podeVerP1 } from "@/lib/encargos";
 import { decisoesParaOSino, pedidosParaOSino } from "@/lib/permutaFormulario";
+import { prazosParaOSino } from "@/lib/prazosDisciplinar";
 import { garantirChatSilencioso } from "@/lib/chatDb";
 import { envolvemEfetivo, lerPecunia, refAssinatura, TIPO_ASSINATURA, faltaBanco } from "@/lib/requerimentoPecunia";
 import { refsAssinadas } from "@/lib/assinaturaSigep";
@@ -394,11 +395,13 @@ export async function notificacoesPromocao(quem: Quem): Promise<Notificacao[]> {
 }
 
 /* A lista completa do sino, na MESMA ordem que ele montava quando fazia as
-   quatro chamadas: segurança, férias, chat, permutas — com a premiação
+   quatro chamadas: segurança (e logo depois os prazos do Disciplinar), férias,
+   chat, permutas — com a premiação
    pecuniária logo depois dos memorandos, que é o assunto mais próximo. */
 export async function todasNotificacoes(quem: Quem): Promise<Notificacao[]> {
-  const [seg, fer, pec, pro, cha, per, form] = await Promise.all([
+  const [seg, dis, fer, pec, pro, cha, per, form] = await Promise.all([
     alertasSeguranca(quem),
+    prazosParaOSino(String(quem.refEfetivo || ""), String(quem.perfil || "")).catch(() => [] as Notificacao[]),
     notificacoesFerias(quem),
     notificacoesPecunia(quem),
     notificacoesPromocao(quem),
@@ -406,7 +409,7 @@ export async function todasNotificacoes(quem: Quem): Promise<Notificacao[]> {
     notificacoesPermutas(quem),
     notificacoesFormulario(quem),
   ]);
-  return [...seg, ...fer, ...pec, ...pro, ...cha, ...per, ...form];
+  return [...seg, ...dis, ...fer, ...pec, ...pro, ...cha, ...per, ...form];
 }
 
 /* =========================================================================

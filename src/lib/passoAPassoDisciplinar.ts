@@ -6,8 +6,7 @@
      Apêndices I a XXXVIII.
    · IPM: Código de Processo Penal Militar (Decreto-Lei nº 1.002/1969),
      arts. 9º a 28.
-   · FATD: o fluxo do Formulário de Apuração de Transgressão Disciplinar,
-     com o Regulamento Disciplinar do Exército (aplicado à PMMA pelo art.
+   · FATD: o rito do Anexo IV do Regulamento Disciplinar do Exército (aplicado à PMMA pelo art.
      166 da Lei nº 6.513/1995, como lembra o próprio Manual).
    · IPS: Portaria nº 080/2025-GCG, de 11/11/2025 (Instruções Gerais da IPS).
    Cada passo diz O QUE fazer, QUEM faz, o PRAZO (quando há) e o MODELO.
@@ -118,27 +117,39 @@ export const ROTEIROS: Record<string, Roteiro> = {
   },
 
   fatd: {
-    titulo: "FATD — do fato à publicação",
-    fonte: "Fluxo do FATD no 18º BPM, com o Regulamento Disciplinar do Exército (art. 166 da Lei nº 6.513/1995)",
-    resumoPrazos: ["Defesa/justificativa: 3 dias úteis a contar do ciente (o SIGEP calcula ao lançar a data)"],
-    aviso: "Confira sempre os prazos de recurso no RDE e nas normas da PMMA.",
+    titulo: "FATD — do fato ao arquivamento",
+    fonte: "Regulamento Disciplinar do Exército (RDE), Anexo IV, aplicado à PMMA pelo art. 166 da Lei nº 6.513/1995",
+    resumoPrazos: [
+      "Defesa: 3 dias úteis do ciente (RDE, Anexo IV, 4, “a”)",
+      "Reconsideração de ato: 5 dias úteis da ciência da decisão; resposta em 10 dias úteis (art. 53)",
+      "Recurso disciplinar: 5 dias úteis; encaminhar ao superior em 3 dias úteis (art. 54)",
+    ],
+    aviso: "Abra o 🧭 Passo a passo de cada FATD para ter as peças já preenchidas.",
     passos: [
-      { titulo: "Fato comunicado", quem: "Quem presenciou / chefe imediato",
-        oQue: "O fato chega à autoridade por parte ou comunicação, com data, local, quem estava e o que aconteceu." },
-      { titulo: "Lavrar o FATD", quem: "Chefe do P/1 (pela autoridade)",
-        oQue: "Descrever o fato com clareza e o enquadramento provável. Cadastre aqui e gere o formulário pronto.",
-        modelo: "No SIGEP: 📄 FATD (Word ou PDF)" },
-      { titulo: "Dar ciência ao militar", quem: "Chefe do P/1", prazo: "3 dias úteis para a defesa",
-        oQue: "O militar assina o ciente com a data. A partir daí corre o prazo da justificativa/defesa por escrito.",
-        dica: "Ao lançar a data do ciente, o SIGEP já calcula o prazo de 3 dias úteis." },
-      { titulo: "Receber a defesa", quem: "Chefe do P/1",
-        oQue: "Juntar a justificativa entregue ou registrar que o prazo passou sem defesa." },
-      { titulo: "Decisão da autoridade", quem: "Comandante",
-        oQue: "Analisar o fato e a defesa, as atenuantes e agravantes, e decidir: justificar, arquivar ou aplicar a punição." },
-      { titulo: "Publicação e registro", quem: "P/1",
-        oQue: "Publicar a decisão em boletim e registrar nos assentamentos do militar. Marque o FATD como Concluído no SIGEP." },
+      { titulo: "Fato comunicado", quem: "Quem presenciou / chefe imediato", base: "Anexo IV, 5, “a”",
+        oQue: "O fato chega por parte ou outro documento, com data, local, quem estava e o que aconteceu.",
+        modelo: "🧭 Passo a passo → Parte" },
+      { titulo: "Formulário e ciente do militar", quem: "P/1", prazo: "3 dias úteis para a defesa", base: "Anexo IV, 4, “a”",
+        oQue: "Imprimir 2 vias. O militar assina e data o ciente na 1ª e fica com a 2ª.",
+        modelo: "📄 FATD (Word ou PDF)",
+        dica: "Ao lançar a data do ciente no cadastro, o SIGEP calcula o prazo e avisa quando estiver acabando." },
+      { titulo: "Defesa", quem: "O militar arrolado", base: "art. 35 e Anexo IV, 4, “b” a “d”",
+        oQue: "Ele escreve a defesa no verso do formulário. Se não quiser, declara isso do próprio punho. Se o prazo passar em branco, a P/1 certifica com duas testemunhas.",
+        modelo: "🧭 Passo a passo → Defesa, Declaração ou Certidão" },
+      { titulo: "Conclusão e decisão", quem: "Comandante", base: "arts. 16 a 24 e 37",
+        oQue: "Analisar o fato e cada argumento da defesa, ver se há causa de justificação, atenuantes e agravantes, classificar a transgressão (leve, média ou grave) e decidir. A decisão vai de próprio punho no formulário.",
+        modelo: "🧭 Passo a passo → Conclusão da apuração e Decisão" },
+      { titulo: "Publicação", quem: "P/1", base: "art. 34",
+        oQue: "Publicar a nota de punição ou de arquivamento em boletim. Advertência não se publica: só se registra na ficha disciplinar individual.",
+        modelo: "🧭 Passo a passo → Nota de punição, de arquivamento ou Registro de advertência" },
+      { titulo: "Ciência da decisão e recursos", quem: "P/1 · o militar", prazo: "5 dias úteis para pedir reconsideração", base: "arts. 52 a 54",
+        oQue: "Dar ciência da decisão ao militar, por escrito. É dela que corre o prazo para recorrer.",
+        modelo: "🧭 Passo a passo → Ciência da decisão" },
+      { titulo: "Arquivar", quem: "P/1", base: "Anexo IV, 6, “d”",
+        oQue: "Guardar o processo na unidade do militar e marcar o FATD como Concluído no SIGEP." },
     ],
   },
+
 
   ips: {
     titulo: "IPS — Investigação Preliminar Sumária",

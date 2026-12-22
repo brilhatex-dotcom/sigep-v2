@@ -10,6 +10,8 @@ import SeletorEfetivo, { type MilitarLite, refMilitar } from "@/components/Selet
 import { dadosDoTexto } from "@/lib/refMilitar";
 import { avisar, confirmar } from "@/components/Avisos";
 import { dataParaISO, lerLevantamento } from "@/lib/levantamentoDisciplinar";
+import { PRAZOS } from "@/lib/pecas";
+import { fimDoPrazo, somaDias, somaDiasUteis } from "@/lib/pecas/prazo";
 import PassoAPassoDisciplinar from "@/components/PassoAPassoDisciplinar";
 
 /* Modulo Disciplinar (FATD / Sindicancia / IPS / IPM). Para cada tipo:
@@ -43,21 +45,6 @@ function brData(iso: string) { return iso && iso.length >= 10 ? `${iso.slice(8, 
 // montado no servidor e precisa sair idêntico ao da tela.
 const dadosDocFatd = dadosDoTexto;
 
-// Data + N dias ÚTEIS (pula sábado/domingo). Usado para o prazo do FATD
-// (3 dias úteis após o ciente), mas o campo continua editável.
-function somaDiasUteis(iso: string, dias: number): string {
-  if (!iso || iso.length < 10) return "";
-  const d = new Date(iso + "T00:00:00");
-  let restam = dias;
-  while (restam > 0) {
-    d.setDate(d.getDate() + 1);
-    const dow = d.getDay();
-    if (dow !== 0 && dow !== 6) restam--;
-  }
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-// Converte "DD/MM/AAAA" (ou "AAAA-MM-DD") para ISO. Vazio -> "".
 // Parseia o texto colado (Excel = TAB; aceita ; também). Colunas por posição:
 // Número | Envolvido | Objeto | Encarregado | Portaria | Data | Status
 // Também aceita o arquivo do levantamento (JSON): uma lista de procedimentos,
@@ -316,9 +303,16 @@ export default function DisciplinarClient({ tipo, tipoLabel, descricao, isAdmin 
             <label>Prazo / conclusão{tipo === "fatd" ? " (3 dias úteis — editável)" : ""}
               <input type="date" value={form.prazo} onChange={(e) => set("prazo", e.target.value)} /></label>
             <label>Status
-              <select value={form.status} onChange={(e) => set("status", e.target.value)}>
+              <select value={form.status}
+                onChange={(e) => {
+                  const v = e.target.value, dias = PRAZOS[tipo]?.prorroga || 0;
+                  // prorrogou: já soma os dias da norma ao prazo (dá para corrigir a data)
+                  const fim = v === "Prorrogado" && form.status !== "Prorrogado" && dias ? fimDoPrazo(form) : "";
+                  setForm({ ...form, status: v, ...(fim ? { prazo: somaDias(fim, dias) } : {}) });
+                }}>
                 {STATUS.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
+              {form.status === "Prorrogado" && <small style={{ color: "#fde68a" }}>Confira a nova data em “Prazo”: é por ela que o SIGEP avisa.</small>}
             </label>
             <label className="dsc-col2">Envolvido(s)
               <SeletorEfetivo value={form.envolvido} onChange={(v) => set("envolvido", v)} efetivo={efetivo} placeholder="busque o militar envolvido…" />
@@ -366,11 +360,8 @@ export default function DisciplinarClient({ tipo, tipoLabel, descricao, isAdmin 
                 <span className="dsc-num">{r.numero || "(sem número)"}</span>
                 <span className="dsc-badge" style={cor(r.status)}>{r.status}</span>
                 <span className="dsc-acoes">
-                  {tipo === "fatd" ? (
-                    <button className="peca" onClick={() => setPeca(r)} title="Gerar FATD (PDF/Word)">📄 FATD</button>
-                  ) : (
-                    <Link className="dsc-autos" href={`/disciplinar/autos/${r.id}`} title="A sequência das peças, já preenchidas">🧭 Passo a passo</Link>
-                  )}
+                  <Link className="dsc-autos" href={`/disciplinar/autos/${r.id}`} title="A sequência das peças, já preenchidas">🧭 Passo a passo</Link>
+                  {tipo === "fatd" && <button className="peca" onClick={() => setPeca(r)} title="Gerar FATD (PDF/Word)">📄 FATD</button>}
                   {tipo !== "fatd" && (
                     <span className="dsc-menu-wrap" onClick={(e) => e.stopPropagation()}>
                       <button className="peca" onClick={() => setMenuId((m) => (m === r.id ? null : r.id))} title="Gerar peças (PDF/Word)">📄 Peças ▾</button>
@@ -513,10 +504,10 @@ const CSS = `
 .dsc-dica{ font-size:12px; color:#6f88a8; margin-top:8px; }
 .dsc-lista{ display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px; }
 .dsc-card{ background:#0F1B2D; border:1px solid #1d2c44; border-radius:12px; padding:14px; }
-.dsc-card-h{ display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+.dsc-card-h{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:8px; }
 .dsc-num{ font-weight:800; color:#fff; font-size:15px; }
-.dsc-badge{ font-size:11px; font-weight:700; border-radius:999px; padding:2px 10px; }
-.dsc-acoes{ margin-left:auto; display:flex; gap:4px; align-items:center; }
+.dsc-badge{ white-space:nowrap; font-size:11px; font-weight:700; border-radius:999px; padding:2px 10px; }
+.dsc-acoes{ margin-left:auto; display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
 .dsc-acoes button{ background:none; border:1px solid #2b3f63; border-radius:7px; padding:3px 7px; cursor:pointer; font-size:12px; color:#cdd9ea; }
 .dsc-acoes .del:hover{ border-color:#e06464; }
 .dsc-acoes .peca{ border-color:#3f6bd4; color:#bcd2ff; font-weight:600; white-space:nowrap; }

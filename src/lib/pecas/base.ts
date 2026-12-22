@@ -14,7 +14,7 @@
    ========================================================================= */
 
 export type Papel = "autoridade" | "encarregado" | "escrivao";
-export type Fonte = "manual" | "18bpm" | "ips" | "cppm";
+export type Fonte = "manual" | "18bpm" | "ips" | "cppm" | "rde";
 
 export type Pessoa = { nome: string; matricula: string; idPm: string };
 
@@ -48,6 +48,9 @@ export type Peca = {
   semEscrivao?: "opcional";             // sem escrivão, deixa de ser obrigatória
   repete?: boolean;                     // pode ter várias vias
   pessoa?: string;                      // pergunta "de quem?" ao abrir
+  faz?: string;                         // quem faz, quando não é um dos papéis (FATD)
+  basta?: string[];                     // pronta também quando uma destas estiver pronta
+  formulario?: boolean;                 // abre o formulário oficial, sem folha para escrever
   cabecalho?: "comando-geral";
   texto: (d: Dados) => string;
 };

@@ -146,6 +146,13 @@ export async function listarPossiveis(barra: string, nome: string): Promise<Regi
   return rows.map(daLinha);
 }
 
+/* Os que ainda correm, para o aviso de prazo. Não cria a tabela: o sino pergunta
+   isto de todo mundo, e sem tabela não há o que avisar. */
+export async function listarAbertos(): Promise<Registro[]> {
+  const rows: any[] = await prisma.$queryRawUnsafe(`SELECT * FROM disciplinar_procedimento WHERE status !~* 'conclu|arquivad' ORDER BY criado_em`);
+  return rows.map(daLinha);
+}
+
 export async function obter(id: string): Promise<Registro | null> {
   await garantir();
   const rows: any[] = await prisma.$queryRawUnsafe(`SELECT * FROM disciplinar_procedimento WHERE id = $1 LIMIT 1`, id);
