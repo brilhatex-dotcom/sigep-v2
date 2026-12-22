@@ -12,7 +12,7 @@ import CarimboSigep from "@/components/CarimboSigep";
 import { compararAntiguidade } from "@/lib/antiguidade";
 import { incluiComReducao, podeNoDia, rotuloDias, ROTEM_HORARIOS_PADRAO, horariosRotemDoDia, extrasDoDia, proximosDoGiro, rotuloGiro, serveNoGiro, ehJms, jmsDoDia, textoJms, assignDia, type GiroSemanal } from "@/lib/escalaMotor";
 import { avisar, confirmar } from "@/components/Avisos";
-import { LadoFuturo, PermutaFormulario, dataBRCurta, ehDispensa, linkSeguro } from "@/lib/permutaFormularioComum";
+import { LadoFuturo, PermutaFormulario, dataBRCurta, ehDispensa, linkSeguro, situacaoAssinaturas } from "@/lib/permutaFormularioComum";
 
 /* =========================================================================
    SIGEP-18BPM  ·  MODULO DE ESCALAS  (Escala de Servico diaria)  ·  v2 UX
@@ -1318,7 +1318,7 @@ const proximoISO = (iso: string, passo: 1 | -1): string => {
   const d = parseISO(iso); d.setDate(d.getDate() + passo); return toISO(d);
 };
 
-function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setData, escalas, cad, dispensar }: {
+function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setData, escalas, cad, dispensar, tirarPermuta }: {
   data: string;
   e: Escala;
   editE: (fn: (d: Escala) => void) => void;
@@ -1329,6 +1329,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
   escalas: Record<string, Escala>;
   cad: Cadastro;                                            // já com férias/licenças do plano
   dispensar: (militar: string, dia: string, ligar: boolean) => void;
+  tirarPermuta: (dia: string, titularId: string, substitutoId: string) => void;
 }) {
   const [lista, setLista] = useState<PermutaFormulario[]>([]);
   const [lados, setLados] = useState<LadoFuturo[]>([]);        // pendentes e aprovados, de hoje em diante
@@ -1395,18 +1396,52 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
   const foraAqui = fora.filter((l) => l.data === data);
   const foraOutros = Array.from(new Set(fora.filter((l) => l.data !== data).map((l) => l.data))).sort();
 
-  if (!visivel || (itens.length === 0 && outrosDias.length === 0 && fora.length === 0)) return null;
+  /* A DATA MUDOU NA PLANILHA depois de aprovada: a permuta ainda está na folha do dia antigo? */
+  const naFolha = (dia: string, titularId: string, substitutoId: string, dispensa: boolean): boolean => {
+    if (dispensa) return (cad.afastamentos || []).some((a) => a.militar === titularId && a.origem === ORIGEM_DISPENSA && a.inicio === dia);
+    const v = titularId && substitutoId ? acharVagaDoTitular(dia === data ? e : escalas[dia] ?? ({} as Escala), titularId, idDe) : null;
+    return !!v && idDe(semTags(v.slot.permuta || "").trim()) === substitutoId;
+  };
+  const mudaram = carregou ? lados.filter((l) => l.estado === "mudou" && naFolha(l.data, l.titularId, l.substitutoId, l.dispensa)) : [];
+  const mudaramAqui = mudaram.filter((l) => l.data === data);
+  const mudaramOutros = Array.from(new Set(mudaram.filter((l) => l.data !== data).map((l) => l.data))).sort();
+  const antesDe = (x: ItemPF) => (x.lado === "permuta" ? x.p.ladoPermuta : x.p.ladoRetorno)?.antes;
+
+  if (!visivel || (itens.length === 0 && outrosDias.length === 0 && fora.length === 0 && mudaram.length === 0)) return null;
+
+  /* PEDIDO REPETIDO: mesmo dia, mesmo titular e mesmo substituto. */
+  const outraData = (x: ItemPF) => (x.lado === "permuta" ? x.p.dataRetorno : x.p.dataPermuta);
+  const repetidosDe = (x: ItemPF): ItemPF[] => !x.titularId || (!x.substitutoId && !ehDispensa(x.p)) ? [] : itens.filter((y) =>
+    y.p.id !== x.p.id && y.titularId === x.titularId && y.substitutoId === x.substitutoId
+    && ehDispensa(y.p) === ehDispensa(x.p) && (y.estado === "pendente" || y.estado === "aprovada"));
+  const mesmoRetorno = (x: ItemPF, y: ItemPF) => !outraData(x) || !outraData(y) || outraData(x) === outraData(y);
+  /* Dos iguais, fica o aprovado; senão, o que tem mais prova (assinaturas, PDF lido) e o mais novo. */
+  const melhorDe = (grupo: ItemPF[]): ItemPF => {
+    const nota = (y: ItemPF) => (y.estado === "aprovada" ? 100 : 0) + (y.p.pdfLeitura?.assinaturas?.length ?? 0) * 10
+      + (y.p.pdfLeitura?.estado === "lido" ? 5 : 0) + (outraData(y) ? 2 : 0);
+    return grupo.slice().sort((a, b) => nota(b) - nota(a) || b.p.recebidoEm.localeCompare(a.p.recebidoEm))[0];
+  };
+
+  /* Quem precisava assinar assinou? */
+  const assinaturasDe = (p: PermutaFormulario) => {
+    const de = (id: string) => (efMap[id] ? [{ nome: efMap[id].nome || "", exibir: fmtMilitar(efMap[id]) }] : []);
+    const precisam = ehDispensa(p) ? de(p.solicitanteId) : [...de(p.solicitanteId), ...de(p.solicitadoId)];
+    return !ehDispensa(p) && precisam.length < 2 ? null : situacaoAssinaturas(p, precisam);
+  };
 
   /* O que o escalante precisa saber ANTES de aprovar este substituto. */
-  const alertasDoSubstituto = (id: string): string[] => {
+  const alertasDoSubstituto = (x: ItemPF): string[] => {
+    const id = x.substitutoId;
     if (!id || !efMap[id]) return [];
     const out: string[] = [];
     const af = afastamentoDe(id, data, cad.afastamentos);
     if (af) out.push(`está AFASTADO em ${brCurto(data)} (${af.rotulo || TIPOS_AFASTAMENTO.find((t) => t.v === af.tipo)?.t || "afastamento"}${af.fim < "2099" ? `, até ${brCurto(af.fim)}` : ""})`);
     // dias seguidos: o que já está na escala/quadro + os pedidos ainda não decididos
+    const antes = antesDe(x);
     const noDia = (iso: string): "" | "sim" | "pedido" => {
+      if (iso === antes?.data && naFolha(iso, x.titularId, id, false)) return ""; // esta mesma permuta, na data antiga
       if (Object.values(assignDia(iso, cad as any, escalas, idDe)).some((ids) => ids.includes(id)) && !afastado(id, iso, cad.afastamentos)) return "sim";
-      return lados.some((l) => l.data === iso && l.substitutoId === id && !l.dispensa) ? "pedido" : "";
+      return lados.some((l) => l.estado !== "mudou" && l.data === iso && l.substitutoId === id && !l.dispensa) ? "pedido" : "";
     };
     const seguidos: string[] = [];
     for (const passo of [-1, 1] as const) {
@@ -1452,23 +1487,58 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
     return true;
   };
 
+  const juntar = async (x: ItemPF, perguntar = true) => {
+    const reps = repetidosDe(x);
+    if (!reps.length) return;
+    const iguais = reps.every((y) => mesmoRetorno(x, y));
+    const aprovado = reps.find((y) => y.estado === "aprovada");
+    // com retornos diferentes, quem escolhe é o escalante: fica o do botão que ele tocou
+    const fica = aprovado ?? (iguais ? melhorDe([x, ...reps]) : x);
+    const dataFica = outraData(fica);
+    if (perguntar && !iguais && !await confirmar(
+      `Os pedidos são iguais em ${brCurto(data)}, mas a outra data é diferente:\n\n${[x, ...reps].map((y) => `• ${outraData(y) ? brCurto(outraData(y)) : "sem retorno"}${y.p.id === fica.p.id ? "  ← fica este" : ""}`).join("\n")}\n\nFicar só com o de ${dataFica ? brCurto(dataFica) : "sem retorno"}?`)) return;
+    if (await patch({ id: fica.p.id, acao: "juntar" })) {
+      await carregar();
+      if (perguntar) avisar("Pedidos juntados em um só.", "sucesso");
+    }
+  };
+
   const aprovar = async (x: ItemPF) => {
+    const reps = repetidosDe(x);
+    if (reps.some((y) => y.estado === "aprovada")) {
+      avisar("Já existe um pedido igual a este, aprovado. Use o botão “Juntar” para tirar o repetido da fila.");
+      return;
+    }
+    const antes = antesDe(x);
+    const ass = assinaturasDe(x.p);
+    const alertas = ass?.nivel === "alerta" ? [ass.texto] : [];
     if (ehDispensa(x.p)) {
       if (!x.titularId) { avisar("Identifique primeiro o policial dispensado."); return; }
-      if (!await confirmar(`Aprovar a DISPENSA de ${nomeDe(x.titularId, "")} em ${brCurto(data)}?\n\nEle sai da escala só nesse dia e a vaga fica aberta para você cobrir.`)) return;
+      if (!await confirmar(`Aprovar a DISPENSA de ${nomeDe(x.titularId, "")} em ${brCurto(data)}?\n\nEle sai da escala só nesse dia e a vaga fica aberta para você cobrir.${alertas.length ? `\n\n⚠️ ${alertas[0]}` : ""}`)) return;
       dispensar(x.titularId, data, true);
     } else {
       if (!efMap[x.substitutoId] || !x.titularId) { avisar("Identifique primeiro o solicitante e o solicitado."); return; }
-      const alertas = alertasDoSubstituto(x.substitutoId);
+      const sub = nomeDe(x.substitutoId, "");
+      alertas.push(...alertasDoSubstituto(x).map((t) => `${sub} ${t}`));
       if (jaServeNoDia(x.substitutoId)) {
         const v = acharVagaDoTitular(e, x.titularId, idDe);
-        if (idDe(semTags(v?.slot.permuta || "").trim()) !== x.substitutoId) alertas.push(`já está escalado em ${brCurto(data)}`);
+        if (idDe(semTags(v?.slot.permuta || "").trim()) !== x.substitutoId) alertas.push(`${sub} já está escalado em ${brCurto(data)}`);
       }
-      if (alertas.length && !await confirmar(`⚠️ ${nomeDe(x.substitutoId, "")}:\n\n${alertas.map((t) => "• " + t).join("\n")}\n\nAprovar mesmo assim?`)) return;
+      if (alertas.length && !await confirmar(`⚠️ Antes de aprovar:\n\n${alertas.map((t) => "• " + t).join("\n")}\n\nAprovar mesmo assim?`)) return;
       if (!await lancar(x.titularId, x.substitutoId, "Aprovar assim mesmo? A permuta NÃO entra sozinha na folha — lance à mão na vaga certa.")) return;
     }
     setOcupado(x.p.id + x.lado);
-    if (await patch({ id: x.p.id, acao: "decidir", lado: x.lado, estado: "aprovada" })) await carregar();
+    if (await patch({ id: x.p.id, acao: "decidir", lado: x.lado, estado: "aprovada" })) {
+      // a data mudou: sai do dia antigo só depois que a aprovação nova foi gravada
+      if (antes && naFolha(antes.data, x.titularId, x.substitutoId, ehDispensa(x.p))) {
+        if (ehDispensa(x.p)) dispensar(x.titularId, antes.data, false);
+        else tirarPermuta(antes.data, x.titularId, x.substitutoId);
+        avisar(`Data trocada: saiu de ${brCurto(antes.data)} e entrou em ${brCurto(data)}. Se a escala de ${brCurto(antes.data)} já foi publicada, publique de novo.`, "sucesso");
+      }
+      // o repetido idêntico sai da fila junto
+      if (reps.length && reps.every((y) => mesmoRetorno(x, y))) await patch({ id: x.p.id, acao: "juntar" });
+      await carregar();
+    }
     setOcupado("");
   };
 
@@ -1482,11 +1552,18 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
     if (await patch({ id: l.id, acao: "decidir", lado: l.lado, estado: "cancelada" })) await carregar();
   };
   const naoAvisar = async (l: LadoFuturo) => {
-    if (await patch({ id: l.id, acao: "ignorar-folha", lado: l.lado })) await carregar();
+    if (await patch({ id: l.id, acao: l.estado === "mudou" ? "esquecer-data-antiga" : "ignorar-folha", lado: l.lado })) await carregar();
+  };
+  const tirarDaqui = (l: LadoFuturo) => {
+    if (l.dispensa) dispensar(l.titularId, l.data, false); else tirarPermuta(l.data, l.titularId, l.substitutoId);
   };
 
   const decidir = async (x: ItemPF, estado: "recusada" | "pendente") => {
-    if (estado === "recusada" && !await confirmar("Recusar esta permuta? Ela sai da fila e não entra na escala.")) return;
+    const antes = antesDe(x);
+    if (estado === "recusada" && !await confirmar(antes && naFolha(antes.data, x.titularId, x.substitutoId, ehDispensa(x.p))
+      ? `Recusar a data nova (${brCurto(data)})?\n\nA que já estava aprovada continua na folha de ${brCurto(antes.data)}.`
+      : repetidosDe(x).length ? "Recusar esta permuta?\n\nExiste outro pedido igual. Se for só repetido, use “Juntar”: recusar avisa os policiais que foi RECUSADA."
+      : "Recusar esta permuta? Ela sai da fila e não entra na escala.")) return;
     setOcupado(x.p.id + x.lado);
     if (await patch({ id: x.p.id, acao: "decidir", lado: x.lado, estado })) {
       const disp = ehDispensa(x.p);
@@ -1526,10 +1603,19 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
     if (l.estado === "lido") {
       if (p.divergencias && p.divergencias.length)
         return <div style={{ color: "#fbbf24" }}>⚠ O PDF diz diferente da planilha — {p.divergencias.join(" · ")}</div>;
-      return <> · <span style={{ color: "#86efac" }} title="Nomes e datas conferidos com o PDF assinado">✓ conferido pelo PDF{l.porImagem ? " (escaneado — confira)" : ""}</span></>;
+      return <><span style={{ color: "#86efac" }} title="Nomes e datas conferidos com o PDF">✓ conferido pelo PDF{l.porImagem ? " (escaneado — confira)" : ""}</span></>;
     }
-    if (l.estado === "sem_acesso") return <> · <span style={{ color: "#fca5a5" }} title="A conta que roda o script na planilha não consegue abrir este arquivo no Drive">PDF sem acesso</span></>;
-    return <> · <span style={{ color: "#fbbf24" }} title="Não deu para ler o texto do PDF">PDF não lido — confira à mão</span></>;
+    if (l.estado === "sem_acesso") return <><span style={{ color: "#fca5a5" }} title="A conta que roda o script na planilha não consegue abrir este arquivo no Drive">PDF sem acesso</span></>;
+    return <><span style={{ color: "#fbbf24" }} title="Não deu para ler o texto do PDF">PDF não lido — confira à mão</span></>;
+  };
+
+  const seloAssinatura = (p: PermutaFormulario) => {
+    const s = assinaturasDe(p);
+    if (!s) return null;
+    const dica = "Lido do próprio arquivo. Para a validação oficial: validar.iti.gov.br";
+    return s.nivel === "ok"
+      ? <><span style={{ color: "#86efac" }} title={dica}>✍ {s.texto}</span></>
+      : <div style={{ color: s.nivel === "alerta" ? "#fca5a5" : "#fbbf24" }} title={dica}>✍ {s.texto}</div>;
   };
 
   const card: React.CSSProperties = { border: "1px solid #2b3f63", background: "#0F1B2D", borderRadius: 10, padding: "10px 12px" };
@@ -1564,7 +1650,11 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
     const titularTxt = x.lado === "permuta" ? p.solicitanteTexto : p.solicitadoTexto;
     const subTxt = x.lado === "permuta" ? p.solicitadoTexto : p.solicitanteTexto;
     const dispensa = ehDispensa(p);
-    const alertas = decidida || dispensa ? [] : alertasDoSubstituto(x.substitutoId);
+    const alertas = decidida || dispensa ? [] : alertasDoSubstituto(x);
+    const reps = decidida ? [] : repetidosDe(x);
+    const repAprovado = reps.some((y) => y.estado === "aprovada");
+    const repDatas = reps.filter((y) => !mesmoRetorno(x, y)).map((y) => brCurto(outraData(y)));
+    const antes = decidida ? undefined : antesDe(x);
     return (
       <div key={p.id + x.lado} style={{ ...card, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
         <div style={{ flex: "1 1 320px", minWidth: 0, fontSize: 13, color: "#cdd9ea", lineHeight: 1.5 }}>
@@ -1582,17 +1672,22 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
             {dispensa ? p.solicitadoTexto.toLowerCase() : p.tipo === "substituicao" ? "Substituição de serviço (sem retorno)" : x.lado === "permuta" ? "Dia da permuta" : "Dia do retorno"}{p.servico ? ` · ${p.servico}` : ""} · {dispensa || p.tipo === "substituicao" ? "dia" : "permuta"} {dataBRCurta(p.dataPermuta)}
             {p.dataRetorno ? ` · retorno ${dataBRCurta(p.dataRetorno)}` : dispensa || p.tipo === "substituicao" ? "" : " · sem retorno informado"}
             {p.motivo && <> · <span title={p.motivo}>motivo: {p.motivo.length > 40 ? p.motivo.slice(0, 40) + "…" : p.motivo}</span></>}
-            {pdf && <> · <a href={pdf} target="_blank" rel="noopener noreferrer" style={{ color: "#D4AF37" }}>PDF assinado</a></>}
+            {pdf && <> · <a href={pdf} target="_blank" rel="noopener noreferrer" style={{ color: "#D4AF37" }}>abrir PDF</a></>}
             {!decidida && <> · <span style={{ color: sit.cor }}>{sit.txt}</span></>}
+            {decidida && <> · <span style={{ color: x.estado === "aprovada" ? "#86efac" : "#fca5a5" }}>{x.estado}</span></>}
             {alertas.map((t) => <div key={t} style={{ color: "#fca5a5" }}>⚠ {nomeDe(x.substitutoId, "")} {t}</div>)}
             {p.avisos && p.avisos.length > 0 && <div style={{ color: "#fbbf24" }}>⚠ {p.avisos.join(" · ")}</div>}
-            {seloPdf(p)}
-            {decidida && <> · <span style={{ color: x.estado === "aprovada" ? "#86efac" : "#fca5a5" }}>{x.estado}</span></>}
+            {antes && <div style={{ color: "#fbbf24" }}>⚠ A DATA MUDOU NA PLANILHA: já estava aprovada para {brCurto(antes.data)}.
+              {naFolha(antes.data, x.titularId, x.substitutoId, dispensa) ? ` Ao aprovar, sai da folha de ${brCurto(antes.data)} e entra nesta.` : ""}</div>}
+            {reps.length > 0 && <div style={{ color: "#fbbf24" }}>🔁 PEDIDO REPETIDO: já existe {reps.length > 1 ? `mais ${reps.length} iguais` : "outro igual"}{repAprovado ? ", e já foi APROVADO" : ""}
+              {repDatas.length > 0 ? `, mas com a outra data em ${repDatas.join(" e ")}` : ""}.</div>}
+            <div style={{ display: "flex", flexWrap: "wrap", columnGap: 12 }}>{seloPdf(p)}{seloAssinatura(p)}</div>
           </div>
         </div>
         <div style={{ display: "flex", gap: 6 }}>
           {!decidida ? (
             <>
+              {reps.length > 0 && <button style={btn("#D4AF37")} onClick={() => juntar(x)} title="Deixa um pedido só; os policiais não recebem aviso de recusa">{!repAprovado && repDatas.length ? "Ficar só com este" : "Juntar"}</button>}
               <button style={btn("#22c55e")} disabled={ocupado === p.id + x.lado} onClick={() => aprovar(x)} title="Aprovar e lançar na vaga do titular">✓ Aprovar</button>
               <button style={btn("#ef4444")} disabled={ocupado === p.id + x.lado} onClick={() => decidir(x, "recusada")}>✕ Recusar</button>
             </>
@@ -1606,7 +1701,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
 
   return (
     <div className="no-print" style={{ margin: "0 0 12px", border: "1px solid #D4AF3766", background: "#0b1626", borderRadius: 12, padding: 12 }}>
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: pendentes.length || decididas.length ? 10 : 0 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: itens.length || fora.length || mudaram.length ? 10 : 0 }}>
         <b style={{ color: "#D4AF37", fontSize: 13, letterSpacing: ".03em" }}>⇄ PERMUTAS DO FORMULÁRIO · {brCurto(data)}</b>
         <span style={{ fontSize: 12, color: pendentes.length ? "#fbbf24" : "#94A3B8" }}>
           {pendentes.length ? `${pendentes.length} aguardando aprovação` : "nenhuma pendente neste dia"}
@@ -1630,6 +1725,26 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
           {foraOutros.map((d) => <button key={d} onClick={() => setData(d)} style={{ ...btn("#ef4444"), padding: "1px 7px", fontSize: 11 }}>{brCurto(d)}</button>)}
         </div>
       )}
+      {mudaramOutros.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: 12, color: "#fbbf24", margin: "0 0 8px" }}>
+          ⚠ A data mudou na planilha, e a permuta continua na folha de:
+          {mudaramOutros.map((d) => <button key={d} onClick={() => setData(d)} style={{ ...btn("#fbbf24"), padding: "1px 7px", fontSize: 11 }}>{brCurto(d)}</button>)}
+        </div>
+      )}
+      {mudaramAqui.map((l) => (
+        <div key={"mudou" + l.id + l.lado} role="alert" style={{ ...card, borderColor: "#d97706", background: "#2a1c08", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 8, fontSize: 13, color: "#fde68a" }}>
+          <span style={{ flex: "1 1 300px" }}>
+            ⚠ A data mudou na planilha para <b>{brCurto(l.nova || "")}</b>, mas {l.dispensa
+              ? <>a dispensa de <b>{nomeDe(l.titularId, "")}</b> continua</>
+              : <><b>{nomeDe(l.substitutoId, "")}</b> no lugar de <b>{nomeDe(l.titularId, "")}</b> continua</>} neste dia.
+          </span>
+          <span style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            <button style={btn("#D4AF37")} onClick={() => setData(l.nova || data)} title="Aprovar lá já tira deste dia">Abrir {brCurto(l.nova || "")}</button>
+            <button style={btn("#ef4444")} onClick={() => tirarDaqui(l)}>Tirar deste dia</button>
+            <button style={btn("#94A3B8")} onClick={() => naoAvisar(l)} title="Fica nesta folha mesmo assim">Não avisar mais</button>
+          </span>
+        </div>
+      ))}
       {foraAqui.map((l) => (
         <div key={"fora" + l.id + l.lado} role="alert" style={{ ...card, borderColor: "#ef4444", background: "#2a0f10", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 8, fontSize: 13, color: "#fecaca" }}>
           <span style={{ flex: "1 1 300px" }}>
@@ -3054,6 +3169,16 @@ export default function EscalaClient() {
     return { ...c, afastamentos: ligar ? [...resto, { militar, tipo: "outro", inicio: dia, fim: dia, rotulo: "Dispensa do serviço", sigla: "DISP", origem: ORIGEM_DISPENSA }] : resto };
   });
 
+  /* Tira uma permuta da folha de OUTRO dia (a data dela mudou na planilha). O titular volta. */
+  const tirarPermutaDoDia = (dia: string, titularId: string, substitutoId: string) => setEscalas((prev) => {
+    if (!prev[dia]) return prev;
+    const d = JSON.parse(JSON.stringify(prev[dia])) as Escala;
+    const v = acharVagaDoTitular(d, titularId, idDe);
+    if (!v || idDe(semTags(v.slot.permuta || "").trim()) !== substitutoId) return prev;
+    v.slot.permuta = null; v.slot.status = null;
+    return { ...prev, [dia]: d };
+  });
+
   /* A FOLHA MUDOU DEPOIS DE PUBLICADA? A tropa vê a versão publicada; permuta
      aprovada depois só aparece para ela quando a escala é publicada de novo. */
   const [publicada, setPublicada] = useState<{ data: string; em: string; escala: any } | null>(null);
@@ -3482,7 +3607,7 @@ export default function EscalaClient() {
 
       {aba === "dia" && (
         <PermutasFormularioPainel data={data} e={e} editE={editE} efetivo={efetivo} efMap={efMap} idDe={idDe} setData={setData}
-          escalas={escalas} cad={cadEff} dispensar={dispensarNoDia} />
+          escalas={escalas} cad={cadEff} dispensar={dispensarNoDia} tirarPermuta={tirarPermutaDoDia} />
       )}
 
       {/* ---- Abas ---- */}

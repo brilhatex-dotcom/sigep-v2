@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { hojeBR } from "@/lib/datas";
 import { militarConferido } from "@/lib/escalaTextoMilitar";
 import {
-  EstadoLado, LadoFuturo, LadoPermuta, LeituraPdfPermuta, PermutaFormulario, dataBRCurta, ehDispensa, idArquivoDrive, lerLinhaPlanilha, normCab,
+  AssinaturaPdf, EstadoLado, LadoFuturo, LadoPermuta, LeituraPdfPermuta, PermutaFormulario, dataBRCurta, ehDispensa, idArquivoDrive, lerLinhaPlanilha, normCab,
 } from "@/lib/permutaFormularioComum";
 import { LeituraSolicitacao } from "@/lib/permutaPdf";
 
@@ -150,8 +150,70 @@ async function futuras(aPartirDe: string, soDoMilitar = ""): Promise<PermutaForm
         `SELECT dados FROM permuta_formulario WHERE (data_permuta >= $1 OR data_retorno >= $1) AND strpos(dados, $2) > 0`,
         aPartirDe, JSON.stringify(soDoMilitar))
     : await prisma.$queryRawUnsafe(
-        `SELECT dados FROM permuta_formulario WHERE data_permuta >= $1 OR data_retorno >= $1`, aPartirDe);
+        `SELECT dados FROM permuta_formulario WHERE data_permuta >= $1 OR data_retorno >= $1 OR strpos(dados, '"antes":') > 0`, aPartirDe);
   return parse(rows);
+}
+
+/* Os dois lados de um pedido no mesmo formato. `chave` identifica o SERVIÇO
+   trocado (dia + quem sai + quem entra): dois pedidos com a mesma chave são o
+   mesmo pedido feito duas vezes — inclusive quando cada policial mandou o seu. */
+function ladosDe(p: PermutaFormulario) {
+  const disp = ehDispensa(p);
+  const um = (lado: "permuta" | "retorno", l: LadoPermuta | null, data: string, titularId: string, substitutoId: string) =>
+    l ? [{ lado, l, data, chave: data && titularId && (substitutoId || disp) ? `${data}|${titularId}|${substitutoId || "dispensa"}` : "" }] : [];
+  return [
+    ...um("permuta", p.ladoPermuta, p.dataPermuta, p.solicitanteId, p.solicitadoId),
+    ...um("retorno", p.ladoRetorno, p.dataRetorno, p.solicitadoId, p.solicitanteId),
+  ];
+}
+
+/* PEDIDO REPETIDO: fica só o `id`. Os iguais saem da fila; o que um deles já
+   tinha de aprovado, ou a data de retorno que faltava, passa para o que fica. */
+export async function juntarRepetidos(id: string): Promise<PermutaFormulario | null> {
+  const p = await obter(id);
+  if (!p) return null;
+  const vale = (e: EstadoLado) => e === "pendente" || e === "aprovada";
+  const chaves = () => new Map(ladosDe(p).filter((x) => x.chave && vale(x.l.estado)).map((x) => [x.chave, x]));
+  if (!chaves().size) return null;
+  const outros = new Map<string, PermutaFormulario>();
+  for (const d of [p.dataPermuta, p.dataRetorno].filter(Boolean))
+    for (const q of await doDia(d)) if (q.id !== p.id) outros.set(q.id, q);
+
+  const fechados: PermutaFormulario[] = [];
+  for (const q of Array.from(outros.values())) {
+    const meus = chaves();
+    const dele = ladosDe(q).filter((x) => vale(x.l.estado));
+    const iguais = dele.filter((x) => meus.has(x.chave));
+    if (!iguais.length) continue;
+    for (const x of iguais) {
+      const m = meus.get(x.chave)!;
+      if (x.l.estado === "aprovada" && m.l.estado === "pendente") {
+        if (m.lado === "permuta") p.ladoPermuta = { ...x.l }; else p.ladoRetorno = { ...x.l };
+      }
+    }
+    for (const x of dele) {
+      const igual = iguais.includes(x);
+      // o retorno que só ele tinha
+      if (!igual && !p.dataRetorno && iguais.some((i) => meus.get(i.chave)!.lado === "permuta")) {
+        p.dataRetorno = x.data; p.ladoRetorno = { ...x.l };
+      } else if (!igual && x.l.estado === "aprovada") continue; // outro dia já aprovado: não se mexe
+      if (x.lado === "permuta") q.ladoPermuta = { estado: "substituida" }; else q.ladoRetorno = { estado: "substituida" };
+    }
+    fechados.push(q);
+  }
+  if (!fechados.length) return p;
+  await gravar(p);                       // primeiro o que fica: nada se perde no meio do caminho
+  for (const q of fechados) await gravar(q);
+  return p;
+}
+
+/* A troca de data já foi resolvida na folha antiga (ou o escalante não quer mais o aviso). */
+export async function esquecerDataAntiga(id: string, lado: "permuta" | "retorno"): Promise<PermutaFormulario | null> {
+  const p = await obter(id);
+  const l = lado === "permuta" ? p?.ladoPermuta : p?.ladoRetorno;
+  if (!p || !l) return null;
+  if (l.antes) { delete l.antes; await gravar(p); }
+  return p;
 }
 
 /* Os lados de hoje em diante, pendentes ou aprovados: a tela usa para o atalho
@@ -162,6 +224,8 @@ export async function ladosFuturos(aPartirDe: string): Promise<LadoFuturo[]> {
   for (const p of await futuras(aPartirDe)) {
     const dispensa = ehDispensa(p);
     const por = (lado: "permuta" | "retorno", l: LadoPermuta | null, data: string, titularId: string, substitutoId: string) => {
+      if (l?.antes && l.antes.data >= aPartirDe)
+        out.push({ id: p.id, lado, estado: "mudou", data: l.antes.data, nova: data, titularId, substitutoId, dispensa, semAviso: !!l.semAviso });
       if (!l || data < aPartirDe || (l.estado !== "pendente" && l.estado !== "aprovada")) return;
       out.push({ id: p.id, lado, estado: l.estado, data, titularId, substitutoId, dispensa, semAviso: !!l.semAviso });
     };
@@ -182,7 +246,24 @@ export async function pedidosParaOSino(): Promise<AvisoPermuta[]> {
   const hoje = hojeISO();
   const amanha = new Date(Date.parse(hoje + "T12:00:00Z") + 86_400_000).toISOString().slice(0, 10);
   const out: AvisoPermuta[] = [];
+  const jaAvisado = new Set<string>();   // pedido repetido: avisa uma vez só
   for (const p of await futuras(hoje)) {
+    const repetido = ladosDe(p).some((x) => x.l.estado === "pendente" && x.chave && jaAvisado.has(x.chave));
+    for (const x of ladosDe(p)) if (x.chave && x.l.estado === "pendente") jaAvisado.add(x.chave);
+    if (repetido) continue;
+    const mudou = (["permuta", "retorno"] as const).find((k) => {
+      const l = k === "permuta" ? p.ladoPermuta : p.ladoRetorno;
+      return l?.antes && l.estado === "pendente";
+    });
+    if (mudou) {
+      const l = (mudou === "permuta" ? p.ladoPermuta : p.ladoRetorno)!;
+      const nova = mudou === "permuta" ? p.dataPermuta : p.dataRetorno;
+      out.push({
+        id: `pfm:${p.id}:${mudou}:${nova}`, em: p.recebidoEm, data: nova,
+        texto: `${mudou === "retorno" ? "O retorno da permuta" : ehDispensa(p) ? "A dispensa" : "A permuta"} de ${p.solicitanteTexto || "um policial"}, já aprovad${mudou === "retorno" ? "o" : "a"}, mudou na planilha de ${dataBRCurta(l.antes!.data)} para ${dataBRCurta(nova)}. Aguarda a sua aprovação.`,
+      });
+      continue;
+    }
     const pend = (l: LadoPermuta | null, d: string) => l?.estado === "pendente" && d >= hoje;
     const quem = p.solicitanteTexto || "Um policial";
     const decidida = DECIDIDOS.includes(p.ladoPermuta?.estado || "");
@@ -292,8 +373,9 @@ const REPETIR_PDF_MS = 20 * 60 * 1000;
 function precisaDoPdf(p: PermutaFormulario): boolean {
   const l = p.pdfLeitura;
   if (l) {
-    // lida antes de o PDF prevalecer, com divergência: lê uma vez de novo
-    const releitura = l.estado === "lido" && !l.versao && (p.divergencias?.length ?? 0) > 0;
+    // lido antes de existir a conferência das assinaturas: lê uma vez de novo
+    const releitura = (l.estado === "lido" || l.estado === "sem_texto") && (l.versao ?? 0) < 3
+      && Date.now() - Date.parse(l.tentadoEm || "1970-01-01") >= REPETIR_PDF_MS;
     if (!releitura) {
       if (l.estado !== "sem_acesso" && l.estado !== "erro") return false;
       if (Date.now() - Date.parse(l.em || "") < REPETIR_PDF_MS) return false;
@@ -301,6 +383,48 @@ function precisaDoPdf(p: PermutaFormulario): boolean {
   }
   if (!idArquivoDrive(p.pdf)) return false;
   return p.ladoPermuta?.estado === "pendente" || p.ladoRetorno?.estado === "pendente";
+}
+
+/* O que o PDF diz das datas, comparado com o que está valendo agora. */
+const DIV_DATA = ["data no PDF:", "retorno no PDF:", "o PDF é de substituição"];
+function divergenciasDeData(p: PermutaFormulario): string[] {
+  const l = p.pdfLeitura, out: string[] = [];
+  if (l?.estado !== "lido") return out;
+  if (l.dataPermuta && l.dataPermuta !== p.dataPermuta) out.push(`${DIV_DATA[0]} ${dataBRCurta(l.dataPermuta)}`);
+  if (l.dataRetorno && p.dataRetorno && l.dataRetorno !== p.dataRetorno) out.push(`${DIV_DATA[1]} ${dataBRCurta(l.dataRetorno)}`);
+  if (!l.dataRetorno && p.tipo === "substituicao" && p.dataRetorno) out.push(`${DIV_DATA[2]} (sem retorno)`);
+  return out;
+}
+
+/* A DATA mudou na planilha. Ainda pendente: só troca. Já APROVADA (e o dia
+   ainda não passou): volta para aprovação na data nova, lembrando a antiga,
+   que pode continuar na folha. Se a planilha voltar atrás, a aprovação volta. */
+function mudarDatas(p: PermutaFormulario, l: { dataPermuta: string; dataRetorno: string }, hoje: string): boolean {
+  const trocar = (velha: string, nova: string, atual: LadoPermuta | null): LadoPermuta | null => {
+    if (atual?.antes?.data === nova) { const { data: _d, ...resto } = atual.antes; return { estado: "aprovada", ...resto }; }
+    const novo = ladoNovo(nova, hoje)!;
+    const antes = atual?.antes ?? (atual?.estado === "aprovada" && velha >= hoje
+      ? { data: velha, por: atual.por, em: atual.em, vistos: atual.vistos } : undefined);
+    return antes ? { ...novo, antes } : novo;
+  };
+  let mudou = false;
+  if (l.dataPermuta && l.dataPermuta !== p.dataPermuta) {
+    p.ladoPermuta = trocar(p.dataPermuta, l.dataPermuta, p.ladoPermuta); p.dataPermuta = l.dataPermuta; mudou = true;
+  }
+  if (l.dataRetorno && l.dataRetorno !== p.dataRetorno) {
+    p.ladoRetorno = trocar(p.dataRetorno, l.dataRetorno, p.ladoRetorno); p.dataRetorno = l.dataRetorno; mudou = true;
+  }
+  if (mudou) p.divergencias = [...(p.divergencias ?? []).filter((d) => !DIV_DATA.some((x) => d.startsWith(x))), ...divergenciasDeData(p)];
+  return mudou;
+}
+
+/* PDF trocado na planilha (o certo, agora assinado): a leitura antiga não vale. */
+function trocarPdf(p: PermutaFormulario, novo: string): boolean {
+  if (p.pdf === novo) return false;
+  const outro = idArquivoDrive(novo) && idArquivoDrive(novo) !== idArquivoDrive(p.pdf);
+  p.pdf = novo;
+  if (outro && (p.ladoPermuta?.estado === "pendente" || p.ladoRetorno?.estado === "pendente")) { delete p.pdfLeitura; p.divergencias = []; }
+  return true;
 }
 
 export async function receberLinhas(aba: string, linhas: Record<string, unknown>[]): Promise<ResultadoRecebimento> {
@@ -341,12 +465,13 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
   for (const x of lidas) {
     const p = existentes.get(x.id);
     if (!p) continue;
-    pedirPdf(p);
-    if (p.pdf !== x.l.pdf || p.email !== x.l.email || p.linha !== x.linha || p.aba !== aba) {
-      p.pdf = x.l.pdf; p.email = x.l.email; p.linha = x.linha; p.aba = aba;
+    const dataMudou = mudarDatas(p, x.l, hoje);   // a planilha voltou à data original
+    if (trocarPdf(p, x.l.pdf) || dataMudou || p.email !== x.l.email || p.linha !== x.linha || p.aba !== aba) {
+      p.email = x.l.email; p.linha = x.linha; p.aba = aba;
       await gravar(p);
       res.atualizadas++;
     }
+    pedirPdf(p);
   }
 
   // 2) as novas — o cadastro só é lido se houver alguma (a conferência de
@@ -355,37 +480,56 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
   const efetivo = novas.length
     ? await prisma.efetivo.findMany({ select: { id: true, postoGrad: true, numeroBarra: true, nomeGuerra: true, nome: true } })
     : [];
+  const conhecidas = novas.length
+    ? parse(await prisma.$queryRawUnsafe(
+        `SELECT dados FROM permuta_formulario WHERE aba = $1 AND (data_permuta >= $2 OR data_retorno >= $2 OR data_permuta = ANY($3::text[]))`,
+        aba, hoje, novas.map((x) => x.l.dataPermuta)))
+    : [];
+  const presentes = new Set(ids);
   for (const x of novas) {
-    /* MESMO PEDIDO, nomes digitados depois: mesma linha, mesmo PDF e mesma
-       data — completa a permuta que já chegou (que pode até já ter sido
-       aprovada), em vez de criar outra. */
-    if (x.linha && idArquivoDrive(x.l.pdf)) {
-      const mesmas = parse(await prisma.$queryRawUnsafe(
-        `SELECT dados FROM permuta_formulario WHERE aba = $1 AND data_permuta = $2`, aba, x.l.dataPermuta))
-        .filter((a) => a.pdf === x.l.pdf && a.ladoPermuta?.estado !== "substituida");
-      if (mesmas.length) {
-        const a = mesmas[0];
-        let mudou = false;
-        const completar = (papel: "solicitante" | "solicitado", texto: string) => {
-          const campoTxt = papel === "solicitante" ? "solicitanteTexto" : "solicitadoTexto";
-          const campoId = papel === "solicitante" ? "solicitanteId" : "solicitadoId";
-          if (!texto || (a as any)[campoTxt] === texto) return;
-          (a as any)[campoTxt] = texto;
-          mudou = true;
-          if (!(a as any)[campoId]) {
-            const c = militarConferido(texto, efetivo);
-            (a as any)[campoId] = c.id;
-            if (c.aviso) a.avisos = [...(a.avisos ?? []), `${papel}: ${c.aviso}`];
-          }
-        };
-        completar("solicitante", x.l.solicitante);
-        completar("solicitado", x.l.solicitado);
-        if (x.l.dataRetorno && !a.dataRetorno) { a.dataRetorno = x.l.dataRetorno; a.ladoRetorno = ladoNovo(x.l.dataRetorno, hoje); mudou = true; }
-        if (a.linha !== x.linha) { a.linha = x.linha; mudou = true; }
-        if (mudou) { await gravar(a); res.atualizadas++; }
-        pedirPdf(a);
-        continue;
-      }
+    /* MESMA RESPOSTA, editada na planilha: o carimbo do formulário ou o PDF é
+       o mesmo, mas mudou um nome ou uma data. Atualiza a que já chegou (que
+       pode até estar aprovada), em vez de criar outra. */
+    const pdfX = idArquivoDrive(x.l.pdf);
+    const mesmaResposta = conhecidas.filter((a) => a.ladoPermuta?.estado !== "substituida"
+      && ((!!pdfX && a.pdf === x.l.pdf) || (!!x.l.carimbo && a.carimbo === x.l.carimbo && !presentes.has(a.id))));
+    /* com outra data só vale se a versão antiga não está mais na planilha (duas
+       linhas podem dividir o mesmo PDF) e se o dia dela ainda não passou */
+    const deOutraData = mesmaResposta.filter((a) => !presentes.has(a.id) && a.dataPermuta >= hoje);
+    const a = mesmaResposta.find((q) => q.dataPermuta === x.l.dataPermuta)
+      ?? deOutraData.find((q) => q.linha === x.linha)
+      ?? (deOutraData.length === 1 ? deOutraData[0] : undefined);
+    if (a) {
+      let mudou = false;
+      const completar = (papel: "solicitante" | "solicitado", texto: string) => {
+        const campoTxt = papel === "solicitante" ? "solicitanteTexto" : "solicitadoTexto";
+        const campoId = papel === "solicitante" ? "solicitanteId" : "solicitadoId";
+        if (!texto || (a as any)[campoTxt] === texto) return;
+        const c = militarConferido(texto, efetivo);
+        const atual = String((a as any)[campoId] || "");
+        const firme = a.manual?.[papel] || a.pdfLeitura?.estado === "lido"
+          || a.ladoPermuta?.estado === "aprovada" || a.ladoRetorno?.estado === "aprovada";
+        if (atual && c.id !== atual && firme) {
+          // já conferido ou aprovado com outro policial: não troca sozinho, avisa
+          const aviso = `${papel}: a planilha agora diz "${texto}"`;
+          if (!a.avisos?.includes(aviso)) { a.avisos = [...(a.avisos ?? []), aviso]; mudou = true; }
+          return;
+        }
+        (a as any)[campoTxt] = texto;
+        mudou = true;
+        if (c.id !== atual) {
+          (a as any)[campoId] = c.id;
+          a.avisos = [...(a.avisos ?? []).filter((d) => !d.startsWith(papel)), ...(c.aviso ? [`${papel}: ${c.aviso}`] : [])];
+        }
+      };
+      completar("solicitante", x.l.solicitante);
+      completar("solicitado", x.l.solicitado);
+      if (mudarDatas(a, x.l, hoje)) mudou = true;
+      if (trocarPdf(a, x.l.pdf)) mudou = true;
+      if (a.linha !== x.linha) { a.linha = x.linha; mudou = true; }
+      if (mudou) { await gravar(a); res.atualizadas++; }
+      pedirPdf(a);
+      continue;
     }
     /* A linha foi EDITADA na planilha (mesma linha, conteúdo novo): a versão
        antiga, se ainda não foi decidida, sai da fila. */
@@ -396,7 +540,8 @@ export async function receberLinhas(aba: string, linhas: Record<string, unknown>
       for (const a of antigas) {
         if (a.id === x.id) continue;
         // outro PDF = outro pedido (a linha só mudou de lugar): não é edição
-        if (idArquivoDrive(a.pdf) && idArquivoDrive(x.l.pdf) && idArquivoDrive(a.pdf) !== idArquivoDrive(x.l.pdf)) continue;
+        if (idArquivoDrive(a.pdf) && idArquivoDrive(x.l.pdf) && idArquivoDrive(a.pdf) !== idArquivoDrive(x.l.pdf)
+            && a.carimbo !== x.l.carimbo) continue;
         const intocada = (l: LadoPermuta | null) => !l || l.estado === "pendente" || l.estado === "historico";
         if (intocada(a.ladoPermuta) && intocada(a.ladoRetorno)) {
           if (a.ladoPermuta) a.ladoPermuta = { estado: "substituida" };
@@ -454,6 +599,8 @@ export async function decidirLado(
   const novo: LadoPermuta = estado === "pendente"
     ? { estado: "pendente" }
     : { estado, por, em: new Date().toISOString() };
+  // aprovou na data nova: a antiga já foi tirada da folha pela tela
+  if (alvo.antes && estado !== "aprovada") novo.antes = alvo.antes;
   if (lado === "permuta") p.ladoPermuta = novo; else p.ladoRetorno = novo;
   await gravar(p);
   return p;
@@ -482,11 +629,20 @@ export async function identificar(
    e APONTA o que diz diferente — não troca sozinho o que já estava certo. */
 export async function aplicarLeituraPdf(
   id: string, leitura: LeituraSolicitacao | null, estado: LeituraPdfPermuta["estado"], porImagem = false,
+  assinaturas?: AssinaturaPdf[], marcaVisual = false,
 ): Promise<PermutaFormulario | null> {
   const p = await obter(id);
   if (!p) return null;
-  const reg: LeituraPdfPermuta = { em: new Date().toISOString(), estado, porImagem, versao: 2 };
-  const div: string[] = [];
+  const agora = new Date().toISOString();
+  // era só uma releitura e o arquivo não veio: fica o que já se sabia
+  if ((estado === "sem_acesso" || estado === "erro") && p.pdfLeitura?.estado === "lido") {
+    p.pdfLeitura.tentadoEm = agora;
+    await gravar(p);
+    return p;
+  }
+  const reg: LeituraPdfPermuta = { em: agora, estado, porImagem, versao: 3, ...(assinaturas ? { assinaturas, marcaVisual } : {}) };
+  // numa releitura, a correção feita pelo PDF já está aplicada: o aviso dela continua
+  const div: string[] = (p.divergencias ?? []).filter((d) => d.includes("corrigido pelo PDF"));
   if (leitura && estado === "lido") {
     const efetivo = await prisma.efetivo.findMany({
       select: { id: true, postoGrad: true, numeroBarra: true, nomeGuerra: true, nome: true },
@@ -527,16 +683,10 @@ export async function aplicarLeituraPdf(
     usarPdf("solicitante", cSte, leitura.solicitante);
     usarPdf("solicitado", cSdo, leitura.solicitado);
 
-    if (leitura.dataPermuta && leitura.dataPermuta !== p.dataPermuta) div.push(`data no PDF: ${dataBRCurta(leitura.dataPermuta)}`);
-    if (leitura.dataRetorno) {
-      if (!p.dataRetorno) { p.dataRetorno = leitura.dataRetorno; p.ladoRetorno = ladoNovo(leitura.dataRetorno, hojeISO()); }
-      else if (leitura.dataRetorno !== p.dataRetorno) div.push(`retorno no PDF: ${dataBRCurta(leitura.dataRetorno)}`);
-    } else if (leitura.tipo === "substituicao" && p.dataRetorno) {
-      div.push("o PDF é de substituição (sem retorno)");
-    }
+    if (leitura.dataRetorno && !p.dataRetorno) { p.dataRetorno = leitura.dataRetorno; p.ladoRetorno = ladoNovo(leitura.dataRetorno, hojeISO()); }
   }
   p.pdfLeitura = reg;
-  p.divergencias = div;
+  p.divergencias = [...div, ...divergenciasDeData(p)];
   await gravar(p);
   return p;
 }
