@@ -4264,7 +4264,7 @@ const CSS = `
 .tbl .val{ font-style:italic; }
 .tbl .val-c{ font-style:italic; text-align:center; vertical-align:middle; }
 .tbl .feriado{ text-align:center; font-style:italic; font-weight:700; vertical-align:middle; }
-.w-cpu{ width:30%; }
+.w-cpu{ width:22%; }
 .rotem-h{ font-style:italic; font-weight:700; vertical-align:middle; }
 
 /* Observação por seção: linha fina logo abaixo do bloco a que se refere.
