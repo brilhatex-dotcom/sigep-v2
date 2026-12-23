@@ -919,10 +919,13 @@ function SlotInline({ slot, onChange, semPermuta, efetivo }: { slot: Slot; onCha
       {!semPermuta && (ativo ? (
         <span className="perm">
           {" "}(PERMUTA-{" "}
-          <PermutaBusca value={slot.permuta ?? ""} onPick={(nome) => onChange({ ...slot, permuta: nome, status: "aprovada" })} />
-          {jmsNoSubstituto && <TagJms a={jms} nome={serve} />}
-          )
-          <button className="no-print mini" title="remover permuta" onClick={() => onChange({ ...slot, permuta: null, status: null })}>×</button>
+          {/* nome, ")" e × andam juntos: nome comprido desce inteiro, o ")" não cai sozinho */}
+          <span className="perm-junto">
+            <PermutaBusca value={slot.permuta ?? ""} onPick={(nome) => onChange({ ...slot, permuta: nome, status: "aprovada" })} />
+            {jmsNoSubstituto && <TagJms a={jms} nome={serve} />}
+            )
+            <button className="no-print mini" title="remover permuta" onClick={() => onChange({ ...slot, permuta: null, status: null })}>×</button>
+          </span>
         </span>
       ) : (
         <button className="no-print mini add" title="adicionar permuta" onClick={() => onChange({ ...slot, permuta: "", status: "aprovada" })}>+ permuta</button>
@@ -4112,9 +4115,11 @@ const CSS = `
 /* Autocomplete do substituto da permuta */
 .perm-busca{ position:relative; display:inline-block; vertical-align:baseline; }
 .perm-ed{ position:relative; display:inline-block; }
-.perm-ed input{ background:#0a1626; color:#E8EEF6; border:1px solid #28395a; border-radius:6px; padding:2px 7px; font-size:12px; min-width:160px; }
+.perm-ed input{ background:#0a1626; color:#E8EEF6; border:1px solid #28395a; border-radius:6px; padding:2px 7px; font-size:12px; min-width:110px; field-sizing:content; }
 .perm-ed input:focus{ outline:none; border-color:#D4AF37; }
-.perm-list{ left:0; right:auto; min-width:230px; }
+.perm-list{ left:0; right:auto; min-width:230px; white-space:normal; }
+@media screen{ .perm-junto{ white-space:nowrap; } .lista .linha{ flex-wrap:nowrap; } .lista .linha > .slot{ min-width:0; } .lista .linha > .mini{ flex-shrink:0; } }
+@media print{ .perm-busca{ display:inline; } }
 .only-print{ display:none; }
 @media print{ .only-print{ display:inline; } }
 .sel-mil-nome{ flex:1; }
