@@ -239,7 +239,7 @@ function celObs(txt?: string): TableRow[] {
 }
 
 function servicosDocx(e: EscalaDia): Table {
-  const L = 30, V = 70;
+  const L = 22, V = 78;
   const rowDado = (lbl: string, valor: string) => new TableRow({ children: [celRotulo(lbl, L), celValor(valor, V)] });
   const rows: TableRow[] = [
     rowDado("CPU DE DIA", nomeSlot(e.cpuDeDia)),
@@ -516,7 +516,7 @@ export async function gerarEscalaPdf(input: EscalaExportInput): Promise<Uint8Arr
       y -= 6;
     }
     // Servicos
-    const d2 = (lbl: string, valor: string, center = false) => drawLinha([{ text: lbl, w: 0.3, bold: true, center: true, fill: true }, { text: valor, w: 0.7, center }]);
+    const d2 = (lbl: string, valor: string, center = false) => drawLinha([{ text: lbl, w: 0.22, bold: true, center: true, fill: true }, { text: valor, w: 0.78, center }]);
     // Observação da seção: só desenha quando preenchida (não rouba altura).
     const obs = (txt?: string) => { const t = limpa(txt || ""); if (t) drawLinha([{ text: "OBS: " + t, w: 1 }]); };
     d2("CPU DE DIA", nomeSlot(e.cpuDeDia));
@@ -538,7 +538,7 @@ export async function gerarEscalaPdf(input: EscalaExportInput): Promise<Uint8Arr
     d2("PATRULHEIRO", listaOuSlot(e.ftPatrulheiro));
     obs(e.obsFt);
     faixa("ROTEM");
-    drawLinha([{ text: (e.rotemHorarios || []).filter(Boolean).join("\n"), w: 0.3, bold: true, center: true, fill: true }, { text: lista(e.rotemMilitares), w: 0.7 }]);
+    drawLinha([{ text: (e.rotemHorarios || []).filter(Boolean).join("\n"), w: 0.22, bold: true, center: true, fill: true }, { text: lista(e.rotemMilitares), w: 0.78 }]);
     obs(e.obsRotem);
     temQuartel = true;
   }

@@ -533,7 +533,7 @@ const CSS = `
 .fev-root .tbl .val{ font-style:italic; }
 .fev-root .tbl .val-c{ font-style:italic; text-align:center; vertical-align:middle; }
 .fev-root .tbl .feriado{ text-align:center; font-style:italic; font-weight:700; vertical-align:middle; }
-.fev-root .w-cpu{ width:30%; }
+.fev-root .w-cpu{ width:22%; }
 .fev-root .rotem-h{ font-style:italic; font-weight:700; vertical-align:middle; }
 .fev-root .tbl td.obs-sec{ font-size:12.5px; font-style:italic; padding:1px 6px; line-height:1.2; }
 .fev-root .tbl td.obs-sec b{ font-style:normal; font-size:11.5px; }
