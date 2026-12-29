@@ -7,6 +7,7 @@ import { ehModeloAquisicao, ehModeloTransferencia, ehPermanenciaArma } from "@/l
 import { GRU_TAXA_PCE, competenciaAtual } from "@/lib/gru";
 import { confirmar } from "@/components/Avisos";
 import { baixarDocxComoPdf } from "@/lib/docxParaPdf";
+import DocumentosTerco from "@/components/DocumentosTerco";
 
 type Dados = {
   id: string; modalidade: string; modelo: string; status: string;
@@ -19,6 +20,9 @@ type Dados = {
   alienante?: string;
   // CPF do adquirente: o contribuinte da GRU
   cpf?: string;
+  // 1/3 de férias: mostra o passo a passo dos documentos (dono ou P/1)
+  terco?: boolean;
+  dono?: boolean;
 };
 
 /* Anexo do pedido de permanência com o armamento nas férias. As datas vêm do
@@ -159,6 +163,7 @@ export default function RequerimentoDetalhe({
   const [excluindo, setExcluindo] = useState(false);
 
   const transferencia = ehModeloTransferencia(dados.modelo);
+  const simples = !!dados.terco && !!dados.dono && !ehAdmin;
 
   // O admin mexe em qualquer um. O policial, só enquanto está em rascunho —
   // depois de enviado, alterar por fora mudaria o que o P/1 já está vendo.
@@ -225,9 +230,12 @@ export default function RequerimentoDetalhe({
         </p>
       </div>
 
+      {dados.terco && <DocumentosTerco id={dados.id} temDocx={temDocx} aoGerar={() => setTemDocx(true)} />}
+
       {/* Nas folhas de PCE não existe amparo legal nem informações
-          adicionais — o que importa ali é o produto controlado pedido. */}
-      <section className="ui-card p-6 space-y-3">
+          adicionais — o que importa ali é o produto controlado pedido.
+          No 1/3 de férias o policial vê só o passo a passo. */}
+      {!simples && <section className="ui-card p-6 space-y-3">
         {ehModeloAquisicao(dados.modelo) ? (
           <>
             <div>
@@ -257,13 +265,14 @@ export default function RequerimentoDetalhe({
             </div>
           </>
         )}
-      </section>
+      </section>}
 
       {erro && (
         <p className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{erro}</p>
       )}
 
-      <section className="ui-card p-6">
+      {/* no 1/3 de férias o policial já baixa pelo passo 1: um botão só */}
+      {!simples && <section className="ui-card p-6">
         <h2 className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-white">
           <FileText className="h-4 w-4 text-[#D4AF37]" /> Documento
         </h2>
@@ -290,7 +299,7 @@ export default function RequerimentoDetalhe({
             </button>
           )}
         </div>
-      </section>
+      </section>}
 
       {/* Anexo obrigatório de todos os requerimentos de aquisição (compra e
           transferência): sai do mesmo cadastro, com os nomes de quem assina hoje. */}
@@ -387,7 +396,7 @@ export default function RequerimentoDetalhe({
           </h2>
           <p className="mb-4 text-[12px] text-[#94A3B8]">
             Ao editar, o documento já gerado é descartado — gere de novo depois de salvar, para
-            sair com o texto novo.
+            sair com o texto novo.{dados.terco && " Se você já assinou, vai precisar assinar de novo."}
           </p>
           <div className="flex flex-wrap gap-3">
             <button onClick={() => router.push(`/requerimentos/${dados.id}/editar`)}

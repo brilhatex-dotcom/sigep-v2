@@ -7,6 +7,8 @@ import AppShell from "@/components/AppShell";
 import RequerimentoDetalhe from "@/components/RequerimentoDetalhe";
 import { ehModeloAquisicao, ehModeloTransferencia, registroDeOrigem } from "@/lib/requerimentos";
 import { lerDadosArma } from "@/lib/requerimentoArma";
+import { ehTerco } from "@/lib/tercoFerias";
+import { podeVerP1 } from "@/lib/encargos";
 import { ArrowLeft } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -63,6 +65,9 @@ export default async function DetalheRequerimentoPage({
     pce: pceResumo,
     alienante: alienanteResumo,
     cpf: r.cpf ?? "",
+    // documentos do 1/3 de férias: só o requerente e a P/1 veem
+    terco: ehTerco(r.modalidade) && (r.efetivoId === meuEfetivo || await podeVerP1(meuEfetivo, ehAdmin)),
+    dono: r.efetivoId === meuEfetivo,
   };
 
   return (

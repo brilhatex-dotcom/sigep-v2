@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import AppShell from "@/components/AppShell";
 import RequerimentosClient from "@/components/RequerimentosClient";
 import { itensPremiacao } from "@/lib/premiacaoItens";
+import { ehTerco } from "@/lib/tercoFerias";
+import { estadosDosEnvios } from "@/lib/tercoFeriasDb";
 import PremiacaoEsperando from "@/components/PremiacaoEsperando";
 
 export const dynamic = "force-dynamic";
@@ -47,7 +49,18 @@ export default async function RequerimentosPage() {
     ])
   );
 
+  /* 1/3 de férias: onde estão os documentos. Rascunho sem nenhum documento
+     também conta como "falta enviar"; os antigos, entregues por fora, ficam
+     com o selo de sempre. */
+  const estados = await estadosDosEnvios(lista.filter((r) => ehTerco(r.modalidade)).map((r) => r.id)).catch(() => new Map<string, string>());
+  const etapaDe = (r: { id: string; modalidade: string; status: string }) =>
+    !ehTerco(r.modalidade) || r.status === "deferido" || r.status === "indeferido" ? undefined
+      : estados.has(r.id) ? `terco_${estados.get(r.id)}` : r.status === "rascunho" ? "terco_montando" : undefined;
+  const andando = lista.find((r) => r.efetivoId === meuEfetivo && etapaDe(r) && etapaDe(r) !== "terco_no_sei");
+  const meuTerco = andando ? { id: andando.id, etapa: etapaDe(andando)! } : null;
+
   const comuns = lista.map((r) => ({
+    etapa: etapaDe(r),
     id: r.id,
     modalidade: r.modalidade === "OUTROS" && r.modalidadeOutros ? r.modalidadeOutros : r.modalidade,
     modelo: r.modelo,
@@ -74,7 +87,7 @@ export default async function RequerimentosPage() {
           quantos={meus.length}
           href={meus.length === 1 ? meus[0].href : "/requerimentos/premiacao"}
         />
-        <RequerimentosClient itens={itens} ehAdmin={ehAdmin} temFicha={!!meuEfetivo} />
+        <RequerimentosClient itens={itens} ehAdmin={ehAdmin} temFicha={!!meuEfetivo} meuTerco={meuTerco} />
       </div>
     </AppShell>
   );
