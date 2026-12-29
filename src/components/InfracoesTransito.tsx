@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle, ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, ExternalLink, Info, Loader2, PenLine, RotateCw, Search, ShieldAlert, X,
+  AlertTriangle, ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, ExternalLink, Info, Loader2, PenLine, RotateCw, Search, ShieldAlert, Star, X,
 } from "lucide-react";
+import ComoPreencherAit, { Exemplos, noAuto } from "@/components/ComoPreencherAit";
 import { buscar, CONFERIDO, indexar, reais, type Infracao } from "@/lib/infracoesTransito";
 
 /* =========================================================================
@@ -26,15 +27,17 @@ const COR: Record<string, string> = {
   "Gravíssima": "bg-red-500/15 text-red-300", "Grave": "bg-orange-500/15 text-orange-300",
   "Média": "bg-amber-500/15 text-amber-300", "Leve": "bg-emerald-500/15 text-emerald-300",
 };
+// o convênio do batalhão é com o Detran-MA: o que é só do Município fica de fora
 const QUEM: Record<Infracao["q"], [string, string]> = {
-  C: ["Estado ou Município", "A PM autua se tiver convênio com um dos dois."],
-  E: ["Só o Estado (Detran)", "A PM autua se tiver convênio com o Estado."],
-  M: ["Só o Município", "A PM autua se o Município tiver convênio que passe isso para ela."],
+  C: ["PM pode autuar", "Pelo convênio com o Detran. O Município também pode."],
+  E: ["PM pode autuar", "Pelo convênio com o Detran."],
+  M: ["Só o Município", "O convênio com o Detran não cobre esta. A PM só autua se o Município também tiver convênio com ela."],
 };
 const PARAR: Record<Infracao["k"], string> = {
   S: "Não. Pode autuar sem parar o veículo", A: "Sim. Só com o veículo parado", V: "Depende. Veja “Como proceder”, abaixo",
 };
 const PASSO = 30;
+const GUARDADO = "sigep-infracoes-favoritas"; // só neste aparelho
 
 export default function InfracoesTransito({ arquivo }: { arquivo: string }) {
   const [lista, setLista] = useState<Infracao[] | null>(null);
@@ -42,6 +45,8 @@ export default function InfracoesTransito({ arquivo }: { arquivo: string }) {
   const [q, setQ] = useState("");
   const [aberta, setAberta] = useState("");
   const [mostrar, setMostrar] = useState(PASSO);
+  const [guia, setGuia] = useState(false);
+  const [favoritas, setFavoritas] = useState<string[]>([]);
   const topo = useRef<HTMLDivElement>(null);
 
   const carregar = useCallback(() => {
@@ -52,17 +57,26 @@ export default function InfracoesTransito({ arquivo }: { arquivo: string }) {
 
   // o endereço manda: abrir, voltar e avançar passam por aqui
   useEffect(() => {
-    const ler = () => { const p = new URLSearchParams(location.search); setAberta(p.get("c") || ""); setQ((a) => p.get("q") ?? a); };
+    const ler = () => { const p = new URLSearchParams(location.search); setAberta(p.get("c") || ""); setGuia(p.has("ait")); setQ((a) => p.get("q") ?? a); };
     ler();
     window.addEventListener("popstate", ler);
     return () => window.removeEventListener("popstate", ler);
   }, []);
-  const abrir = (c: string) => {
-    window.history.pushState(null, "", `/infracoes?c=${c}`);
-    setAberta(c);
-    topo.current?.scrollIntoView({ block: "start" });
+  useEffect(() => {
+    try { const v = JSON.parse(localStorage.getItem(GUARDADO) || "[]"); if (Array.isArray(v)) setFavoritas(v.filter((c) => typeof c === "string")); } catch { /* sem guardado */ }
+  }, []);
+  const ir = (c: string, ait: boolean) => {
+    const p = [c && `c=${c}`, ait && "ait=1"].filter(Boolean).join("&");
+    window.history.pushState(null, "", `/infracoes${p ? `?${p}` : ""}`);
+    setAberta(c); setGuia(ait);
+    if (c || ait) topo.current?.scrollIntoView({ block: "start" });
   };
-  const fechar = () => { window.history.pushState(null, "", "/infracoes"); setAberta(""); };
+  const abrir = (c: string) => ir(c, false);
+  const favoritar = (c: string) => {
+    const nova = favoritas.includes(c) ? favoritas.filter((x) => x !== c) : [c, ...favoritas];
+    setFavoritas(nova);
+    try { localStorage.setItem(GUARDADO, JSON.stringify(nova)); } catch { /* aparelho sem espaço */ }
+  };
 
   const indice = useMemo(() => indexar(lista || []), [lista]);
   const achadas = useMemo(() => buscar(indice, q), [indice, q]);
@@ -72,8 +86,11 @@ export default function InfracoesTransito({ arquivo }: { arquivo: string }) {
 
   return (
     <div ref={topo} className="mx-auto max-w-3xl scroll-mt-24">
-      {ficha ? (
-        <Ficha key={ficha.c} f={ficha} existe={(c) => porCodigo.has(c)} abrir={abrir} voltar={fechar} />
+      {guia && (!aberta || ficha) ? (
+        <ComoPreencherAit key={aberta} f={ficha} voltar={() => ir(aberta, false)} />
+      ) : ficha ? (
+        <Ficha key={ficha.c} f={ficha} existe={(c) => porCodigo.has(c)} abrir={abrir} voltar={() => ir("", false)} preencher={() => ir(ficha.c, true)}
+          favorita={favoritas.includes(ficha.c)} favoritar={() => favoritar(ficha.c)} />
       ) : (
         <>
           <h1 className="text-2xl font-bold text-white">Infrações de Trânsito</h1>
@@ -103,6 +120,26 @@ export default function InfracoesTransito({ arquivo }: { arquivo: string }) {
             <p className="mt-10 flex items-center justify-center gap-2 text-[#94A3B8]"><Loader2 className="h-5 w-5 animate-spin" /> Abrindo as fichas...</p>
           ) : !q.trim() ? (
             <>
+              <button type="button" onClick={() => ir("", true)} className="mt-3 flex min-h-[3.5rem] w-full items-center gap-3 rounded-2xl border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-4 py-3 text-left">
+                <PenLine className="h-6 w-6 shrink-0 text-[#D4AF37]" />
+                <span className="flex-1 text-[15px] font-semibold text-white">Como preencher o auto (AIT)</span>
+                <ChevronRight className="h-6 w-6 shrink-0 text-[#D4AF37]" />
+              </button>
+              {favoritas.some((c) => porCodigo.has(c)) && (
+                <>
+                  <h2 className="mt-6 flex items-center gap-2 text-sm font-semibold text-[#CBD5E1]"><Star className="h-4 w-4 fill-[#D4AF37] text-[#D4AF37]" /> Suas favoritas</h2>
+                  <ul aria-label="Suas favoritas" className="mt-2 space-y-2">
+                    {favoritas.map((c) => porCodigo.get(c)).filter((f): f is Infracao => !!f).map((f) => (
+                      <li key={f.c}>
+                        <button type="button" onClick={() => abrir(f.c)} className="flex min-h-[3.25rem] w-full items-center gap-3 rounded-xl border border-white/10 bg-[#0F1B2D] px-3 py-2.5 text-left">
+                          <span className="shrink-0 font-bold tabular-nums text-[#D4AF37]">{f.c}</span>
+                          <span className="line-clamp-2 min-w-0 flex-1 text-[15px] leading-snug text-[#E2E8F0]">{f.e || f.r}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
               <h2 className="mt-6 text-sm font-semibold text-[#CBD5E1]">Mais procuradas</h2>
               <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {ATALHOS.map(([rotulo, busca]) => (
@@ -134,6 +171,7 @@ export default function InfracoesTransito({ arquivo }: { arquivo: string }) {
                           <span className={`rounded-md px-2 py-0.5 font-medium ${COR[f.g] || "bg-white/10 text-[#CBD5E1]"}`}>{f.g}</span>
                           {f.v ? <span className="text-[#CBD5E1]">{f.va ? "a partir de " : ""}{reais(f.v)}</span> : null}
                           {f.x && <span className="rounded-md bg-red-500/15 px-2 py-0.5 font-medium text-red-300">Pode ser crime</span>}
+                          {f.q === "M" && <span className="rounded-md bg-white/10 px-2 py-0.5 font-medium text-[#CBD5E1]">Só o Município</span>}
                         </span>
                       </span>
                       <ChevronRight className="h-6 w-6 shrink-0 text-[#64748B]" />
@@ -154,18 +192,27 @@ export default function InfracoesTransito({ arquivo }: { arquivo: string }) {
   );
 }
 
-function Ficha({ f, existe, abrir, voltar }: { f: Infracao; existe: (c: string) => boolean; abrir: (c: string) => void; voltar: () => void }) {
+function Ficha({ f, existe, abrir, voltar, preencher, favorita, favoritar }: {
+  f: Infracao; existe: (c: string) => boolean; abrir: (c: string) => void; voltar: () => void; preencher: () => void; favorita: boolean; favoritar: () => void;
+}) {
   const [quem, quemTexto] = QUEM[f.q];
+  const [cod, desd] = noAuto(f.c);
   const lista = (itens: string[]) => <Itens itens={itens} atual={f.c} existe={existe} abrir={abrir} />;
   return (
     <article>
-      <button type="button" onClick={voltar} className="-ml-2 inline-flex h-12 items-center gap-2 rounded-xl px-2 text-[15px] font-medium text-[#D4AF37]">
-        <ArrowLeft className="h-5 w-5" /> Voltar para a busca
-      </button>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <button type="button" onClick={voltar} className="-ml-2 inline-flex h-12 items-center gap-2 rounded-xl px-2 text-[15px] font-medium text-[#D4AF37]">
+          <ArrowLeft className="h-5 w-5" /> Voltar para a busca
+        </button>
+        <button type="button" onClick={favoritar} aria-pressed={favorita} className="-mr-2 inline-flex h-12 items-center gap-2 rounded-xl px-2 text-[15px] font-medium text-[#D4AF37]">
+          <Star className={`h-5 w-5 ${favorita ? "fill-[#D4AF37]" : ""}`} /> {favorita ? "Favorita" : "Favoritar"}
+        </button>
+      </div>
 
       <div className="rounded-2xl border border-white/10 bg-[#0F1B2D] p-4 sm:p-6">
         <p className="text-sm text-[#94A3B8]">Código para o auto (AIT)</p>
         <p className="text-4xl font-bold tabular-nums text-[#D4AF37]">{f.c}</p>
+        <p className="mt-1 text-sm text-[#CBD5E1]">No auto: código <b className="font-semibold text-white">{cod}</b>, desdobramento <b className="font-semibold text-white">{desd}</b></p>
         <h1 className="mt-2 text-lg font-semibold leading-snug text-white">{f.e || f.r}</h1>
         <p className="mt-2 text-[15px] leading-relaxed text-[#CBD5E1]"><b className="font-semibold text-white">{f.a} do CTB:</b> {f.t}</p>
         {f.e && <p className="mt-2 text-sm leading-relaxed text-[#94A3B8]">Resumo oficial: {f.r}</p>}
@@ -180,6 +227,9 @@ function Ficha({ f, existe, abrir, voltar }: { f: Infracao; existe: (c: string) 
           <Dado r="Precisa parar o veículo?" largo>{PARAR[f.k]}</Dado>
           <Dado r="Quem pode autuar" largo>{quem}<span className="mt-0.5 block text-sm font-normal text-[#94A3B8]">{quemTexto} Em rodovia, vale o órgão da rodovia.</span></Dado>
         </dl>
+        <button type="button" onClick={preencher} className="mt-5 flex min-h-[3.25rem] w-full items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-4 py-2 text-base font-semibold text-[#0B1220]">
+          <PenLine className="h-5 w-5" /> Como preencher este auto
+        </button>
       </div>
 
       {f.x && (
@@ -197,7 +247,7 @@ function Ficha({ f, existe, abrir, voltar }: { f: Infracao; existe: (c: string) 
 
       <Secao titulo="Quando autuar" cor="text-emerald-300" icone={<Check className="h-5 w-5" />}>{lista(f.au)}</Secao>
       {f.na.length > 0 && <Secao titulo="Quando NÃO autuar" cor="text-red-300" icone={<X className="h-5 w-5" />}>{lista(f.na)}</Secao>}
-      {f.ob.length > 0 && <Secao titulo="Exemplos para o campo Observações" cor="text-[#D4AF37]" icone={<PenLine className="h-5 w-5" />}>{lista(f.ob)}</Secao>}
+      {f.ob.length > 0 && <Secao titulo="Exemplos para o campo Observações" cor="text-[#D4AF37]" icone={<PenLine className="h-5 w-5" />}><Exemplos itens={f.ob} /></Secao>}
       {f.de.length > 0 && <Secao titulo="Como proceder" cor="text-sky-300" icone={<BookOpen className="h-5 w-5" />} fechada={f.k !== "V"}>{lista(f.de)}</Secao>}
       {f.in.length > 0 && <Secao titulo="Mais informações" cor="text-sky-300" icone={<Info className="h-5 w-5" />} fechada>{lista(f.in)}</Secao>}
 
