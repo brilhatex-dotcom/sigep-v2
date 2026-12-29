@@ -10,6 +10,7 @@ import AvisoAoEntrar from "@/components/AvisoAoEntrar";
 import VideoNovidades from "@/components/VideoNovidades";
 import UsoSemInternet from "@/components/UsoSemInternet";
 import { apagarCopias } from "@/lib/semInternet";
+import { apagarVencidos } from "@/lib/rascunhoAit";
 import RelogioInatividade from "@/components/RelogioInatividade";
 import {
   LayoutDashboard,
@@ -273,6 +274,7 @@ export default function AppShell({
   const [indoPara, setIndoPara] = useState<string | null>(null);
   // Chegou: o endereco mudou, entao a tela nova esta na frente.
   useEffect(() => { setIndoPara(null); }, [pathname]);
+  useEffect(apagarVencidos, [pathname]);   // rascunho de auto tem dado de cidadão: some em 24 horas
   /* Rede de seguranca: se a navegacao morrer no caminho (erro, sessao caida),
      ninguem fica com a barra correndo para sempre. */
   useEffect(() => {

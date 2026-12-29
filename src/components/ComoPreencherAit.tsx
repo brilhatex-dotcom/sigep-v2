@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, Copy } from "lucide-react";
 import type { Infracao } from "@/lib/infracoesTransito";
+import { semRecolher } from "@/lib/rascunhoAit";
 
 /* =========================================================================
    COMO PREENCHER O AUTO (AIT), campo a campo.
@@ -29,7 +30,6 @@ export default function ComoPreencherAit({ f, voltar }: { f?: Infracao; voltar: 
   const [cod, desd] = noAuto(f?.c || "703-01");
   const alcool = f?.c === "516-91";
   const recusa = f?.c === "757-91";
-  const semRecolher = !!f && /^(516-9|757-9)/.test(f.c); // Resolução Contran 1.031/2026, art. 12
   return (
     <article>
       <button type="button" onClick={voltar} className="-ml-2 inline-flex h-12 items-center gap-2 rounded-xl px-2 text-[15px] font-medium text-[#D4AF37]">
@@ -96,7 +96,7 @@ export default function ComoPreencherAit({ f, voltar }: { f?: Infracao; voltar: 
 
       <Bloco n={7} titulo="Medida administrativa">
         {f && <p className="text-[15px] font-medium leading-relaxed text-white">{f.m || "Esta infração não tem."}</p>}
-        {semRecolher && <p className="text-[15px] leading-relaxed text-amber-300">Atenção: retenha o veículo, mas não recolha a CNH. Desde 2026 o agente não recolhe mais a habilitação nestas infrações.</p>}
+        {f && semRecolher(f.c) && <p className="text-[15px] leading-relaxed text-amber-300">Atenção: retenha o veículo, mas não recolha a CNH. Desde 2026 o agente não recolhe mais a habilitação nestas infrações.</p>}
         <p className="text-[15px] leading-relaxed text-[#CBD5E1]">Se o modelo tiver o campo, marque o que você fez de verdade. Não deu para fazer? O auto continua valendo.</p>
       </Bloco>
 

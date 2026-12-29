@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeft, Check, ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronRight, FilePen, RotateCcw } from "lucide-react";
 import { Exemplos } from "@/components/ComoPreencherAit";
 import { escrever, lerMedicao, resultado, valorConsiderado } from "@/lib/etilometro";
 import type { Infracao } from "@/lib/infracoesTransito";
+import type { Rascunho } from "@/lib/rascunhoAit";
 
 /* =========================================================================
    CONSULTA RÁPIDA PARA A ABORDAGEM (dentro de Infrações de Trânsito).
@@ -23,17 +24,18 @@ export const ehConsulta = (v: string | null): v is Consulta => CONSULTAS.some(([
 export type Abordagem = { medicao: string; sinais: string[] };
 export const ABORDAGEM_VAZIA: Abordagem = { medicao: "", sinais: [] };
 
+type Rascunhar = (c: string, m: Partial<Rascunho>) => void;
 type Fichas = { porCodigo: Map<string, Infracao>; abrir: (c: string) => void };
 
-export default function ConsultaRapida({ qual, voltar, abordagem, mudar, ...fichas }: Fichas & {
-  qual: Consulta; voltar: () => void; abordagem: Abordagem; mudar: (a: Abordagem) => void;
+export default function ConsultaRapida({ qual, voltar, abordagem, mudar, rascunhar, ...fichas }: Fichas & {
+  qual: Consulta; voltar: () => void; abordagem: Abordagem; mudar: (a: Abordagem) => void; rascunhar: Rascunhar;
 }) {
   return (
     <article>
       <button type="button" onClick={voltar} className="-ml-2 inline-flex h-12 items-center gap-2 rounded-xl px-2 text-[15px] font-medium text-[#D4AF37]">
         <ArrowLeft className="h-5 w-5" /> Voltar para a busca
       </button>
-      {qual === "bafometro" ? <Bafometro a={abordagem} mudar={mudar} {...fichas} /> : qual === "cnh" ? <Cnh {...fichas} /> : <Equipamentos {...fichas} />}
+      {qual === "bafometro" ? <Bafometro a={abordagem} mudar={mudar} rascunhar={rascunhar} {...fichas} /> : qual === "cnh" ? <Cnh {...fichas} /> : <Equipamentos {...fichas} />}
     </article>
   );
 }
@@ -53,7 +55,7 @@ const TOM = {
   crime: ["border-red-500/40 bg-red-500/10", "text-red-300", "Multa e crime"],
 } as const;
 
-function Bafometro({ a, mudar, ...fichas }: Fichas & { a: Abordagem; mudar: (a: Abordagem) => void }) {
+function Bafometro({ a, mudar, rascunhar, ...fichas }: Fichas & { a: Abordagem; mudar: (a: Abordagem) => void; rascunhar: Rascunhar }) {
   const c = lerMedicao(a.medicao);
   const r = c === null ? null : resultado(c);
   const doisSinais = a.sinais.length >= 2;
@@ -61,6 +63,7 @@ function Bafometro({ a, mudar, ...fichas }: Fichas & { a: Abordagem; mudar: (a: 
   // na ordem do anexo, não na ordem em que tocou
   const vistos = SINAIS.flatMap(([, l]) => l).filter((s) => a.sinais.includes(s));
   const autuar = (r !== null && r !== "nada") || doisSinais;
+  const relato = `Condutor apresentou os seguintes sinais de alteração da capacidade psicomotora: ${vistos.join(", ")}.`;
   const crime = r === "crime" || doisSinais;
   return (
     <>
@@ -121,7 +124,7 @@ function Bafometro({ a, mudar, ...fichas }: Fichas & { a: Abordagem; mudar: (a: 
           </p>
         </div>
         {(doisSinais || !r) && <Codigo c={doisSinais ? "516-91" : "757-91"} {...fichas} />}
-        {doisSinais && <Exemplos itens={[`Condutor apresentou os seguintes sinais de alteração da capacidade psicomotora: ${vistos.join(", ")}.`]} />}
+        {doisSinais && <Exemplos itens={[relato]} />}
       </Bloco>
 
       {autuar && (
@@ -133,6 +136,8 @@ function Bafometro({ a, mudar, ...fichas }: Fichas & { a: Abordagem; mudar: (a: 
             "Avise quem receber o veículo: se devolver a quem foi autuado, essa pessoa também responde.",
             ...(r && r !== "nada" ? ["No auto: marca, modelo e número de série do aparelho, número do teste, medição e valor considerado. O limite não precisa.", "Junte o comprovante do aparelho ao auto."] : []),
           ]} />
+          <button type="button" onClick={() => rascunhar("516-91", { aparelho: r && r !== "nada" ? "s" : "n", medicao: r && r !== "nada" ? a.medicao : "", obs: doisSinais ? relato : "" })}
+            className="flex min-h-[3.25rem] w-full items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-4 py-2 text-base font-semibold text-[#0B1220]"><FilePen className="h-5 w-5" /> Fazer o rascunho do auto</button>
         </Bloco>
       )}
 

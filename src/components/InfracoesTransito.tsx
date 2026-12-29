@@ -2,16 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle, ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, CreditCard, ExternalLink, Info, ListChecks, Loader2, PenLine, RotateCw, Search, ShieldAlert, Star, Wine, X,
+  AlertTriangle, ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, CreditCard, ExternalLink, FilePen, Info, ListChecks, Loader2, PenLine, RotateCw, Search, ShieldAlert, Star, Wine, X,
 } from "lucide-react";
 import ComoPreencherAit, { Exemplos, noAuto } from "@/components/ComoPreencherAit";
 import ConsultaRapida, { ABORDAGEM_VAZIA, CONSULTAS, ehConsulta, type Consulta } from "@/components/ConsultaRapida";
+import RascunhoAit from "@/components/RascunhoAit";
+import { guardarRascunhos, lerRascunhos, mesmaAbordagem, novoRascunho, type Rascunho } from "@/lib/rascunhoAit";
 import { buscar, CONFERIDO, indexar, reais, type Infracao } from "@/lib/infracoesTransito";
 
 /* =========================================================================
    INFRAÇÕES DE TRÂNSITO — consulta na rua, pelo celular.
    Uma caixa de busca grande; tocou na infração, abre a ficha com o que fazer.
-   A ficha fica no endereço (?c=501-00): o botão voltar do celular funciona.
+   A tela aberta fica no endereço (?c=501-00): o botão voltar do celular
+   funciona. São: c = ficha, ait = guia, v = consulta rápida, r = rascunho
+   (com ver = conferência); de = rascunho de onde a ficha foi aberta.
    ========================================================================= */
 
 const MANUAL = "https://www.gov.br/transportes/pt-br/assuntos/transito/conteudo-Senatran/resolucoes-contran";
@@ -41,16 +45,18 @@ const ICONE = { bafometro: Wine, cnh: CreditCard, equipamentos: ListChecks };
 const PASSO = 30;
 const GUARDADO = "sigep-infracoes-favoritas"; // só neste aparelho
 
-export default function InfracoesTransito({ arquivo }: { arquivo: string }) {
+type Onde = { c?: string; ait?: string; v?: string; r?: string; ver?: string; de?: string };
+
+export default function InfracoesTransito({ arquivo, login }: { arquivo: string; login: string }) {
   const [lista, setLista] = useState<Infracao[] | null>(null);
   const [erro, setErro] = useState(false);
   const [q, setQ] = useState("");
-  const [aberta, setAberta] = useState("");
+  const [onde, setOnde] = useState<Onde>({});
   const [mostrar, setMostrar] = useState(PASSO);
-  const [guia, setGuia] = useState(false);
-  const [consulta, setConsulta] = useState<Consulta | null>(null);
   const [abordagem, setAbordagem] = useState(ABORDAGEM_VAZIA); // fica ao abrir uma ficha e voltar
   const [favoritas, setFavoritas] = useState<string[]>([]);
+  const [guardado, setGuardado] = useState<{ lista: Rascunho[]; matricula?: string }>({ lista: [] });
+  const [semGuardar, setSemGuardar] = useState(false);
   const topo = useRef<HTMLDivElement>(null);
 
   const carregar = useCallback(() => {
@@ -61,7 +67,10 @@ export default function InfracoesTransito({ arquivo }: { arquivo: string }) {
 
   // o endereço manda: abrir, voltar e avançar passam por aqui
   useEffect(() => {
-    const ler = () => { const p = new URLSearchParams(location.search); setAberta(p.get("c") || ""); setGuia(p.has("ait")); const v = p.get("v"); setConsulta(ehConsulta(v) ? v : null); setQ((a) => p.get("q") ?? a); };
+    const ler = () => {
+      const { q: busca, ...o } = Object.fromEntries(new URLSearchParams(location.search));
+      setOnde(o); if (busca !== undefined) setQ(busca);
+    };
     ler();
     window.addEventListener("popstate", ler);
     return () => window.removeEventListener("popstate", ler);
@@ -69,18 +78,17 @@ export default function InfracoesTransito({ arquivo }: { arquivo: string }) {
   useEffect(() => {
     try { const v = JSON.parse(localStorage.getItem(GUARDADO) || "[]"); if (Array.isArray(v)) setFavoritas(v.filter((c) => typeof c === "string")); } catch { /* sem guardado */ }
   }, []);
-  const ir = (c: string, ait: boolean) => {
-    const p = [c && `c=${c}`, ait && "ait=1"].filter(Boolean).join("&");
+  useEffect(() => setGuardado(lerRascunhos(login)), [login]);
+
+  const ir = (o: Onde) => {
+    const p = new URLSearchParams(o as Record<string, string>).toString();
     window.history.pushState(null, "", `/infracoes${p ? `?${p}` : ""}`);
-    setAberta(c); setGuia(ait); setConsulta(null);
-    if (c || ait) topo.current?.scrollIntoView({ block: "start" });
+    setOnde(o);
+    if (p) topo.current?.scrollIntoView({ block: "start" });
   };
-  const consultar = (v: Consulta) => {
-    window.history.pushState(null, "", `/infracoes?v=${v}`);
-    setConsulta(v); setAbordagem(ABORDAGEM_VAZIA); // abordagem nova começa em branco
-    topo.current?.scrollIntoView({ block: "start" });
-  };
-  const abrir = (c: string) => ir(c, false);
+  const inicio = () => ir({});
+  const consultar = (v: Consulta) => { setAbordagem(ABORDAGEM_VAZIA); ir({ v }); }; // abordagem nova começa em branco
+  const abrir = (c: string) => ir(onde.de ? { c, de: onde.de } : { c });
   const favoritar = (c: string) => {
     const nova = favoritas.includes(c) ? favoritas.filter((x) => x !== c) : [c, ...favoritas];
     setFavoritas(nova);
@@ -91,17 +99,41 @@ export default function InfracoesTransito({ arquivo }: { arquivo: string }) {
   const achadas = useMemo(() => buscar(indice, q), [indice, q]);
   const porCodigo = useMemo(() => new Map((lista || []).map((f) => [f.c, f])), [lista]);
   const procurar = (t: string) => { setQ(t); setMostrar(PASSO); };
-  const ficha = porCodigo.get(aberta);
+  const ficha = porCodigo.get(onde.c || "");
+  const consulta = ehConsulta(onde.v || null) ? (onde.v as Consulta) : null;
+
+  // rascunhos: cada letra já fica guardada no aparelho
+  const guardar = (lista: Rascunho[], matricula = guardado.matricula) => {
+    const g = { lista, matricula };
+    setGuardado(g); setSemGuardar(!guardarRascunhos(login, g));
+  };
+  const rascunho = guardado.lista.find((x) => x.id === onde.r);
+  const mudarRascunho = (m: Partial<Rascunho>) => guardar(guardado.lista.map((x) => (x.id === onde.r ? { ...x, ...m, em: Date.now() } : x)), m.matricula ?? guardado.matricula);
+  const criarRascunho = (f?: Infracao, m: Partial<Rascunho> = {}) => {
+    const n = { ...novoRascunho(guardado.matricula || ""), ...(f ? { c: f.c, desc: f.e || f.r } : {}), ...m };
+    // o que foi aberto e largado em branco não fica acumulando
+    guardar([n, ...guardado.lista.filter((x) => x.c || x.placa || x.marca || x.nome || x.local || x.obs)]); ir({ r: n.id });
+  };
 
   return (
     <div ref={topo} className="mx-auto max-w-3xl scroll-mt-24">
-      {guia && (!aberta || ficha) ? (
-        <ComoPreencherAit key={aberta} f={ficha} voltar={() => ir(aberta, false)} />
+      {rascunho && lista ? (
+        <>
+          {semGuardar && <p className="mb-2 rounded-2xl border border-red-500/40 bg-red-500/10 p-4 text-[15px] text-white">Este aparelho não está deixando guardar. Se você sair desta tela, o rascunho se perde.</p>}
+          <RascunhoAit key={rascunho.id} conferindo={!!onde.ver} r={rascunho} f={porCodigo.get(rascunho.c)} outros={guardado.lista} mudar={mudarRascunho} buscar={(t) => buscar(indice, t)}
+            verFicha={() => ir({ c: rascunho.c, de: rascunho.id })} voltar={inicio} irConferir={() => ir({ r: rascunho.id, ver: "1" })} irEscrever={() => ir({ r: rascunho.id })}
+            outroAuto={() => { const n = mesmaAbordagem(rascunho); guardar([n, ...guardado.lista]); ir({ r: n.id }); }}
+            apagar={() => { guardar(guardado.lista.filter((x) => x.id !== rascunho.id)); inicio(); }} />
+        </>
+      ) : onde.ait && (!onde.c || ficha) ? (
+        <ComoPreencherAit key={onde.c} f={ficha} voltar={() => ir(ficha ? { c: ficha.c, ...(onde.de && { de: onde.de }) } : {})} />
       ) : ficha ? (
-        <Ficha key={ficha.c} f={ficha} existe={(c) => porCodigo.has(c)} abrir={abrir} voltar={() => ir("", false)} preencher={() => ir(ficha.c, true)}
+        <Ficha key={ficha.c} f={ficha} existe={(c) => porCodigo.has(c)} abrir={abrir} 
+          doRascunho={guardado.lista.some((x) => x.id === onde.de)} voltar={() => ir(guardado.lista.some((x) => x.id === onde.de) ? { r: onde.de } : {})}
+          preencher={() => ir({ ...onde, ait: "1" })} rascunhar={() => criarRascunho(ficha)}
           favorita={favoritas.includes(ficha.c)} favoritar={() => favoritar(ficha.c)} />
       ) : consulta && lista ? (
-        <ConsultaRapida key={consulta} qual={consulta} voltar={() => ir("", false)} abordagem={abordagem} mudar={setAbordagem} porCodigo={porCodigo} abrir={abrir} />
+        <ConsultaRapida key={consulta} qual={consulta} voltar={inicio} rascunhar={(c, m) => criarRascunho(porCodigo.get(c), m)} abordagem={abordagem} mudar={setAbordagem} porCodigo={porCodigo} abrir={abrir} />
       ) : (
         <>
           <h1 className="text-2xl font-bold text-white">Infrações de Trânsito</h1>
@@ -131,11 +163,28 @@ export default function InfracoesTransito({ arquivo }: { arquivo: string }) {
             <p className="mt-10 flex items-center justify-center gap-2 text-[#94A3B8]"><Loader2 className="h-5 w-5 animate-spin" /> Abrindo as fichas...</p>
           ) : !q.trim() ? (
             <>
-              <button type="button" onClick={() => ir("", true)} className="mt-3 flex min-h-[3.5rem] w-full items-center gap-3 rounded-2xl border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-4 py-3 text-left">
+              <button type="button" onClick={() => ir({ ait: "1" })} className="mt-3 flex min-h-[3.5rem] w-full items-center gap-3 rounded-2xl border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-4 py-3 text-left">
                 <PenLine className="h-6 w-6 shrink-0 text-[#D4AF37]" />
                 <span className="flex-1 text-[15px] font-semibold text-white">Como preencher o auto (AIT)</span>
                 <ChevronRight className="h-6 w-6 shrink-0 text-[#D4AF37]" />
               </button>
+              <button type="button" onClick={() => criarRascunho()} className="mt-2 flex min-h-[3.5rem] w-full items-center gap-3 rounded-2xl border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-4 py-3 text-left">
+                <FilePen className="h-6 w-6 shrink-0 text-[#D4AF37]" />
+                <span className="flex-1 text-[15px] font-semibold text-white">Fazer um rascunho do auto</span>
+                <ChevronRight className="h-6 w-6 shrink-0 text-[#D4AF37]" />
+              </button>
+              {guardado.lista.length > 0 && (
+                <ul aria-label="Seus rascunhos" className="mt-2 space-y-2">
+                  {guardado.lista.map((x) => (
+                    <li key={x.id}>
+                      <button type="button" onClick={() => ir({ r: x.id })} className="flex min-h-[3.25rem] w-full items-center gap-3 rounded-xl border border-white/10 bg-[#0F1B2D] px-3 py-2.5 text-left">
+                        <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold text-white">{x.placa || (x.semPlaca ? "Sem placa" : "Rascunho sem placa ainda")}</span><span className="block text-sm text-[#94A3B8]">{x.c || "Infração não escolhida"}, às {x.hora || "--:--"}</span></span>
+                        <span className="text-sm font-medium text-[#D4AF37]">Continuar</span><ChevronRight className="h-5 w-5 shrink-0 text-[#D4AF37]" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
               <h2 className="mt-6 text-sm font-semibold text-[#CBD5E1]">Consulta rápida na abordagem</h2>
               <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2">
                 {CONSULTAS.map(([v, rotulo]) => {
@@ -214,8 +263,8 @@ export default function InfracoesTransito({ arquivo }: { arquivo: string }) {
   );
 }
 
-function Ficha({ f, existe, abrir, voltar, preencher, favorita, favoritar }: {
-  f: Infracao; existe: (c: string) => boolean; abrir: (c: string) => void; voltar: () => void; preencher: () => void; favorita: boolean; favoritar: () => void;
+function Ficha({ f, existe, abrir, voltar, preencher, favorita, favoritar, doRascunho, rascunhar }: {
+  f: Infracao; existe: (c: string) => boolean; abrir: (c: string) => void; voltar: () => void; preencher: () => void; doRascunho: boolean; rascunhar: () => void; favorita: boolean; favoritar: () => void;
 }) {
   const [quem, quemTexto] = QUEM[f.q];
   const [cod, desd] = noAuto(f.c);
@@ -224,7 +273,7 @@ function Ficha({ f, existe, abrir, voltar, preencher, favorita, favoritar }: {
     <article>
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         <button type="button" onClick={voltar} className="-ml-2 inline-flex h-12 items-center gap-2 rounded-xl px-2 text-[15px] font-medium text-[#D4AF37]">
-          <ArrowLeft className="h-5 w-5" /> Voltar para a busca
+          <ArrowLeft className="h-5 w-5" /> {doRascunho ? "Voltar para o rascunho" : "Voltar para a busca"}
         </button>
         <button type="button" onClick={favoritar} aria-pressed={favorita} className="-mr-2 inline-flex h-12 items-center gap-2 rounded-xl px-2 text-[15px] font-medium text-[#D4AF37]">
           <Star className={`h-5 w-5 ${favorita ? "fill-[#D4AF37]" : ""}`} /> {favorita ? "Favorita" : "Favoritar"}
@@ -252,6 +301,11 @@ function Ficha({ f, existe, abrir, voltar, preencher, favorita, favoritar }: {
         <button type="button" onClick={preencher} className="mt-5 flex min-h-[3.25rem] w-full items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-4 py-2 text-base font-semibold text-[#0B1220]">
           <PenLine className="h-5 w-5" /> Como preencher este auto
         </button>
+        {!doRascunho && (
+          <button type="button" onClick={rascunhar} className="mt-2 flex min-h-[3.25rem] w-full items-center justify-center gap-2 rounded-xl border border-[#D4AF37]/50 px-4 py-2 text-base font-semibold text-[#D4AF37]">
+            <FilePen className="h-5 w-5" /> Fazer o rascunho deste auto
+          </button>
+        )}
       </div>
 
       {f.x && (
