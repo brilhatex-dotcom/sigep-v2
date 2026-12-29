@@ -13,7 +13,7 @@
    e troque ARQUIVO e CONFERIDO: o nome diferente faz o celular baixar de novo.
    ========================================================================= */
 
-export const ARQUIVO = "/dados/infracoes-20261229.json";
+export const ARQUIVO = "/dados/infracoes-20261229b.json";
 export const CONFERIDO = "29/12/2026";
 
 export type Infracao = {
