@@ -56,8 +56,6 @@ export default async function RequerimentosPage() {
   const etapaDe = (r: { id: string; modalidade: string; status: string }) =>
     !ehTerco(r.modalidade) || r.status === "deferido" || r.status === "indeferido" ? undefined
       : estados.has(r.id) ? `terco_${estados.get(r.id)}` : r.status === "rascunho" ? "terco_montando" : undefined;
-  const andando = lista.find((r) => r.efetivoId === meuEfetivo && etapaDe(r) && etapaDe(r) !== "terco_no_sei");
-  const meuTerco = andando ? { id: andando.id, etapa: etapaDe(andando)! } : null;
 
   const comuns = lista.map((r) => ({
     etapa: etapaDe(r),
@@ -87,7 +85,7 @@ export default async function RequerimentosPage() {
           quantos={meus.length}
           href={meus.length === 1 ? meus[0].href : "/requerimentos/premiacao"}
         />
-        <RequerimentosClient itens={itens} ehAdmin={ehAdmin} temFicha={!!meuEfetivo} meuTerco={meuTerco} />
+        <RequerimentosClient itens={itens} ehAdmin={ehAdmin} temFicha={!!meuEfetivo} />
       </div>
     </AppShell>
   );

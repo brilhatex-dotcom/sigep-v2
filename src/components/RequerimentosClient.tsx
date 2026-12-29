@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   FileText, Plus, Clock, CheckCircle2, XCircle, FileEdit, X, Search, ArrowDownUp,
-  Settings, Trash2, Loader2, Check, Users, ChevronDown, PenLine, ShieldCheck, Palmtree, ArrowRight,
+  Settings, Trash2, Loader2, Check, Users, ChevronDown, PenLine, ShieldCheck,
 } from "lucide-react";
 import {
   MODALIDADES_COMUM,
@@ -13,7 +13,6 @@ import {
   MODALIDADE_MOVIMENTACAO,
   modeloDaModalidade,
 } from "@/lib/requerimentos";
-import { MODALIDADE_TERCO } from "@/lib/tercoFerias";
 import { avisar, confirmar } from "@/components/Avisos";
 
 type ModalidadeCustom = { id: string; nome: string; amparo: string };
@@ -105,12 +104,10 @@ export default function RequerimentosClient({
   itens,
   ehAdmin,
   temFicha,
-  meuTerco,
 }: {
   itens: Item[];
   ehAdmin: boolean;
   temFicha: boolean;
-  meuTerco?: { id: string; etapa: string } | null; // pedido meu ainda andando
 }) {
   const router = useRouter();
   const [escolhendo, setEscolhendo] = useState(false);
@@ -337,28 +334,6 @@ export default function RequerimentosClient({
           )}
         </div>
       </div>
-
-      {/* O pedido que todo mundo faz uma vez por ano, a um toque: sem procurar
-          a modalidade na lista. Com um pedido andando, leva de volta a ele. */}
-      {temFicha && (
-        <button type="button"
-          onClick={() => router.push(meuTerco ? `/requerimentos/${meuTerco.id}` : `/requerimentos/novo?${new URLSearchParams({ modalidade: MODALIDADE_TERCO, modelo: "comum" })}`)}
-          className="ui-card mb-5 flex w-full items-center gap-4 border-l-4 border-[#D4AF37] p-4 text-left transition hover:brightness-110">
-          <Palmtree className="h-9 w-9 shrink-0 text-[#D4AF37]" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-lg font-bold text-white">
-              {!meuTerco ? "Pedir 1/3 de férias" : meuTerco.etapa === "terco_devolvido" ? "Corrigir meu 1/3 de férias"
-                : meuTerco.etapa === "terco_montando" ? "Continuar meu 1/3 de férias" : "Acompanhar meu 1/3 de férias"}
-            </span>
-            <span className="block text-sm text-[#94A3B8]">
-              {!meuTerco ? "O SIGEP mostra o que fazer, passo a passo, e você manda os documentos por aqui."
-                : meuTerco.etapa === "terco_devolvido" ? "A P/1 devolveu um documento. Toque para ver o que corrigir."
-                : meuTerco.etapa === "terco_montando" ? "Você ainda não enviou para a P/1. Toque para continuar." : "Seus documentos já estão com a P/1."}
-            </span>
-          </span>
-          <ArrowRight className="h-6 w-6 shrink-0 text-[#D4AF37]" />
-        </button>
-      )}
 
       {!temFicha && ehAdmin && (
         <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
