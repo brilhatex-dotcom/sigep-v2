@@ -5,7 +5,7 @@ import { AlertTriangle, Info, X } from "lucide-react";
 
 export type Alerta = {
   chave: string;
-  tipo: "jms_vencendo" | "ferias_vencidas";
+  tipo: "jms_vencendo" | "ferias_vencidas" | "reducao_jornada";
   nivel: "critico" | "atencao" | "info";
   texto: string;
 };
@@ -24,10 +24,12 @@ const NIVEIS = {
 } as const;
 
 export default function BannerAlertas({ alertas }: { alertas: Alerta[] }) {
-  const [lista, setLista] = useState(alertas);
+  // guarda só os dispensados: assim o alerta resolvido some quando a tela se atualiza
+  const [fora, setFora] = useState<string[]>([]);
+  const lista = alertas.filter((a) => !fora.includes(a.chave));
 
   async function dispensar(a: Alerta) {
-    setLista((l) => l.filter((x) => x.chave !== a.chave));
+    setFora((f) => [...f, a.chave]);
     try {
       await fetch("/api/alertas/dispensar", {
         method: "POST",

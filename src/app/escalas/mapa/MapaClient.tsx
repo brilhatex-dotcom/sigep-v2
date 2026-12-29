@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ORGANOGRAMA, acharNo, pertenceAoNo, type NoOrg } from "@/lib/organograma";
 import FolhaUnidadeRp from "@/components/FolhaUnidadeRp";
-import { parsePadrao, timeDoDia, incluiComReducao, podeNoDia, rotuloDias, extrasDoDia, rotuloGiro, proximosDoGiro, planejarArraste, ehJms, jmsDoDia, textoJms, permutaDoTitular, type GiroSemanal } from "@/lib/escalaMotor";
+import { tetoNoDia, type VigenciaTeto, parsePadrao, timeDoDia, incluiComReducao, podeNoDia, rotuloDias, extrasDoDia, rotuloGiro, proximosDoGiro, planejarArraste, ehJms, jmsDoDia, textoJms, permutaDoTitular, type GiroSemanal } from "@/lib/escalaMotor";
 import { usePulso, avisarMudanca } from "@/lib/sincronia";
 import { criarGravador, useGravacao } from "@/lib/gravacaoEscala";
 import { mesclar3 } from "@/lib/escalaMescla";
@@ -73,6 +73,7 @@ type Cadastro = {
   padraoEscala?: string;   // como a escala desta unidade funciona (ex.: "3 por 6")
   // Reducao judicial: idPmma -> percentual MAXIMO de servicos no mes (ex.: 50).
   reducaoJudicial?: Record<string, number>;
+  reducaoVigencia?: Record<string, VigenciaTeto>;
   diasPermitidos?: Record<string, number[]>;
   // Turno fixo: idPmma -> funcao de lista em que ele entra como EXTRA (soma,
   // nao substitui) em todo dia permitido dele. Ver escalaMotor.ts.
@@ -328,7 +329,7 @@ function assignDia(iso: string, cad: Cadastro, escalas: Record<string, any>, idD
   const capadoHoje = (id: string) => {
     const dias = dp[id];
     if (!podeNoDia(dias, iso)) return true;   // dia da semana não permitido
-    const pct = rj[id];
+    const pct = tetoNoDia(rj[id], cad.reducaoVigencia?.[id], iso);
     return pct ? !incluiComReducao(pct, ordEquipeMes(iso, team, dias)) : false;
   };
   // Pula quem está AFASTADO (férias/LP/etc.) no dia — o militar ausente sai da
@@ -651,11 +652,12 @@ const DIAS_CURTO = ["D", "S", "T", "Q", "Q", "S", "S"];
 const DIAS_NOME = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 
 function RestricoesEscalaMini({
-  efetivo, nomeDe, reducoes, setReducoes, dias, setDias, funcoes, setFuncoes, giros, setGiros,
+  efetivo, nomeDe, reducoes, setReducoes, vigencias, dias, setDias, funcoes, setFuncoes, giros, setGiros,
 }: {
   efetivo: Militar[];
   nomeDe: (t: string) => string;
   reducoes: Record<string, number>;
+  vigencias: Record<string, VigenciaTeto>;
   setReducoes: (updater: (m: Record<string, number>) => Record<string, number>) => void;
   dias: Record<string, number[]>;
   setDias: (updater: (m: Record<string, number[]>) => Record<string, number[]>) => void;
@@ -687,7 +689,7 @@ function RestricoesEscalaMini({
   /* Grava no servidor e no estado. Campo omitido = mantém o que já estava. */
   const salvar = async (
     id: string, nome: string,
-    patch: { percentual?: number; dias?: number[]; funcao?: string; giroDias?: number[]; giroRef?: string },
+    patch: { percentual?: number; dias?: number[]; funcao?: string; giroDias?: number[]; giroRef?: string; encerrar?: boolean },
   ) => {
     setSalvando(true);
     try {
@@ -770,10 +772,11 @@ function RestricoesEscalaMini({
                   <span className="mp-afm-nome">{nomeDe(id)}</span>
                   <span className="mp-rest-tag">
                     {gi ? rotuloGiro(gi) : rotuloDias(ds)}{pct ? ` · máx. ${pct}%/mês` : ""}
+                    {pct && vigencias[id]?.validade ? ` ${vigencias[id].validade! < hojeISO ? "(venceu em" : "(até"} ${vigencias[id].validade!.split("-").reverse().join("/")})` : ""}
                     {fx ? ` · ${gi ? "" : "extra fixo "}em ${FUNCOES_EXTRA.find((f) => f.key === fx)?.label || fx}` : ""}
                   </span>
                   <button className="mp-afm-del" title="tirar a restrição" disabled={salvando}
-                    onClick={() => salvar(id, nomeDe(id), { percentual: 0, dias: [], funcao: "", giroDias: [], giroRef: "" })}>×</button>
+                    onClick={() => salvar(id, nomeDe(id), { percentual: 0, dias: [], funcao: "", giroDias: [], giroRef: "", encerrar: true })}>×</button>
                 </div>
                 <div className="mp-rest-controles">
                   <span className="mp-rest-rot">Entra em</span>
@@ -1208,6 +1211,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
   }, []);
   // Reducao judicial (idPmma -> percentual/mes) — mesclado no cadEff em memoria.
   const [reducaoJudicial, setReducaoJudicial] = useState<Record<string, number>>({});
+  const [reducaoVigencia, setReducaoVigencia] = useState<Record<string, VigenciaTeto>>({});
   const [diasPermitidos, setDiasPermitidos] = useState<Record<string, number[]>>({});
   const [funcaoFixa, setFuncaoFixa] = useState<Record<string, string>>({});
   const [giroSemanal, setGiroSemanal] = useState<Record<string, GiroSemanal>>({});
@@ -1398,6 +1402,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
       .then((d) => {
         if (Array.isArray(d?.reducoes)) {
           const m: Record<string, number> = {};
+          const vg: Record<string, VigenciaTeto> = {};
           const dd: Record<string, number[]> = {};
           const ff: Record<string, string> = {};
           const gs: Record<string, GiroSemanal> = {};
@@ -1405,6 +1410,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
             if (!x?.idPmma) continue;
             const id = String(x.idPmma);
             if (x.percentual) m[id] = Number(x.percentual);
+            if (x.inicio || x.validade) vg[id] = { inicio: x.desde || "", validade: x.validade || "" };
             // sem esta linha os dias da semana sumiam ao recarregar a página
             if (Array.isArray(x.dias) && x.dias.length) dd[id] = x.dias.map(Number);
             /* Guarda o giro CRU — até incompleto, porque o escalante monta a
@@ -1420,6 +1426,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
             }
           }
           setReducaoJudicial(m);
+          setReducaoVigencia(vg);
           setDiasPermitidos(dd);
           setFuncaoFixa(ff);
           setGiroSemanal(gs);
@@ -1600,13 +1607,13 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
       return {
         ...cad,
         afastamentos: [...(cad.afastamentos || []), ...planoAfast],
-        ...(temRj ? { reducaoJudicial } : {}),
+        ...(temRj ? { reducaoJudicial, reducaoVigencia } : {}),
         ...(temDp ? { diasPermitidos } : {}),
         ...(temFf ? { funcaoFixa } : {}),
         ...(temGs ? { giroSemanal } : {}),
       };
     },
-    [cad, planoAfast, reducaoJudicial, diasPermitidos, funcaoFixa, giroSemanal]
+    [cad, planoAfast, reducaoJudicial, reducaoVigencia, diasPermitidos, funcaoFixa, giroSemanal]
   );
 
   /* Chave "NÃO ESCALAR — BAIXADO DO SERVIÇO ATIVO". O JMS não tira mais da
@@ -1697,6 +1704,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
   const escalasRef = useRef(escalas); escalasRef.current = escalas;
   const planoAfastRef = useRef(planoAfast); planoAfastRef.current = planoAfast;
   const reducaoJudRef = useRef(reducaoJudicial); reducaoJudRef.current = reducaoJudicial;
+  const reducaoVigRef = useRef(reducaoVigencia); reducaoVigRef.current = reducaoVigencia;
   const diasPermRef = useRef(diasPermitidos); diasPermRef.current = diasPermitidos;
   const reaplicarQuadroCore = async (silent: boolean) => {
     const escalasAtual = escalasRef.current;
@@ -1708,7 +1716,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
       ? {
           ...cadBase,
           afastamentos: [...(cadBase.afastamentos || []), ...planoAfastRef.current],
-          ...(temRj ? { reducaoJudicial: reducaoJudRef.current } : {}),
+          ...(temRj ? { reducaoJudicial: reducaoJudRef.current, reducaoVigencia: reducaoVigRef.current } : {}),
           ...(Object.keys(diasPermRef.current).length ? { diasPermitidos: diasPermRef.current } : {}),
         }
       : cadBase;
@@ -2330,7 +2338,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
         </div>
         <RestricoesEscalaMini
           efetivo={efetivo} nomeDe={nomeDe}
-          reducoes={reducaoJudicial} setReducoes={setReducaoJudicial}
+          reducoes={reducaoJudicial} setReducoes={setReducaoJudicial} vigencias={reducaoVigencia}
           dias={diasPermitidos} setDias={setDiasPermitidos}
           funcoes={funcaoFixa} setFuncoes={setFuncaoFixa}
           giros={giroSemanal} setGiros={setGiroSemanal}

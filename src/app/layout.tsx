@@ -5,6 +5,7 @@ import RegistrarSW from "@/components/RegistrarSW";
 import LiveRefresh from "@/components/LiveRefresh";
 import CentralAvisos from "@/components/Avisos";
 import NavProgress from "@/components/NavProgress";
+import FaixaSemInternet from "@/components/FaixaSemInternet";
 import CopiaTextoSimples from "@/components/CopiaTextoSimples";
 import { GuardaPreferencias } from "@/components/PreferenciasTela";
 import { SCRIPT_INICIAL } from "@/lib/tema/preferencias";
@@ -51,6 +52,7 @@ export default function RootLayout({
         <CentralAvisos />
         {/* copiar da tela cola como texto simples (preto) no Excel/Word */}
         <CopiaTextoSimples />
+        <FaixaSemInternet />
       </body>
     </html>
   );

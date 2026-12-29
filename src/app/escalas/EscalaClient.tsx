@@ -11,7 +11,7 @@ import { usePulso, avisarMudanca } from "@/lib/sincronia";
 import { useGravacao } from "@/lib/gravacaoEscala";
 import CarimboSigep from "@/components/CarimboSigep";
 import { compararAntiguidade } from "@/lib/antiguidade";
-import { incluiComReducao, podeNoDia, rotuloDias, ROTEM_HORARIOS_PADRAO, horariosRotemDoDia, extrasDoDia, proximosDoGiro, rotuloGiro, serveNoGiro, ehJms, jmsDoDia, textoJms, assignDia, type GiroSemanal } from "@/lib/escalaMotor";
+import { tetoNoDia, type VigenciaTeto, incluiComReducao, podeNoDia, rotuloDias, ROTEM_HORARIOS_PADRAO, horariosRotemDoDia, extrasDoDia, proximosDoGiro, rotuloGiro, serveNoGiro, ehJms, jmsDoDia, textoJms, assignDia, type GiroSemanal } from "@/lib/escalaMotor";
 import { avisar, confirmar } from "@/components/Avisos";
 import { AVISO_RETORNO, LadoFuturo, PDF_TENTATIVAS, PermutaFormulario, dataBRCurta, ehDispensa, linkSeguro, situacaoAssinaturas } from "@/lib/permutaFormularioComum";
 import { comTema, corBorda, corTexto, fundo, letra } from "@/lib/tema";
@@ -175,6 +175,7 @@ type Cadastro = {
   cpuOverrides?: Record<string, string>;
   // Reducao judicial: idPmma -> percentual MAXIMO de servicos no mes (ex.: 50).
   reducaoJudicial?: Record<string, number>;
+  reducaoVigencia?: Record<string, VigenciaTeto>;
   // ROTEM: horario padrao por dia da semana (0=domingo ... 6=sabado).
   rotemHorariosPadrao?: string[][];
   // Dias da semana em que o militar pode ser escalado (0=dom ... 6=sab).
@@ -677,7 +678,7 @@ export function novaEscala(iso: string, cad: Cadastro, nomeDe: NomeDe): Escala {
   const capadoHoje = (id: string) => {
     const dias = dp[id];
     if (!podeNoDia(dias, iso)) return true;   // dia da semana não permitido
-    const pct = rj[id];
+    const pct = tetoNoDia(rj[id], cad.reducaoVigencia?.[id], iso);
     return pct ? !incluiComReducao(pct, ordEquipeMes(iso, team, dias)) : false;
   };
   // Pula quem está AFASTADO (férias/LP/etc.) no dia — o ausente sai da escala a
@@ -816,6 +817,7 @@ const EfetivoCtx = createContext<Militar[]>([]);
 // baixarNome: liga a chave "Nao escalar — baixado do servico ativo".
 type Restricoes = {
   pct: Record<string, number>; dias: Record<string, number[]>; data: string;
+  vig?: Record<string, VigenciaTeto>;
   jmsNome?: (nome: string) => Afastamento | null;
   baixarNome?: (nome: string) => void;
 };
@@ -889,7 +891,7 @@ function PermutaBusca({ value, onPick }: { value: string; onPick: (nome: string)
    Vale tanto para as listas quanto para os campos de UM nome so (CMT, SUBCMT,
    CMT FT). Retorna false quando a auxiliar desiste no aviso. */
 function confirmaRestricao(m: Militar, restr: Restricoes): boolean {
-  const pct = restr.pct[m.id];
+  const pct = tetoNoDia(restr.pct[m.id], restr.vig?.[m.id], restr.data);
   const dias = restr.dias[m.id];
   const avisos: string[] = [];
   if (!podeNoDia(dias, restr.data)) avisos.push(`só pode ser escalado ${rotuloDias(dias)}`);
@@ -2528,6 +2530,7 @@ export default function EscalaClient() {
   }, []);
   // Reducao judicial (idPmma -> percentual/mes) — mesclado no cadEff em memoria.
   const [reducaoJudicial, setReducaoJudicial] = useState<Record<string, number>>({});
+  const [reducaoVigencia, setReducaoVigencia] = useState<Record<string, VigenciaTeto>>({});
   const [diasPermitidos, setDiasPermitidos] = useState<Record<string, number[]>>({});
   const [funcaoFixa, setFuncaoFixa] = useState<Record<string, string>>({});
   const [giroSemanal, setGiroSemanal] = useState<Record<string, GiroSemanal>>({});
@@ -2616,6 +2619,7 @@ export default function EscalaClient() {
       .then((d) => {
         if (Array.isArray(d?.reducoes)) {
           const m: Record<string, number> = {};
+          const vg: Record<string, VigenciaTeto> = {};
           const dd: Record<string, number[]> = {};
           const ff: Record<string, string> = {};
           const gs: Record<string, GiroSemanal> = {};
@@ -2623,6 +2627,7 @@ export default function EscalaClient() {
             if (!x?.idPmma) continue;
             const id = String(x.idPmma);
             if (x.percentual) m[id] = Number(x.percentual);
+            if (x.inicio || x.validade) vg[id] = { inicio: x.desde || "", validade: x.validade || "" };
             if (Array.isArray(x.dias) && x.dias.length) dd[id] = x.dias.map(Number);
             /* Guarda o giro CRU — até incompleto, porque o escalante monta a
                sequência aos poucos. Quem decide se ele vale é o motor
@@ -2637,6 +2642,7 @@ export default function EscalaClient() {
             }
           }
           setReducaoJudicial(m);
+          setReducaoVigencia(vg);
           setDiasPermitidos(dd);
           setFuncaoFixa(ff);
           setGiroSemanal(gs);
@@ -2939,12 +2945,12 @@ export default function EscalaClient() {
     return {
       ...cad,
       afastamentos: [...(cad.afastamentos || []), ...todos],
-      ...(temRj ? { reducaoJudicial } : {}),
+      ...(temRj ? { reducaoJudicial, reducaoVigencia } : {}),
       ...(temDp ? { diasPermitidos } : {}),
       ...(temFf ? { funcaoFixa } : {}),
       ...(temGs ? { giroSemanal } : {}),
     };
-  }, [cad, feriasAvulsas, planoAfast, reducaoJudicial, diasPermitidos, funcaoFixa, giroSemanal]);
+  }, [cad, feriasAvulsas, planoAfast, reducaoJudicial, reducaoVigencia, diasPermitidos, funcaoFixa, giroSemanal]);
 
   /* EXPEDIENTE do dia (CMT, SUBCMT, FT, ADM, P1, P3, P4, Ronda Escolar,
      Patrulha Maria da Penha) — texto herdado do dia anterior. Para cada nome
@@ -3466,7 +3472,7 @@ export default function EscalaClient() {
 
   return (
     <EfetivoCtx.Provider value={efetivo}>
-    <ReducaoCtx.Provider value={{ pct: reducaoJudicial, dias: diasPermitidos, data, jmsNome: jmsPorNome, baixarNome: (n: string) => alternarBaixado(idDe(n), true, n) }}>
+    <ReducaoCtx.Provider value={{ pct: reducaoJudicial, vig: reducaoVigencia, dias: diasPermitidos, data, jmsNome: jmsPorNome, baixarNome: (n: string) => alternarBaixado(idDe(n), true, n) }}>
     <div className="app-shell">
       <style dangerouslySetInnerHTML={{ __html: comTema(CSS) }} />
       <BarraFormatacao />

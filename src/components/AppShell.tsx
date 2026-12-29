@@ -8,6 +8,8 @@ import { signOut } from "next-auth/react";
 import SinoNotificacoes from "@/components/SinoNotificacoes";
 import AvisoAoEntrar from "@/components/AvisoAoEntrar";
 import VideoNovidades from "@/components/VideoNovidades";
+import UsoSemInternet from "@/components/UsoSemInternet";
+import { apagarCopias } from "@/lib/semInternet";
 import RelogioInatividade from "@/components/RelogioInatividade";
 import {
   LayoutDashboard,
@@ -508,6 +510,7 @@ export default function AppShell({
                 Trocar Senha
               </Link>
             </li>
+            <UsoSemInternet usuario={userName} efetivoId={meuEfetivoId} admin={admin} pronto={euPronto} />
           </ul>
         </div>
       </nav>
@@ -596,7 +599,11 @@ export default function AppShell({
             </Link>
 
             <button
-              onClick={() => signOut({ callbackUrl: "/login" })}
+              onClick={async () => {
+                await apagarCopias();   // modo sem internet: sair apaga o que ficou no aparelho
+                if (!navigator.onLine) { window.location.href = "/offline.html"; return; }
+                signOut({ callbackUrl: "/login" });
+              }}
               className="flex items-center gap-1.5 rounded-lg border border-white/10 px-2 py-1.5 text-sm text-[#94A3B8] transition hover:border-red-500/40 sm:px-3 hover:bg-red-500/10 hover:text-red-300"
             >
               <LogOut className="h-4 w-4" />

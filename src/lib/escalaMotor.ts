@@ -66,6 +66,13 @@ export function textoJms(a: { fim?: string; motivo?: string } | null | undefined
   return `${NOTA_JMS}${ate}${m ? ` — restrição: ${m}` : ""}`;
 }
 export type EquipeRotem = { nome: string; turnos: string[]; militares: string[]; diasSemana?: number[] };
+export type VigenciaTeto = { inicio?: string; validade?: string };
+/** O teto do militar NAQUELE dia: fora da vigência da redução, não há teto. */
+export function tetoNoDia(pct: number | undefined, vig: VigenciaTeto | undefined, iso: string): number | undefined {
+  if (vig?.inicio && iso < vig.inicio) return undefined;
+  if (vig?.validade && iso > vig.validade) return undefined;
+  return pct;
+}
 export type Cadastro = {
   cpu: string[]; ftGraduado: string[]; ftMotorista: string[]; ftPatrulheiro: string[];
   rpAdjunto: string[]; rpMotorista: string[]; rpPatrulheiro: string[];
@@ -78,6 +85,9 @@ export type Cadastro = {
   padraoEscala?: string;   // ex.: "3 por 6" (3 trab / 6 folga). Vazio = 24/72 (sede).
   // Reducao judicial: idPmma -> percentual MAXIMO de servicos no mes (ex.: 50).
   reducaoJudicial?: Record<string, number>;
+  // De quando até quando esse teto vale (redução por portaria tem prazo). Sem
+  // registro aqui = vale sempre.
+  reducaoVigencia?: Record<string, VigenciaTeto>;
   // Dias da semana em que o militar PODE ser escalado (0=domingo ... 6=sabado).
   // Ausente ou lista vazia = todos os dias. Ex.: [0,6] = so fim de semana, para
   // quem estuda durante a semana ou tem determinacao nesse sentido.
@@ -452,7 +462,7 @@ export function assignDia(iso: string, cad: Cadastro, escalas: Record<string, an
       if (!id) return;
       const dias = dp[id];
       if (!podeNoDia(dias, iso)) return;                                  // dia da semana não permitido
-      const pct = rj[id];
+      const pct = tetoNoDia(rj[id], cad.reducaoVigencia?.[id], iso);
       if (pct && !incluiComReducao(pct, ordEquipeMes(iso, team, dias))) return; // teto judicial do mes
       ids.push(id);
     };
