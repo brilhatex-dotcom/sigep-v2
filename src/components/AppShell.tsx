@@ -10,6 +10,7 @@ import AvisoAoEntrar from "@/components/AvisoAoEntrar";
 import VideoNovidades from "@/components/VideoNovidades";
 import UsoSemInternet from "@/components/UsoSemInternet";
 import { apagarCopias } from "@/lib/semInternet";
+import { SERVICO_EXTERNO_LIGADO } from "@/lib/infracoesTransito";
 import RelogioInatividade from "@/components/RelogioInatividade";
 import {
   LayoutDashboard,
@@ -157,15 +158,15 @@ const NAV: Secao[] = [
       { rotulo: "Livro do Graduado", href: "/livro-graduado", Icone: NotebookPen, disponivel: true, soLivro: true },
     ],
   },
-  {
-    // ferramentas de apoio para quem está na rua: toda a tropa vê
+  // ferramentas de apoio para quem está na rua: toda a tropa vê (quando ligado)
+  ...(SERVICO_EXTERNO_LIGADO ? [{
     titulo: "Serviço Externo",
     cor: "#FB923C",
     itens: [
       // fichas do Contran: consulta de toda a tropa, funciona sem internet
       { rotulo: "Infrações de Trânsito", href: "/infracoes", Icone: TrafficCone, disponivel: true },
     ],
-  },
+  }] : []),
   {
     titulo: "Disciplinar",
     cor: "#F87171",

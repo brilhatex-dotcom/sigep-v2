@@ -3,7 +3,7 @@ import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import AppShell from "@/components/AppShell";
 import InfracoesTransito from "@/components/InfracoesTransito";
-import { ARQUIVO } from "@/lib/infracoesTransito";
+import { ARQUIVO, SERVICO_EXTERNO_LIGADO } from "@/lib/infracoesTransito";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function InfracoesPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login");
+  if (!SERVICO_EXTERNO_LIGADO) redirect("/");
   return (
     <AppShell userName={session.user.name ?? ""} perfil={session.user.perfil}>
       <InfracoesTransito arquivo={ARQUIVO} />
