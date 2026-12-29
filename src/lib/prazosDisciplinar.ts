@@ -5,7 +5,7 @@ import { ENCARGOS_DISCIPLINAR, temAcessoDisciplinar } from "@/lib/disciplinarAce
 import { lerEncargos, podeVerP1 } from "@/lib/encargos";
 import { enviarParaAdmins, enviarParaEfetivos, type Notificacao as Push } from "@/lib/push";
 import { type LinhaSituacao } from "@/lib/pecas";
-import { avisoDePrazo, fimDoPrazo, type AvisoPrazo } from "@/lib/pecas/prazo";
+import { avisoDePrazo, type AvisoPrazo } from "@/lib/pecas/prazo";
 
 /* =========================================================================
    AVISO DE PRAZO DO DISCIPLINAR — no sino e no celular
@@ -14,8 +14,8 @@ import { avisoDePrazo, fimDoPrazo, type AvisoPrazo } from "@/lib/pecas/prazo";
    e o escrivão. No FATD, só a P/1.
 
    · Vencido há mais de 30 dias é quase sempre procedimento que terminou e
-     ninguém marcou como Concluído: vira UMA linha só para a P/1 conferir, e
-     quem apurou não é incomodado.
+     ninguém marcou como Concluído: não avisa ninguém. Sem data de prazo,
+     também não. Os dois continuam no Controle.
    · O sino pergunta de todo mundo a cada minuto, então a lista (poucos
      procedimentos abertos) fica 1 min na memória e serve a todos.
    · Celular: uma conferência por dia, a partir das 7h, na primeira vez que
@@ -49,14 +49,13 @@ function abertos(): Promise<Item[]> {
 export const hojeEm = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Fortaleza" }).format(d);
 
 type Avisado = Item & { aviso: AvisoPrazo };
-function separar(itens: Item[], hoje: string) {
-  const atuais: Avisado[] = [], antigos: Item[] = [];
+function comAviso(itens: Item[], hoje: string): Avisado[] {
+  const out: Avisado[] = [];
   for (const i of itens) {
     const aviso = avisoDePrazo(i.reg, i.linhas, hoje);
-    if (aviso && aviso.faltam < -ANTIGO) antigos.push(i);
-    else if (aviso) atuais.push({ ...i, aviso });
+    if (aviso && aviso.faltam >= -ANTIGO) out.push({ ...i, aviso });
   }
-  return { atuais: atuais.sort((a, b) => a.aviso.faltam - b.aviso.faltam), antigos };
+  return out.sort((a, b) => a.aviso.faltam - b.aviso.faltam);
 }
 
 export type AvisoSino = { id: string; texto: string; em: string; href: string };
@@ -66,15 +65,9 @@ export async function prazosParaOSino(efetivoId: string, perfil: string): Promis
   if (!itens.length) return [];
   const hoje = hojeEm(), em = `${hoje}T10:00:00.000Z`; // 7h da manhã aqui
   const p1 = (await podeVerP1(efetivoId || null, perfil.toLowerCase() === "admin")) && (await temAcessoDisciplinar({ refEfetivo: efetivoId, perfil }));
-  const { atuais, antigos } = separar(itens, hoje);
-  const out = atuais.filter((x) => p1 || (!!efetivoId && x.pessoas.includes(efetivoId)))
+  const atuais = comAviso(itens, hoje);
+  return atuais.filter((x) => p1 || (!!efetivoId && x.pessoas.includes(efetivoId)))
     .map((x) => ({ id: `disc:${x.reg.id}:${x.aviso.marco}`, texto: x.aviso.texto, em, href: `/disciplinar/autos/${x.reg.id}` }));
-  if (p1 && antigos.length) out.push({ id: `disc:antigos:${antigos.length}`, em, href: "/disciplinar/controle",
-    texto: `${antigos.length === 1 ? "1 procedimento está" : `${antigos.length} procedimentos estão`} em andamento com o prazo vencido há mais de ${ANTIGO} dias. Se já terminou, marque como Concluído.` });
-  const semData = itens.filter((x) => !fimDoPrazo(x.reg)).length;
-  if (p1 && semData) out.push({ id: `disc:semdata:${semData}`, em, href: "/disciplinar/controle",
-    texto: `${semData === 1 ? "1 procedimento em andamento está" : `${semData} procedimentos em andamento estão`} sem data de prazo no cadastro. Sem ela o SIGEP não consegue avisar.` });
-  return out;
 }
 
 /* ---------------- celular ---------------- */
@@ -96,7 +89,7 @@ export async function avisarPrazosNoCelular(agora = new Date()): Promise<void> {
   try {
     // só um servidor por dia passa daqui
     if (!(await gravar(CHAVE_DIA, hoje, `WHERE config."Valor" IS DISTINCT FROM EXCLUDED."Valor"`)).length) return;
-    const { atuais } = separar(await ler(), hoje);
+    const atuais = comAviso(await ler(), hoje);
     const antes: Record<string, string> = JSON.parse((await prisma.config.findUnique({ where: { chave: CHAVE_MARCOS } }))?.valor || "{}");
     const novos = atuais.filter((x) => antes[x.reg.id] !== x.aviso.marco);
 

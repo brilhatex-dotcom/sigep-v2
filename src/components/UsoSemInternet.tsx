@@ -4,13 +4,15 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CloudDownload, Loader2, ShieldCheck, X } from "lucide-react";
 import { avisar } from "@/components/Avisos";
-import { copiaDaTela, desligarOff, ligarOff, opcaoOff, temSuporte, type OpcaoOff } from "@/lib/semInternet";
+import { copiaDaTela, desligarOff, ehCelular, ligarOff, marcarRecusa, opcaoOff, recusouOff, temSuporte, type OpcaoOff } from "@/lib/semInternet";
 
+let baixando = false;   // a troca de tela remonta o menu: não baixa duas vezes
 const RENOVAR_MS = 6 * 60 * 60 * 1000;   // com internet, renova sozinho no máximo de 6 em 6 h
 const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(", ", " às ");
 
-/* Item "Usar sem internet" do menu (Conta). Desligado por padrão: guardar dado
-   em PC do quartel, que todo mundo usa, seria deixar a escala aberta sem senha. */
+/* Item "Usar sem internet" do menu (Conta). No celular liga sozinho, sem a
+   pessoa fazer nada. No computador, só se ela ligar: guardar dado em PC do
+   quartel, que todo mundo usa, seria deixar a escala aberta sem senha. */
 export default function UsoSemInternet({ usuario, efetivoId, admin, pronto }: { usuario: string; efetivoId: string | null; admin: boolean; pronto: boolean }) {
   const [tem, setTem] = useState(false);
   const [aberto, setAberto] = useState(false);
@@ -20,21 +22,35 @@ export default function UsoSemInternet({ usuario, efetivoId, admin, pronto }: { 
   useEffect(() => { setTem(temSuporte()); setOp(opcaoOff()); }, []);
 
   /* Ao abrir com internet: outra pessoa entrou neste aparelho -> apaga tudo;
-     a mesma pessoa -> renova as cópias se já estão velhas. */
+     cópia velha -> renova; celular que ainda não tem -> baixa sozinho. */
   useEffect(() => {
-    if (!pronto || !temSuporte() || !navigator.onLine || copiaDaTela()) return;
-    const o = opcaoOff();
-    if (!o) return;
-    if (o.usuario !== usuario || (o.id && efetivoId && o.id !== efetivoId)) { desligarOff().catch(() => {}); setOp(null); return; }
-    if (o.em && Date.now() - Date.parse(o.em) < RENOVAR_MS) return;
-    const t = setTimeout(() => { ligarOff({ usuario, id: efetivoId || o.id, admin }).then(() => setOp(opcaoOff())).catch(() => {}); }, 4000);
-    return () => clearTimeout(t);
+    if (!pronto || !usuario || !temSuporte() || !navigator.onLine || copiaDaTela()) return;
+    let vivo = true, t: ReturnType<typeof setTimeout> | undefined;
+    (async () => {
+      let o = opcaoOff();
+      if (o && (o.usuario !== usuario || (o.id && efetivoId && o.id !== efetivoId))) { await desligarOff().catch(() => {}); o = null; if (vivo) setOp(null); }
+      if (!vivo) return;
+      if (o ? !!o.em && Date.now() - Date.parse(o.em) < RENOVAR_MS : !ehCelular() || recusouOff(usuario)) return;
+      const primeira = !o, id = efetivoId || o?.id || "";
+      // espera a tela da pessoa carregar antes de baixar o resto
+      t = setTimeout(async () => {
+        if (baixando) return;
+        baixando = true;
+        try {
+          const r = await ligarOff({ usuario, id, admin });
+          setOp(opcaoOff());
+          if (primeira && r.ok) avisar("Este celular já consulta o SIGEP sem internet.", "sucesso");
+        } catch { /* tenta na próxima tela */ } finally { baixando = false; }
+      }, 4000);
+    })();
+    return () => { vivo = false; if (t) clearTimeout(t); };
   }, [pronto, usuario, efetivoId, admin]);
 
   if (!tem) return null;
 
   async function baixar() {
     if (!navigator.onLine) { avisar("Precisa de internet para baixar.", "atencao"); return; }
+    marcarRecusa(null);
     setAnda({ feitas: 0, total: 1 });
     const r = await ligarOff({ usuario, id: efetivoId || "", admin }, (feitas, total) => setAnda({ feitas, total })).catch(() => ({ ok: false } as { ok: boolean; telas?: number; de?: number }));
     setAnda(null); setOp(opcaoOff());
@@ -42,7 +58,7 @@ export default function UsoSemInternet({ usuario, efetivoId, admin, pronto }: { 
     else if (r.telas !== r.de) avisar(`Baixou ${r.telas} de ${r.de} telas. Tente de novo para completar.`, "atencao");
     else avisar("Pronto. Já dá para consultar sem internet.", "sucesso");
   }
-  async function desligar() { await desligarOff().catch(() => {}); setOp(null); avisar("Desligado. As cópias foram apagadas deste aparelho.", "sucesso"); }
+  async function desligar() { marcarRecusa(usuario); await desligarOff().catch(() => {}); setOp(null); avisar("Desligado. As cópias foram apagadas deste aparelho.", "sucesso"); }
 
   return (
     <li>
@@ -66,7 +82,9 @@ export default function UsoSemInternet({ usuario, efetivoId, admin, pronto }: { 
             </p>
             <p className="mt-3 flex gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-200">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>Ligue só no <b>seu aparelho</b>, com senha na tela. Sem internet ele abre sem pedir login. Não ligue em computador do quartel.</span>
+              {ehCelular()
+                ? <span>No celular isto <b>liga sozinho</b>. Use senha na tela do aparelho: sem internet o SIGEP abre sem pedir login.</span>
+                : <span>Ligue só no <b>seu aparelho</b>, com senha na tela. Sem internet ele abre sem pedir login. Não ligue em computador do quartel.</span>}
             </p>
             {op?.em && !anda && <p className="mt-3 text-xs text-[#94A3B8]">Última cópia: {quando(op.em)}. Renova sozinha quando você usa com internet, e vale por 7 dias. Ao tocar em Sair, é apagada.</p>}
             {anda && (
