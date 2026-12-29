@@ -1,9 +1,11 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 // Slide-over lateral (drawer) reutilizavel. Sem bibliotecas.
+// Vai direto no <body>: dentro de um cartao (.ui-card) ele abria preso ao cartao.
 // Fecha no ESC e no clique do fundo. some na impressao.
 export default function SlideOver({
   aberto,
@@ -18,6 +20,8 @@ export default function SlideOver({
   children: React.ReactNode;
   largura?: string;
 }) {
+  const [pronto, setPronto] = useState(false);
+  useEffect(() => setPronto(true), []);
   useEffect(() => {
     function onEsc(e: KeyboardEvent) {
       if (e.key === "Escape") onFechar();
@@ -26,7 +30,8 @@ export default function SlideOver({
     return () => document.removeEventListener("keydown", onEsc);
   }, [aberto, onFechar]);
 
-  return (
+  if (!pronto) return null;
+  return createPortal(
     <div
       className={`fixed inset-0 z-50 print:hidden ${
         aberto ? "pointer-events-auto" : "pointer-events-none"
@@ -60,6 +65,7 @@ export default function SlideOver({
         </header>
         <div className="flex-1 overflow-y-auto p-5">{children}</div>
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }

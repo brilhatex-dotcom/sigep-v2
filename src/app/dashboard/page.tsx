@@ -14,6 +14,9 @@ import BarrasPosto from "@/components/BarrasPosto";
 import BannerAlertas, { Alerta } from "@/components/BannerAlertas";
 import FraseRotativa from "@/components/FraseRotativa";
 import JmsTabela, { LinhaJms } from "@/components/JmsTabela";
+import ReducaoJornadaTabela from "@/components/ReducaoJornadaTabela";
+import { lerReducoesJornada } from "@/lib/reducaoJornadaDb";
+import { situacaoReducao, diasParaVencer, marcoAviso } from "@/lib/reducaoJornada";
 import { classificarPatente } from "@/lib/patentes";
 import { equipesEmFeriasHoje, montarIdsEmFerias, situacaoCalculada, estaEmJmsHoje } from "@/lib/situacao";
 import { licencaPremioHoje } from "@/lib/afastadosHoje";
@@ -69,7 +72,7 @@ export default async function DashboardPage() {
   /* RAPIDEZ: as consultas que não dependem uma da outra vão ao banco JUNTAS
      (antes eram ~10 idas em fila, cada uma esperando a anterior). */
   const anoStr = String(hoje.getFullYear());
-  const [fichasBrutas, inativos, equipes, avulsasHoje, idsAdiados, idsLicencaPremio, dispensados, avisos] = await Promise.all([
+  const [fichasBrutas, inativos, equipes, avulsasHoje, idsAdiados, idsLicencaPremio, dispensados, avisos, reducoes] = await Promise.all([
     prisma.efetivo.findMany({
       select: {
         id: true, postoGrad: true, numeroBarra: true, dataPromocao: true, nome: true, nomeGuerra: true, sexo: true, situacao: true,
@@ -85,6 +88,7 @@ export default async function DashboardPage() {
     licencaPremioHoje(hoje),
     prisma.alertaDispensado.findMany({ select:{ chave:true } }),
     prisma.aviso.findMany({ orderBy:{ criadoEm:"desc" } }),
+    lerReducoesJornada(),       // portaria/processo SEI, com validade
   ]);
   const militares = semInativos(fichasBrutas, inativos);
   const idsAvulsaHoje = new Set(avulsasHoje.map((a) => a.idPmma));
@@ -213,7 +217,29 @@ export default async function DashboardPage() {
     })
     .filter((a)=> !setDisp.has(a.chave));
 
-  const alertas=[...alertasJms, ...alertasJmsFerias, ...alertasAvisos];
+  /* ---- Redução de jornada (processo SEI com validade) ----
+     Quem já saiu da unidade não aparece; o registro fica guardado. */
+  const fichaDe = new Map(militares.map((m)=>[m.id, m]));
+  const linhasReducao = reducoes.filter((r)=> fichaDe.has(r.idPmma)).map((r)=>{
+    const m=fichaDe.get(r.idPmma)!;
+    return { ...r, nome:m.nomeGuerra||m.nome||"—", postoGrad:m.postoGrad||"—", situacao:situacaoReducao({ inicio:r.desde, validade:r.validade }, hojeISO), dias: r.validade ? diasParaVencer(r.validade, hojeISO) : null };
+  });
+  const alertasReducao: Alerta[] = linhasReducao
+    .filter((l)=> l.ativa && (l.situacao==="vencida"||l.situacao==="vencendo"))
+    .map((l)=>{
+      const d=l.dias??0, quem=`${l.postoGrad} ${l.nome}`, ate=dataBR(l.validade);
+      return {
+        chave:`reducao:${l.idPmma}:${l.validade}:${marcoAviso(d)}`,
+        tipo:"reducao_jornada" as const,
+        nivel:(d<0?"critico":"atencao") as "critico"|"atencao",
+        texto: d<0
+          ? `Redução de jornada vencida: ${quem} (validade ${ate}). Renove ou encerre no quadro abaixo${l.percentual?"; na escala ele já conta como jornada normal":""}.`
+          : `Redução de jornada a vencer: ${quem} ${d===0?"vence hoje":d===1?"vence amanhã":`vence em ${d} dias`} (${ate}).`,
+      };
+    })
+    .filter((a)=> !setDisp.has(a.chave));
+
+  const alertas=[...alertasJms, ...alertasReducao, ...alertasJmsFerias, ...alertasAvisos];
 
   // ---- aniversariantes do mes ----
   const aniversariantes = militares
@@ -372,6 +398,9 @@ export default async function DashboardPage() {
             ) },
             { id: "jms", nome: "Junta Médica de Saúde", largo: true, conteudo: (
           <JmsTabela linhas={linhasJms} />
+            ) },
+            { id: "reducao", nome: "Redução de jornada", largo: true, conteudo: (
+          <ReducaoJornadaTabela linhas={linhasReducao} />
             ) },
             { id: "ferias", nome: "Efetivo em férias", conteudo: (
           <PainelFerias
