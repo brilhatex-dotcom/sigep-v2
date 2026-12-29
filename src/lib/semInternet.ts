@@ -15,6 +15,18 @@ const SO_CONSULTA = "Esta tela é uma cópia salva no aparelho (só consulta). C
 
 export const temSuporte = () => typeof window !== "undefined" && "serviceWorker" in navigator && "caches" in window;
 
+/* Celular e tablet são de uma pessoa só: neles liga sozinho. Computador, não:
+   os do quartel são de todos, e sem internet o SIGEP abre sem senha. */
+export function ehCelular(): boolean {
+  const n = navigator as Navigator & { userAgentData?: { mobile?: boolean } };
+  return !!n.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(n.userAgent) || (/Macintosh/.test(n.userAgent) && n.maxTouchPoints > 1);
+}
+const CHAVE_NAO = "sigep-sem-internet-nao";   // quem desligou de propósito neste aparelho
+export function recusouOff(usuario: string): boolean { try { return localStorage.getItem(CHAVE_NAO) === usuario; } catch { return false; } }
+export function marcarRecusa(usuario: string | null) {
+  try { if (usuario) localStorage.setItem(CHAVE_NAO, usuario); else localStorage.removeItem(CHAVE_NAO); } catch { /* aparelho sem espaço */ }
+}
+
 export function opcaoOff(): OpcaoOff | null {
   try { return JSON.parse(localStorage.getItem(CHAVE) || "null"); } catch { return null; }
 }
