@@ -39,6 +39,8 @@ const nextConfig = {
     return [
       { source: "/:path*", headers: securityHeaders },
       // vídeo de novidades: baixa uma vez e fica no aparelho (o nome do arquivo muda se o vídeo mudar)
+      // fichas de trânsito: idem (o nome tem a data da conferência)
+      { source: "/dados/:arquivo", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, immutable" }] },
       { source: "/novidades/:arquivo", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, immutable" }] },
     ];
   },

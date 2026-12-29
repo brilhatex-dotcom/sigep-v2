@@ -1,0 +1,259 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle, ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, ExternalLink, Info, Loader2, PenLine, RotateCw, Search, ShieldAlert, X,
+} from "lucide-react";
+import { buscar, CONFERIDO, indexar, reais, type Infracao } from "@/lib/infracoesTransito";
+
+/* =========================================================================
+   INFRAÇÕES DE TRÂNSITO — consulta na rua, pelo celular.
+   Uma caixa de busca grande; tocou na infração, abre a ficha com o que fazer.
+   A ficha fica no endereço (?c=501-00): o botão voltar do celular funciona.
+   ========================================================================= */
+
+const MANUAL = "https://www.gov.br/transportes/pt-br/assuntos/transito/conteudo-Senatran/resolucoes-contran";
+
+// botões da tela inicial: o que mais aparece na rua
+const ATALHOS: [string, string][] = [
+  ["Sem capacete", "sem capacete"], ["Sem habilitação", "sem habilitação"], ["CNH vencida", "carteira vencida"], ["Bafômetro", "bafômetro"],
+  ["Licenciamento atrasado", "licenciamento atrasado"], ["Placa", "placa"], ["Celular", "celular"], ["Cinto", "cinto"],
+  ["Escapamento", "escapamento"], ["Empinar moto", "empinar"], ["Fuga da blitz", "fuga"], ["Som alto", "som alto"],
+  ["Criança", "criança"], ["Insulfilm", "insulfilm"], ["Farol apagado", "farol apagado"], ["Estacionamento", "estacionar"],
+];
+
+const COR: Record<string, string> = {
+  "Gravíssima": "bg-red-500/15 text-red-300", "Grave": "bg-orange-500/15 text-orange-300",
+  "Média": "bg-amber-500/15 text-amber-300", "Leve": "bg-emerald-500/15 text-emerald-300",
+};
+const QUEM: Record<Infracao["q"], [string, string]> = {
+  C: ["Estado ou Município", "A PM autua se tiver convênio com um dos dois."],
+  E: ["Só o Estado (Detran)", "A PM autua se tiver convênio com o Estado."],
+  M: ["Só o Município", "A PM autua se o Município tiver convênio que passe isso para ela."],
+};
+const PARAR: Record<Infracao["k"], string> = {
+  S: "Não. Pode autuar sem parar o veículo", A: "Sim. Só com o veículo parado", V: "Depende. Veja “Como proceder”, abaixo",
+};
+const PASSO = 30;
+
+export default function InfracoesTransito({ arquivo }: { arquivo: string }) {
+  const [lista, setLista] = useState<Infracao[] | null>(null);
+  const [erro, setErro] = useState(false);
+  const [q, setQ] = useState("");
+  const [aberta, setAberta] = useState("");
+  const [mostrar, setMostrar] = useState(PASSO);
+  const topo = useRef<HTMLDivElement>(null);
+
+  const carregar = useCallback(() => {
+    setErro(false);
+    fetch(arquivo).then((r) => { if (!r.ok) throw new Error(); return r.json(); }).then(setLista).catch(() => setErro(true));
+  }, [arquivo]);
+  useEffect(carregar, [carregar]);
+
+  // o endereço manda: abrir, voltar e avançar passam por aqui
+  useEffect(() => {
+    const ler = () => { const p = new URLSearchParams(location.search); setAberta(p.get("c") || ""); setQ((a) => p.get("q") ?? a); };
+    ler();
+    window.addEventListener("popstate", ler);
+    return () => window.removeEventListener("popstate", ler);
+  }, []);
+  const abrir = (c: string) => {
+    window.history.pushState(null, "", `/infracoes?c=${c}`);
+    setAberta(c);
+    topo.current?.scrollIntoView({ block: "start" });
+  };
+  const fechar = () => { window.history.pushState(null, "", "/infracoes"); setAberta(""); };
+
+  const indice = useMemo(() => indexar(lista || []), [lista]);
+  const achadas = useMemo(() => buscar(indice, q), [indice, q]);
+  const porCodigo = useMemo(() => new Map((lista || []).map((f) => [f.c, f])), [lista]);
+  const procurar = (t: string) => { setQ(t); setMostrar(PASSO); };
+  const ficha = porCodigo.get(aberta);
+
+  return (
+    <div ref={topo} className="mx-auto max-w-3xl scroll-mt-24">
+      {ficha ? (
+        <Ficha key={ficha.c} f={ficha} existe={(c) => porCodigo.has(c)} abrir={abrir} voltar={fechar} />
+      ) : (
+        <>
+          <h1 className="text-2xl font-bold text-white">Infrações de Trânsito</h1>
+          <p className="mt-1 text-[15px] text-[#94A3B8]">Escreva o que você viu e toque na infração.</p>
+
+          <div className="relative mt-4">
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-6 w-6 -translate-y-1/2 text-[#D4AF37]" />
+            <input
+              value={q} onChange={(e) => procurar(e.target.value)} type="text" enterKeyHint="search" autoComplete="off" autoCorrect="off"
+              aria-label="Buscar infração" placeholder="capacete, 244 ou 501-00"
+              onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+              className="h-14 w-full rounded-2xl border border-[#D4AF37]/40 bg-[#0F1B2D] pl-14 pr-14 text-lg text-white outline-none placeholder:text-[#64748B] focus:border-[#D4AF37]"
+            />
+            {q && (
+              <button type="button" onClick={() => procurar("")} aria-label="Limpar a busca" className="absolute right-1.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl text-[#94A3B8]">
+                <X className="h-6 w-6" />
+              </button>
+            )}
+          </div>
+
+          {erro ? (
+            <div className="mt-6 rounded-2xl border border-white/10 bg-[#0F1B2D] p-6 text-center">
+              <p className="text-[15px] text-[#CBD5E1]">Não consegui baixar as infrações. Veja a internet e tente de novo.</p>
+              <button type="button" onClick={carregar} className="mt-4 inline-flex h-12 items-center gap-2 rounded-xl bg-[#D4AF37] px-5 font-semibold text-[#0B1220]"><RotateCw className="h-5 w-5" /> Tentar de novo</button>
+            </div>
+          ) : !lista ? (
+            <p className="mt-10 flex items-center justify-center gap-2 text-[#94A3B8]"><Loader2 className="h-5 w-5 animate-spin" /> Abrindo as fichas...</p>
+          ) : !q.trim() ? (
+            <>
+              <h2 className="mt-6 text-sm font-semibold text-[#CBD5E1]">Mais procuradas</h2>
+              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {ATALHOS.map(([rotulo, busca]) => (
+                  <button key={busca} type="button" onClick={() => procurar(busca)} className="min-h-[3.25rem] rounded-xl border border-white/10 bg-[#0F1B2D] px-3 py-2 text-left text-[15px] font-medium text-[#E2E8F0] transition hover:border-[#D4AF37]/50">
+                    {rotulo}
+                  </button>
+                ))}
+              </div>
+              <Fonte total={lista.length} />
+            </>
+          ) : achadas.length === 0 ? (
+            <div className="mt-6 rounded-2xl border border-white/10 bg-[#0F1B2D] p-6 text-center text-[15px] text-[#CBD5E1]">
+              Nada encontrado para “{q.trim()}”. Tente uma palavra só, o artigo ou o código.
+            </div>
+          ) : (
+            <>
+              <p className="mt-4 text-sm text-[#94A3B8]" aria-live="polite">{achadas.length === 1 ? "1 infração" : `${achadas.length} infrações`}</p>
+              <ul aria-label="Infrações encontradas" className="mt-2 space-y-2">
+                {achadas.slice(0, mostrar).map((f) => (
+                  <li key={f.c}>
+                    <button type="button" onClick={() => abrir(f.c)} className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-[#0F1B2D] p-4 text-left transition hover:border-[#D4AF37]/50">
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <span className="text-lg font-bold tabular-nums text-[#D4AF37]">{f.c}</span>
+                          <span className="text-sm text-[#94A3B8]">{f.a}</span>
+                        </span>
+                        <span className="mt-1 block text-[15px] leading-snug text-white">{f.e || f.r}</span>
+                        <span className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                          <span className={`rounded-md px-2 py-0.5 font-medium ${COR[f.g] || "bg-white/10 text-[#CBD5E1]"}`}>{f.g}</span>
+                          {f.v ? <span className="text-[#CBD5E1]">{f.va ? "a partir de " : ""}{reais(f.v)}</span> : null}
+                          {f.x && <span className="rounded-md bg-red-500/15 px-2 py-0.5 font-medium text-red-300">Pode ser crime</span>}
+                        </span>
+                      </span>
+                      <ChevronRight className="h-6 w-6 shrink-0 text-[#64748B]" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {achadas.length > mostrar && (
+                <button type="button" onClick={() => setMostrar((n) => n + PASSO)} className="mt-3 h-12 w-full rounded-xl border border-white/10 font-medium text-[#E2E8F0]">
+                  Mostrar mais ({achadas.length - mostrar})
+                </button>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Ficha({ f, existe, abrir, voltar }: { f: Infracao; existe: (c: string) => boolean; abrir: (c: string) => void; voltar: () => void }) {
+  const [quem, quemTexto] = QUEM[f.q];
+  const lista = (itens: string[]) => <Itens itens={itens} atual={f.c} existe={existe} abrir={abrir} />;
+  return (
+    <article>
+      <button type="button" onClick={voltar} className="-ml-2 inline-flex h-12 items-center gap-2 rounded-xl px-2 text-[15px] font-medium text-[#D4AF37]">
+        <ArrowLeft className="h-5 w-5" /> Voltar para a busca
+      </button>
+
+      <div className="rounded-2xl border border-white/10 bg-[#0F1B2D] p-4 sm:p-6">
+        <p className="text-sm text-[#94A3B8]">Código para o auto (AIT)</p>
+        <p className="text-4xl font-bold tabular-nums text-[#D4AF37]">{f.c}</p>
+        <h1 className="mt-2 text-lg font-semibold leading-snug text-white">{f.e || f.r}</h1>
+        <p className="mt-2 text-[15px] leading-relaxed text-[#CBD5E1]"><b className="font-semibold text-white">{f.a} do CTB:</b> {f.t}</p>
+        {f.e && <p className="mt-2 text-sm leading-relaxed text-[#94A3B8]">Resumo oficial: {f.r}</p>}
+
+        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-white/10 pt-4 text-[15px]">
+          <Dado r="Gravidade"><span className={`rounded-md px-2 py-0.5 font-semibold ${COR[f.g] || "bg-white/10 text-[#CBD5E1]"}`}>{f.g}</span></Dado>
+          <Dado r="Pontos na CNH">{f.n || "Não soma pontos"}</Dado>
+          {f.v ? <Dado r="Valor da multa">{f.va ? `${reais(f.v)} mais o acréscimo pelo excesso de peso` : reais(f.v)}</Dado> : null}
+          <Dado r="Quem é autuado">{f.i}</Dado>
+          <Dado r="Penalidade" largo>{f.p}</Dado>
+          <Dado r="Medida administrativa" largo>{f.m || "Não tem"}</Dado>
+          <Dado r="Precisa parar o veículo?" largo>{PARAR[f.k]}</Dado>
+          <Dado r="Quem pode autuar" largo>{quem}<span className="mt-0.5 block text-sm font-normal text-[#94A3B8]">{quemTexto} Em rodovia, vale o órgão da rodovia.</span></Dado>
+        </dl>
+      </div>
+
+      {f.x && (
+        <div className="mt-3 flex gap-3 rounded-2xl border border-red-500/40 bg-red-500/10 p-4">
+          <ShieldAlert className="h-6 w-6 shrink-0 text-red-300" />
+          <p className="text-[15px] leading-relaxed text-[#E2E8F0]"><b className="text-red-300">Pode ser crime também.</b> {f.x}. Além do auto, veja se é caso de levar à delegacia.</p>
+        </div>
+      )}
+      {f.o && (
+        <div className="mt-3 flex gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
+          <AlertTriangle className="h-6 w-6 shrink-0 text-amber-300" />
+          <p className="text-[15px] leading-relaxed text-[#E2E8F0]">{f.o}</p>
+        </div>
+      )}
+
+      <Secao titulo="Quando autuar" cor="text-emerald-300" icone={<Check className="h-5 w-5" />}>{lista(f.au)}</Secao>
+      {f.na.length > 0 && <Secao titulo="Quando NÃO autuar" cor="text-red-300" icone={<X className="h-5 w-5" />}>{lista(f.na)}</Secao>}
+      {f.ob.length > 0 && <Secao titulo="Exemplos para o campo Observações" cor="text-[#D4AF37]" icone={<PenLine className="h-5 w-5" />}>{lista(f.ob)}</Secao>}
+      {f.de.length > 0 && <Secao titulo="Como proceder" cor="text-sky-300" icone={<BookOpen className="h-5 w-5" />} fechada={f.k !== "V"}>{lista(f.de)}</Secao>}
+      {f.in.length > 0 && <Secao titulo="Mais informações" cor="text-sky-300" icone={<Info className="h-5 w-5" />} fechada>{lista(f.in)}</Secao>}
+
+      <p className="mt-4 text-sm leading-relaxed text-[#94A3B8]">
+        Ficha oficial do Contran{f.f ? `, texto da ${f.f}` : " (Manual de Fiscalização de 2022)"}. Conferida em {CONFERIDO}.
+        {f.d ? " O manual traz desenhos desta infração." : ""}{f.z ? ` Substituiu o código ${f.z.join(" e ")}.` : ""} <LinkManual />
+      </p>
+    </article>
+  );
+}
+
+function Dado({ r, largo, children }: { r: string; largo?: boolean; children: React.ReactNode }) {
+  return <div className={largo ? "col-span-2" : ""}><dt className="text-sm text-[#94A3B8]">{r}</dt><dd className="mt-1 font-medium leading-snug text-white">{children}</dd></div>;
+}
+
+function Secao({ titulo, cor, icone, fechada, children }: { titulo: string; cor: string; icone: React.ReactNode; fechada?: boolean; children: React.ReactNode }) {
+  return (
+    <details open={!fechada} className="group mt-3 rounded-2xl border border-white/10 bg-[#0F1B2D]">
+      <summary className={`flex min-h-[3.25rem] cursor-pointer list-none items-center gap-2.5 px-4 text-base font-semibold [&::-webkit-details-marker]:hidden ${cor}`}>
+        {icone}<span className="flex-1">{titulo}</span><ChevronDown className="h-5 w-5 text-[#94A3B8] transition group-open:rotate-180" />
+      </summary>
+      <div className="px-4 pb-4">{children}</div>
+    </details>
+  );
+}
+
+/* "1. texto", "1.1. texto", "a) texto": o número fica na margem; o código de
+   outra infração vira link para a ficha dela. */
+function Itens({ itens, atual, existe, abrir }: { itens: string[]; atual: string; existe: (c: string) => boolean; abrir: (c: string) => void }) {
+  return (
+    <ul className="space-y-3 text-[15px] leading-relaxed text-[#E2E8F0]">
+      {itens.map((t, i) => {
+        const m = t.match(/^(\d{1,2}(?:\.\d{1,2})*\.?|[a-z]\)|[-–•])\s+([\s\S]*)$/);
+        const sub = !!m && !/^\d{1,2}\.?$/.test(m[1]);
+        return (
+          <li key={i} className={`flex gap-2.5 ${sub ? "ml-6" : ""}`}>
+            {m && <span className="shrink-0 font-semibold tabular-nums text-[#94A3B8]">{m[1]}</span>}
+            <span className="min-w-0 break-words">
+              {(m ? m[2] : t).split(/(\b[5-7]\d\d-\d\d\b)/).map((p, j) => j % 2 && p !== atual && existe(p)
+                ? <button key={j} type="button" onClick={() => abrir(p)} className="inline-flex items-center rounded-md bg-[#D4AF37]/15 px-2 py-0.5 font-semibold tabular-nums text-[#D4AF37]">{p}</button>
+                : <span key={j}>{p}</span>)}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const LinkManual = () => <a href={MANUAL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-[#D4AF37] underline underline-offset-2">Ver no site do governo <ExternalLink className="h-3.5 w-3.5" /></a>;
+
+function Fonte({ total }: { total: number }) {
+  return (
+    <p className="mt-6 text-sm leading-relaxed text-[#94A3B8]">
+      {total} fichas oficiais do Contran, conferidas com o CTB em {CONFERIDO}. Serve para consulta: na dúvida, vale o texto oficial.
+      Infrações de pedestre e de ciclista (arts. 254 e 255) não têm ficha no manual. <LinkManual />
+    </p>
+  );
+}

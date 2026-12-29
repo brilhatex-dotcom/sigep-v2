@@ -124,7 +124,7 @@ self.addEventListener('notificationclick', (event) => {
    Fora de proposito: Disciplinar, Chat, Auditoria, Historico, Dashboard e
    Cadastro (CPF, saude). CPF, RG e telefone saem dos dados antes de guardar.
    ========================================================================= */
-const TELAS = ['/minha-escala', '/meu-mapa', '/minhas-ferias', '/permutas', '/escalas', '/escalas/mapa', '/ferias', '/licenca-premio', '/hierarquia', '/lotacao', '/organograma'];
+const TELAS = ['/minha-escala', '/meu-mapa', '/minhas-ferias', '/permutas', '/escalas', '/escalas/mapa', '/ferias', '/licenca-premio', '/hierarquia', '/lotacao', '/organograma', '/infracoes'];
 const DADOS = ['/api/eu', '/api/publicacoes', '/api/escala-chefe', '/api/escala-brasoes', '/api/escala-dias', '/api/escala-config', '/api/assinatura-sigep', '/api/escala/afastamentos-plano',
   '/api/escala/proximas-ausencias', '/api/escala/reducao-judicial', '/api/ferias/avulsas', '/api/ferias/meu-memorando', '/api/permutas/pedidos', '/api/permutas/formulario', '/api/joe', '/api/efetivo'];
 const TIRAR = new Set(['cpf', 'rg', 'telefone', 'fone', 'email', 'endereco', 'motivo', 'jmsmotivo', 'processo', 'portaria', 'anteriores']);
@@ -262,7 +262,7 @@ self.addEventListener('fetch', (event) => {
   // opcao desligada e com rede: o navegador segue sozinho, como sempre foi
   if (cfg === null && self.navigator.onLine !== false) return;
   if (r.mode === 'navigate') { if (!u.pathname.startsWith('/api/')) event.respondWith(abrirTela(event, u)); return; }
-  if (u.pathname.startsWith('/_next/static/')) { event.respondWith(buscarApp(event, true)); return; }
+  if (u.pathname.startsWith('/_next/static/') || u.pathname.startsWith('/dados/')) { event.respondWith(buscarApp(event, true)); return; }
   if (r.destination === 'image' && !u.pathname.startsWith('/api/')) { event.respondWith(buscarApp(event, false)); return; }
   if (DADOS.includes(u.pathname) || /^\/api\/efetivo\/[^/]+\/promocao$/.test(u.pathname)) event.respondWith(buscarDado(event, u));
 });
@@ -274,6 +274,9 @@ const enderecosApp = (t) => Array.from(new Set((t.match(ACHAR_APP) || []).map((x
 // brasoes da folha e os logos que a tela traz (/_next/image)
 const BRASOES = ['/brasoes/pmma-190.jpg', '/brasao-estado-ma.png', '/brasoes/brasao-18bpm.png'];
 const enderecosLogo = (t) => Array.from(new Set((t.match(/\/_next\/image\?url=[^"'\s\\]+/g) || []).map((x) => x.replace(/&amp;/g, '&'))));
+
+// consulta publica que a tela le de um arquivo (fichas de transito): o nome tem a data, igual ao programa
+const enderecosFichas = (t) => Array.from(new Set(t.match(/\/dados\/[\w-]+\.json/g) || []));
 
 async function baixarApp(lista, usados) {
   const c = await caches.open(C_APP);
@@ -294,7 +297,7 @@ async function baixarApp(lista, usados) {
 async function preparar(aoAndar) {
   const c = await lerCfg();
   if (!c) return { ok: false };
-  const telas = [...(c.id ? ['/efetivo/' + encodeURIComponent(c.id)] : []), '/minha-escala', '/minhas-ferias', '/permutas',
+  const telas = [...(c.id ? ['/efetivo/' + encodeURIComponent(c.id)] : []), '/minha-escala', '/minhas-ferias', '/permutas', '/infracoes',
     ...(c.admin ? ['/escalas', '/escalas/mapa', '/ferias', '/licenca-premio', '/hierarquia', '/lotacao', '/organograma'] : ['/meu-mapa'])];
   const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date());
   const dados = ['/api/eu', '/api/publicacoes', '/api/escala-chefe', '/api/ferias/meu-memorando', '/api/permutas/pedidos', '/api/efetivo',
@@ -311,7 +314,7 @@ async function preparar(aoAndar) {
   for (const t of telas) {
     try {
       const html = await guardarTela(t, await fetch(t, { credentials: 'same-origin', headers: { accept: 'text/html' } }));
-      if (html) { salvas++; await baixarApp([...enderecosApp(html), ...enderecosLogo(html)], usados); }
+      if (html) { salvas++; await baixarApp([...enderecosApp(html), ...enderecosLogo(html), ...enderecosFichas(html)], usados); }
     } catch (e) { /* tenta na proxima */ }
     andar();
   }
@@ -345,7 +348,7 @@ async function limparVelhos(usados) {
   const a = await caches.open(C_APP);
   for (const k of await a.keys()) {
     const p = new URL(k.url).pathname;
-    if (!p.startsWith('/_next/static/') || usados.has(p)) continue;
+    if (!(p.startsWith('/_next/static/') || p.startsWith('/dados/')) || usados.has(p)) continue;
     const r = await a.match(k);
     if (r && Date.now() - Date.parse(r.headers.get('date') || 0) > 2 * VALE_MS) await a.delete(k);
   }
