@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Save, Send } from "lucide-react";
+import { ArrowRight, Save, Send } from "lucide-react";
 import {
   usaQuadrinhoOutros, ehModeloAquisicao, ehModeloTransferencia, registroDeOrigem,
   ehModeloMovimentacao, infoMovimentacao,
 } from "@/lib/requerimentos";
+import { ehTerco } from "@/lib/tercoFerias";
 import { obrigatoriosDoModelo } from "@/lib/requerimentoArma";
 import {
   GradeCampos, BuscaAlienante, EtiquetaParte, CAMPOS_TRANSF_ALIENANTE, camposArmaTransferencia, type Campo,
@@ -190,6 +191,18 @@ export default function RequerimentoForm({
 
   return (
     <div className="space-y-5">
+      {ehTerco(modalidade) && (
+        <section className="ui-card border-l-4 border-[#D4AF37] p-5">
+          <p className="text-lg font-bold text-white">Primeiro, confira os seus dados</p>
+          <p className="mt-1 text-[15px] leading-snug text-[#E8EEF6]">
+            Está tudo preenchido com a sua ficha. Leia, corrija o que estiver errado e toque no botão amarelo no fim da página.
+            Depois o SIGEP mostra, passo a passo, como assinar e mandar os documentos.
+          </p>
+          <p className="mt-2 text-[15px] leading-snug text-[#94A3B8]">
+            Você vai precisar de: <b>senha do gov.br</b>, <b>contracheque atual</b> e <b>ficha financeira completa</b>.
+          </p>
+        </section>
+      )}
       {/* dados pessoais */}
       <section className="ui-card p-6">
         <h2 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-white">
@@ -385,6 +398,13 @@ export default function RequerimentoForm({
       )}
 
       <div className="flex flex-wrap items-center gap-3">
+        {ehTerco(modalidade) ? (
+          // o 1/3 de férias só vai para a P/1 no fim, com os documentos juntos
+          <button onClick={() => enviar("rascunho")} disabled={salvando}
+            className="inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-5 py-3 text-base font-bold text-[#1a1205] transition hover:brightness-110 disabled:opacity-60">
+            {salvando ? "Salvando..." : <>Meus dados estão certos. Continuar <ArrowRight className="h-5 w-5" /></>}
+          </button>
+        ) : (<>
         <button onClick={() => enviar("enviar")} disabled={salvando}
           className="inline-flex items-center gap-2 rounded-lg bg-[#D4AF37] px-5 py-2.5 text-sm font-semibold text-[#1a1205] transition hover:brightness-110 disabled:opacity-60">
           <Send className="h-4 w-4" /> {salvando ? "Enviando..." : "Enviar ao P/1"}
@@ -393,6 +413,7 @@ export default function RequerimentoForm({
           className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-5 py-2.5 text-sm text-[#94A3B8] transition hover:bg-white/5 hover:text-white disabled:opacity-60">
           <Save className="h-4 w-4" /> Salvar rascunho
         </button>
+        </>)}
       </div>
     </div>
   );

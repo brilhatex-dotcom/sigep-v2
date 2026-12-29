@@ -1,3 +1,4 @@
+import { limparTercoVencidos } from "@/lib/tercoFeriasDb";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -70,6 +71,7 @@ export async function GET(req: Request) {
     sinalDeMudanca().catch(() => ""),
     // prazos do Disciplinar no celular: uma conferência por dia, nunca lança erro
     comNotif ? avisarPrazosNoCelular() : null,
+    comNotif ? limparTercoVencidos() : null,
   ]);
 
   /* escala: null significa "não consegui/não se aplica" — nunca assinatura

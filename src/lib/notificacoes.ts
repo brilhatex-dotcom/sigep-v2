@@ -1,3 +1,4 @@
+import { tercoParaOSino } from "@/lib/tercoFeriasDb";
 import { prisma } from "@/lib/prisma";
 import { permutasParaOSino } from "@/lib/permutaPedidos";
 import { lerEncargos, podeComoEncargo, podeVerP1 } from "@/lib/encargos";
@@ -122,6 +123,15 @@ export async function notificacoesFormulario(quem: Quem): Promise<Notificacao[]>
     for (const d of await decisoesParaOSino(meuId)) nots.push({ id: d.id, texto: d.texto, em: d.em, href: "/meu-mapa" });
     return nots.sort((a, b) => (b.em || "").localeCompare(a.em || ""));
   } catch { return []; }
+}
+
+/* 1/3 de férias: para a P/1, documentos esperando conferência; para o
+   policial, a resposta (o devolvido fica até ele mandar de novo). */
+export async function notificacoesTerco(quem: Quem): Promise<(Notificacao & { paraP1: boolean; estado: string })[]> {
+  const meuId = String(quem.refEfetivo || "");
+  try {
+    return await tercoParaOSino(meuId, await podeVerP1(meuId || null, ehAdmin(quem.perfil)));
+  } catch (e) { console.error("[terco] sino", e); return []; }
 }
 
 /* Alertas de segurança (só admin): contas BLOQUEADAS nas últimas 24h. */
@@ -399,7 +409,7 @@ export async function notificacoesPromocao(quem: Quem): Promise<Notificacao[]> {
    chat, permutas — com a premiação
    pecuniária logo depois dos memorandos, que é o assunto mais próximo. */
 export async function todasNotificacoes(quem: Quem): Promise<Notificacao[]> {
-  const [seg, dis, fer, pec, pro, cha, per, form] = await Promise.all([
+  const [seg, dis, fer, pec, pro, cha, per, form, ter] = await Promise.all([
     alertasSeguranca(quem),
     prazosParaOSino(String(quem.refEfetivo || ""), String(quem.perfil || "")).catch(() => [] as Notificacao[]),
     notificacoesFerias(quem),
@@ -408,8 +418,9 @@ export async function todasNotificacoes(quem: Quem): Promise<Notificacao[]> {
     notificacoesChat(quem),
     notificacoesPermutas(quem),
     notificacoesFormulario(quem),
+    notificacoesTerco(quem),
   ]);
-  return [...seg, ...dis, ...fer, ...pec, ...pro, ...cha, ...per, ...form];
+  return [...seg, ...dis, ...ter, ...fer, ...pec, ...pro, ...cha, ...per, ...form];
 }
 
 /* =========================================================================
@@ -517,11 +528,12 @@ export type PendenciasAoEntrar = {
 };
 
 export async function pendenciasAoEntrar(quem: Quem): Promise<PendenciasAoEntrar> {
-  const [pecunia, permutas, promocao, ferias, limite, certidoes] = await Promise.all([
+  const [pecunia, permutas, promocao, ferias, terco, limite, certidoes] = await Promise.all([
     pendenciasPecunia(quem),
     notificacoesPermutas(quem),
     notificacoesPromocao(quem),
     notificacoesFerias(quem),
+    notificacoesTerco(quem),
     // a mensagem da promoção no login só com a chave ligada (lib/avisoPromocao)
     AVISO_PROMOCAO_LIGADO ? parabensLimite(quem) : Promise.resolve(null),
     avisoCertidoes(quem),
@@ -535,7 +547,10 @@ export async function pendenciasAoEntrar(quem: Quem): Promise<PendenciasAoEntrar
     : null;
 
   const de = (a: Notificacao["acao"]) => permutas.filter((n) => n.acao === a);
+  const devolvidos = terco.filter((n) => n.estado === "devolvido"), conferir = terco.filter((n) => n.paraP1);
   const outras = [
+    cartao("terco-devolvido", "ferias", devolvidos,
+      () => "Corrija um documento do seu 1/3 de férias", "Ver o que corrigir", devolvidos[0]?.href || "/requerimentos"),
     // primeiro o que é do próprio policial...
     cartao("permuta-assinar", "permuta", de("assinar"),
       (n) => n === 1 ? "Um colega pediu permuta com você" : `${n} colegas pediram permuta com você`,
@@ -552,6 +567,9 @@ export async function pendenciasAoEntrar(quem: Quem): Promise<PendenciasAoEntrar
       "Dar o visto", "/permutas"),
     cartao("promocao-conferir", "promocao", promocao,
       () => "Certidões de promoção para conferir", "Conferir as certidões", "/promocoes"),
+    cartao("terco-conferir", "ferias", conferir,
+      (n) => n === 1 ? "1 pedido de 1/3 de férias para conferir" : `${n} pedidos de 1/3 de férias para conferir`,
+      "Conferir os documentos", conferir.length === 1 ? conferir[0].href || "/requerimentos" : "/requerimentos"),
     cartao("ferias-secao", "ferias", ferias.filter((n) => n.id.startsWith("memo:")),
       (n) => n === 1 ? "1 memorando aguardando a assinatura da seção" : `${n} memorandos aguardando a assinatura da seção`,
       "Assinar os memorandos", "/ferias"),

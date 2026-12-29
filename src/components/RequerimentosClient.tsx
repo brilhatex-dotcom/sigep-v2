@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   FileText, Plus, Clock, CheckCircle2, XCircle, FileEdit, X, Search, ArrowDownUp,
-  Settings, Trash2, Loader2, Check, Users, ChevronDown, PenLine, ShieldCheck,
+  Settings, Trash2, Loader2, Check, Users, ChevronDown, PenLine, ShieldCheck, Palmtree, ArrowRight,
 } from "lucide-react";
 import {
   MODALIDADES_COMUM,
@@ -13,6 +13,7 @@ import {
   MODALIDADE_MOVIMENTACAO,
   modeloDaModalidade,
 } from "@/lib/requerimentos";
+import { MODALIDADE_TERCO } from "@/lib/tercoFerias";
 import { avisar, confirmar } from "@/components/Avisos";
 
 type ModalidadeCustom = { id: string; nome: string; amparo: string };
@@ -38,6 +39,7 @@ type Item = {
   sub?: string;           // 2ª linha (número e quem montou), visível a todos
   pecunia?: boolean;      // muda o caminho do excluir
   podeExcluir?: boolean;  // quem montou, ou o P/1 (decidido no servidor)
+  etapa?: string;         // 1/3 de férias: onde estão os documentos (troca o selo)
 };
 
 function selo(status: string) {
@@ -50,6 +52,12 @@ function selo(status: string) {
        ela é assinada, e "deferido/indeferido" é decisão da SSP, que o sistema
        não acompanha. Dizer "Deferido" só porque todos assinaram seria afirmar
        o que ninguém afirmou. */
+    // 1/3 de férias: o selo diz onde estão os documentos
+    terco_montando: { txt: "Falta enviar", cls: "bg-amber-500/25 text-amber-200", Icone: PenLine },
+    terco_enviado: { txt: "Com a P/1", cls: "bg-sky-500/15 text-sky-300", Icone: Clock },
+    terco_devolvido: { txt: "Corrigir", cls: "bg-red-500/15 text-red-300", Icone: XCircle },
+    terco_aceito: { txt: "Conferido", cls: "bg-emerald-500/15 text-emerald-300", Icone: CheckCircle2 },
+    terco_no_sei: { txt: "No SEI", cls: "bg-emerald-500/15 text-emerald-300", Icone: ShieldCheck },
     pecunia_assinando: { txt: "Assinaturas", cls: "bg-amber-500/15 text-amber-300", Icone: PenLine },
     pecunia_falta_voce: { txt: "Falta você", cls: "bg-amber-500/25 text-amber-200", Icone: PenLine },
     pecunia_pronto: { txt: "Assinado", cls: "bg-emerald-500/15 text-emerald-300", Icone: ShieldCheck },
@@ -97,10 +105,12 @@ export default function RequerimentosClient({
   itens,
   ehAdmin,
   temFicha,
+  meuTerco,
 }: {
   itens: Item[];
   ehAdmin: boolean;
   temFicha: boolean;
+  meuTerco?: { id: string; etapa: string } | null; // pedido meu ainda andando
 }) {
   const router = useRouter();
   const [escolhendo, setEscolhendo] = useState(false);
@@ -328,6 +338,28 @@ export default function RequerimentosClient({
         </div>
       </div>
 
+      {/* O pedido que todo mundo faz uma vez por ano, a um toque: sem procurar
+          a modalidade na lista. Com um pedido andando, leva de volta a ele. */}
+      {temFicha && (
+        <button type="button"
+          onClick={() => router.push(meuTerco ? `/requerimentos/${meuTerco.id}` : `/requerimentos/novo?${new URLSearchParams({ modalidade: MODALIDADE_TERCO, modelo: "comum" })}`)}
+          className="ui-card mb-5 flex w-full items-center gap-4 border-l-4 border-[#D4AF37] p-4 text-left transition hover:brightness-110">
+          <Palmtree className="h-9 w-9 shrink-0 text-[#D4AF37]" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-lg font-bold text-white">
+              {!meuTerco ? "Pedir 1/3 de férias" : meuTerco.etapa === "terco_devolvido" ? "Corrigir meu 1/3 de férias"
+                : meuTerco.etapa === "terco_montando" ? "Continuar meu 1/3 de férias" : "Acompanhar meu 1/3 de férias"}
+            </span>
+            <span className="block text-sm text-[#94A3B8]">
+              {!meuTerco ? "O SIGEP mostra o que fazer, passo a passo, e você manda os documentos por aqui."
+                : meuTerco.etapa === "terco_devolvido" ? "A P/1 devolveu um documento. Toque para ver o que corrigir."
+                : meuTerco.etapa === "terco_montando" ? "Você ainda não enviou para a P/1. Toque para continuar." : "Seus documentos já estão com a P/1."}
+            </span>
+          </span>
+          <ArrowRight className="h-6 w-6 shrink-0 text-[#D4AF37]" />
+        </button>
+      )}
+
       {!temFicha && ehAdmin && (
         <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
           Seu usuário não está vinculado a uma ficha de efetivo, então não dá para criar
@@ -437,7 +469,7 @@ export default function RequerimentosClient({
                 {aberto && (
                   <ul className="divide-y divide-white/5 border-t border-white/5">
                     {g.itens.map((r) => {
-                      const s = selo(r.status);
+                      const s = selo(r.etapa || r.status);
                       return (
                         <li key={r.id} className="flex items-center gap-2 pr-3 transition hover:bg-white/5">
                           <button

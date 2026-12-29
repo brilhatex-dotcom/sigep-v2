@@ -3,6 +3,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { removerDoR2 } from "@/lib/r2";
+import { ehTerco } from "@/lib/tercoFerias";
+import { apagarEnvio, requerimentoEditado } from "@/lib/tercoFeriasDb";
 import { registrar } from "@/lib/auditoria";
 import { jsonArma, obrigatoriosDoModelo, temCamposJson } from "@/lib/requerimentoArma";
 
@@ -115,6 +117,8 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
 
   try {
     await prisma.requerimento.update({ where: { id }, data: dadosUpdate });
+    // 1/3 de férias: o que já foi assinado era o texto antigo
+    if (ehTerco(r!.modalidade)) await requerimentoEditado(id).catch((e) => console.error("[terco] editar", e));
     try {
       await registrar({
         acao: "editar_requerimento",
@@ -142,6 +146,9 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
     // tira o .docx do R2 junto — apagar so a linha deixaria o arquivo orfao
     if (r!.docxKey) { try { await removerDoR2(r!.docxKey); } catch {} }
     if (r!.pdfKey) { try { await removerDoR2(r!.pdfKey); } catch {} }
+
+    // os documentos do 1/3 de férias saem junto (antes: se falhar, nada fica solto)
+    if (ehTerco(r!.modalidade)) await apagarEnvio(id);
 
     await prisma.requerimento.delete({ where: { id } });
 
