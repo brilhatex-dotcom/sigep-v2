@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#08111F">
+<title>SIGEP sem internet</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#08111F;color:#fff;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:28px 16px calc(28px + env(safe-area-inset-bottom))}
+main{max-width:520px;margin:0 auto}h1{font-size:22px;margin:0 0 4px}p{color:#94A3B8;margin:0 0 18px}
+a{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px 16px;margin-bottom:8px;border:1px solid #24344d;border-radius:12px;background:#0F1B2D;color:#fff;text-decoration:none;font-weight:600}
+a small{color:#94A3B8;font-weight:400;text-align:right}button{width:100%;margin-top:14px;padding:13px;border:0;border-radius:12px;background:#D4AF37;color:#1a1205;font:600 16px system-ui,sans-serif}
+</style>
+</head>
+<body><main>
+<h1>Você está sem internet</h1><p id="t">Procurando o que está salvo neste aparelho…</p><div id="l"></div>
+<button onclick="location.reload()">Tentar de novo</button>
+</main>
+<script>
+(async function () {
+  var NOMES = { '/minha-escala': 'Escala de Serviço', '/meu-mapa': 'Meu Mapa de Escala', '/minhas-ferias': 'Minhas Férias', '/permutas': 'Permutas', '/escalas': 'Escalas de Serviço', '/escalas/mapa': 'Mapa de Escala', '/ferias': 'Plano de Férias', '/licenca-premio': 'Licença-Prêmio', '/hierarquia': 'Hierarquia', '/lotacao': 'Efetivo por Lotação', '/organograma': 'Organograma' };
+  var t = document.getElementById('t'), l = document.getElementById('l'), n = 0;
+  try {
+    // só lê se já existir: caches.open criaria um guardado vazio
+    if (await caches.has('sigep-off-dados')) {
+      var c = await caches.open('sigep-off-dados'), ks = await c.keys(), achou = [];
+      for (var i = 0; i < ks.length; i++) {
+        var p = new URL(ks[i].url).pathname, nome = NOMES[p] || (p.indexOf('/efetivo/') === 0 ? 'Minha ficha' : '');
+        if (!nome) continue;
+        var em = (await c.match(ks[i])).headers.get('x-sigep-salvo');
+        if (Date.now() - Date.parse(em) > 6048e5) continue;
+        achou.push({ p: p, nome: nome, em: em });
+      }
+      achou.sort(function (a, b) { return a.nome.localeCompare(b.nome); });
+      achou.forEach(function (x) {
+        var a = document.createElement('a'), s = document.createElement('small'); a.href = x.p; a.textContent = x.nome;
+        s.textContent = 'salvo em ' + new Date(x.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        a.appendChild(s); l.appendChild(a); n++;
+      });
+    }
+  } catch (e) {}
+  t.textContent = n ? 'Dá para consultar o que está salvo neste aparelho:' : 'Não há nada salvo neste aparelho. Quando tiver internet, abra o menu do SIGEP e toque em "Usar sem internet".';
+})();
+// sinal piscando não recarrega: espera firmar, e desiste se a pessoa já está indo para outra tela
+var espera, saindo = false;
+document.addEventListener('click', function (e) { if (e.target.closest('a')) saindo = true; });
+['pagehide', 'beforeunload'].forEach(function (n) { window.addEventListener(n, function () { saindo = true; clearTimeout(espera); }); });
+window.addEventListener('pageshow', function () { saindo = false; });
+window.addEventListener('online', function () { clearTimeout(espera); espera = setTimeout(function () { if (!saindo && navigator.onLine) location.reload(); }, 1500); });
+window.addEventListener('offline', function () { clearTimeout(espera); });
+</script></body></html>

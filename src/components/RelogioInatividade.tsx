@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { signOut, getSession } from "next-auth/react";
 import { Clock, LockKeyhole, ShieldAlert } from "lucide-react";
 import { MINUTOS_INATIVIDADE } from "@/lib/sessao";
+import { apagarCopias, opcaoOff } from "@/lib/semInternet";
 
 /* Relógio de INATIVIDADE visível. Conta o tempo parado; qualquer atividade
    (mouse, teclado, toque, rolagem) zera a contagem. No último minuto aparece
@@ -51,6 +52,9 @@ export default function RelogioInatividade({ minutos }: { minutos?: number }) {
     eventos.forEach((e) => window.addEventListener(e, onAtividade, { passive: true }));
 
     const id = setInterval(() => {
+      /* Sem internet, no aparelho que ligou o uso sem internet, o relógio
+         espera: desconectar não daria em nada e fecharia a consulta. */
+      if (!navigator.onLine && opcaoOff()) fim.current = Math.max(fim.current, Date.now() + (AVISO_EM + 60) * 1000);
       const s = Math.max(0, Math.round((fim.current - Date.now()) / 1000));
       setResta(s);
       if (s <= AVISO_EM && s > 0 && !avisandoRef.current) setAvisando(true);
@@ -107,7 +111,7 @@ export default function RelogioInatividade({ minutos }: { minutos?: number }) {
                 Continuar conectado
               </button>
               <button
-                onClick={() => { saiu.current = true; signOut({ callbackUrl: "/login" }); }}
+                onClick={async () => { saiu.current = true; await apagarCopias(); signOut({ callbackUrl: "/login" }); }}
                 className="rounded-lg border border-white/15 px-3 py-2 text-sm text-[#cdd9ea] hover:bg-white/5"
               >
                 Sair agora
