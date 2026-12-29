@@ -145,8 +145,6 @@ const NAV: Secao[] = [
       { rotulo: "Verificar Documento", href: "/verificar", Icone: ShieldCheck, disponivel: true },
       // BGs, portarias e editais: todos consultam, o P/1 põe (o restrito, só ele vê)
       { rotulo: "Documentos Oficiais", href: "/documentos", Icone: Library, disponivel: true },
-      // fichas do Contran: consulta de toda a tropa, funciona sem internet
-      { rotulo: "Infrações de Trânsito", href: "/infracoes", Icone: TrafficCone, disponivel: true },
       { rotulo: "Escala de Serviço", href: "/minha-escala", Icone: CalendarDays, disponivel: true, policialOnly: true },
       { rotulo: "Meu Mapa de Escala", href: "/meu-mapa", Icone: MapPinned, disponivel: true, policialOnly: true },
       { rotulo: "Minhas Férias", href: "/minhas-ferias", Icone: Sun, disponivel: true, policialOnly: true },
@@ -157,6 +155,15 @@ const NAV: Secao[] = [
       { rotulo: "Escalas das Unidades", href: "/escalas/unidades", Icone: Building2, disponivel: true, adminOnly: true },
       { rotulo: "Escala da Unidade (RP)", href: "/escalas/servico/rp", Icone: Radio, disponivel: true, soLugar: true },
       { rotulo: "Livro do Graduado", href: "/livro-graduado", Icone: NotebookPen, disponivel: true, soLivro: true },
+    ],
+  },
+  {
+    // ferramentas de apoio para quem está na rua: toda a tropa vê
+    titulo: "Serviço Externo",
+    cor: "#FB923C",
+    itens: [
+      // fichas do Contran: consulta de toda a tropa, funciona sem internet
+      { rotulo: "Infrações de Trânsito", href: "/infracoes", Icone: TrafficCone, disponivel: true },
     ],
   },
   {
