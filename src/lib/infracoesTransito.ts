@@ -13,6 +13,11 @@
    e troque ARQUIVO e CONFERIDO: o nome diferente faz o celular baixar de novo.
    ========================================================================= */
 
+/* DESLIGADO a pedido, até segunda ordem: sem a seção "Serviço Externo" no menu e
+   sem a página. Para religar: true aqui, '/infracoes' de volta em public/sw.js
+   (TELAS e telas) e o nome da aba no texto de UsoSemInternet.tsx. */
+export const SERVICO_EXTERNO_LIGADO: boolean = false;
+
 export const ARQUIVO = "/dados/infracoes-20261229b.json";
 export const CONFERIDO = "29/12/2026";
 

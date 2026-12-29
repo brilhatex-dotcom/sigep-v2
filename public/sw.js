@@ -124,7 +124,7 @@ self.addEventListener('notificationclick', (event) => {
    Fora de proposito: Disciplinar, Chat, Auditoria, Historico, Dashboard e
    Cadastro (CPF, saude). CPF, RG e telefone saem dos dados antes de guardar.
    ========================================================================= */
-const TELAS = ['/minha-escala', '/meu-mapa', '/minhas-ferias', '/permutas', '/escalas', '/escalas/mapa', '/ferias', '/licenca-premio', '/hierarquia', '/lotacao', '/organograma', '/infracoes'];
+const TELAS = ['/minha-escala', '/meu-mapa', '/minhas-ferias', '/permutas', '/escalas', '/escalas/mapa', '/ferias', '/licenca-premio', '/hierarquia', '/lotacao', '/organograma'];
 const DADOS = ['/api/eu', '/api/publicacoes', '/api/escala-chefe', '/api/escala-brasoes', '/api/escala-dias', '/api/escala-config', '/api/assinatura-sigep', '/api/escala/afastamentos-plano',
   '/api/escala/proximas-ausencias', '/api/escala/reducao-judicial', '/api/ferias/avulsas', '/api/ferias/meu-memorando', '/api/permutas/pedidos', '/api/permutas/formulario', '/api/joe', '/api/efetivo'];
 const TIRAR = new Set(['cpf', 'rg', 'telefone', 'fone', 'email', 'endereco', 'motivo', 'jmsmotivo', 'processo', 'portaria', 'anteriores']);
@@ -297,7 +297,7 @@ async function baixarApp(lista, usados) {
 async function preparar(aoAndar) {
   const c = await lerCfg();
   if (!c) return { ok: false };
-  const telas = [...(c.id ? ['/efetivo/' + encodeURIComponent(c.id)] : []), '/minha-escala', '/minhas-ferias', '/permutas', '/infracoes',
+  const telas = [...(c.id ? ['/efetivo/' + encodeURIComponent(c.id)] : []), '/minha-escala', '/minhas-ferias', '/permutas',
     ...(c.admin ? ['/escalas', '/escalas/mapa', '/ferias', '/licenca-premio', '/hierarquia', '/lotacao', '/organograma'] : ['/meu-mapa'])];
   const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date());
   const dados = ['/api/eu', '/api/publicacoes', '/api/escala-chefe', '/api/ferias/meu-memorando', '/api/permutas/pedidos', '/api/efetivo',
