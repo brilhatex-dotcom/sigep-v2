@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle, ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, ExternalLink, Info, Loader2, PenLine, RotateCw, Search, ShieldAlert, Star, X,
+  AlertTriangle, ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, CreditCard, ExternalLink, Info, ListChecks, Loader2, PenLine, RotateCw, Search, ShieldAlert, Star, Wine, X,
 } from "lucide-react";
 import ComoPreencherAit, { Exemplos, noAuto } from "@/components/ComoPreencherAit";
+import ConsultaRapida, { ABORDAGEM_VAZIA, CONSULTAS, ehConsulta, type Consulta } from "@/components/ConsultaRapida";
 import { buscar, CONFERIDO, indexar, reais, type Infracao } from "@/lib/infracoesTransito";
 
 /* =========================================================================
@@ -17,7 +18,7 @@ const MANUAL = "https://www.gov.br/transportes/pt-br/assuntos/transito/conteudo-
 
 // botões da tela inicial: o que mais aparece na rua
 const ATALHOS: [string, string][] = [
-  ["Sem capacete", "sem capacete"], ["Sem habilitação", "sem habilitação"], ["CNH vencida", "carteira vencida"], ["Bafômetro", "bafômetro"],
+  ["Sem capacete", "sem capacete"], ["Sem habilitação", "sem habilitação"], ["CNH vencida", "carteira vencida"], ["Pneu careca", "pneu careca"],
   ["Licenciamento atrasado", "licenciamento atrasado"], ["Placa", "placa"], ["Celular", "celular"], ["Cinto", "cinto"],
   ["Escapamento", "escapamento"], ["Empinar moto", "empinar"], ["Fuga da blitz", "fuga"], ["Som alto", "som alto"],
   ["Criança", "criança"], ["Insulfilm", "insulfilm"], ["Farol apagado", "farol apagado"], ["Estacionamento", "estacionar"],
@@ -36,6 +37,7 @@ const QUEM: Record<Infracao["q"], [string, string]> = {
 const PARAR: Record<Infracao["k"], string> = {
   S: "Não. Pode autuar sem parar o veículo", A: "Sim. Só com o veículo parado", V: "Depende. Veja “Como proceder”, abaixo",
 };
+const ICONE = { bafometro: Wine, cnh: CreditCard, equipamentos: ListChecks };
 const PASSO = 30;
 const GUARDADO = "sigep-infracoes-favoritas"; // só neste aparelho
 
@@ -46,6 +48,8 @@ export default function InfracoesTransito({ arquivo }: { arquivo: string }) {
   const [aberta, setAberta] = useState("");
   const [mostrar, setMostrar] = useState(PASSO);
   const [guia, setGuia] = useState(false);
+  const [consulta, setConsulta] = useState<Consulta | null>(null);
+  const [abordagem, setAbordagem] = useState(ABORDAGEM_VAZIA); // fica ao abrir uma ficha e voltar
   const [favoritas, setFavoritas] = useState<string[]>([]);
   const topo = useRef<HTMLDivElement>(null);
 
@@ -57,7 +61,7 @@ export default function InfracoesTransito({ arquivo }: { arquivo: string }) {
 
   // o endereço manda: abrir, voltar e avançar passam por aqui
   useEffect(() => {
-    const ler = () => { const p = new URLSearchParams(location.search); setAberta(p.get("c") || ""); setGuia(p.has("ait")); setQ((a) => p.get("q") ?? a); };
+    const ler = () => { const p = new URLSearchParams(location.search); setAberta(p.get("c") || ""); setGuia(p.has("ait")); const v = p.get("v"); setConsulta(ehConsulta(v) ? v : null); setQ((a) => p.get("q") ?? a); };
     ler();
     window.addEventListener("popstate", ler);
     return () => window.removeEventListener("popstate", ler);
@@ -68,8 +72,13 @@ export default function InfracoesTransito({ arquivo }: { arquivo: string }) {
   const ir = (c: string, ait: boolean) => {
     const p = [c && `c=${c}`, ait && "ait=1"].filter(Boolean).join("&");
     window.history.pushState(null, "", `/infracoes${p ? `?${p}` : ""}`);
-    setAberta(c); setGuia(ait);
+    setAberta(c); setGuia(ait); setConsulta(null);
     if (c || ait) topo.current?.scrollIntoView({ block: "start" });
+  };
+  const consultar = (v: Consulta) => {
+    window.history.pushState(null, "", `/infracoes?v=${v}`);
+    setConsulta(v); setAbordagem(ABORDAGEM_VAZIA); // abordagem nova começa em branco
+    topo.current?.scrollIntoView({ block: "start" });
   };
   const abrir = (c: string) => ir(c, false);
   const favoritar = (c: string) => {
@@ -91,6 +100,8 @@ export default function InfracoesTransito({ arquivo }: { arquivo: string }) {
       ) : ficha ? (
         <Ficha key={ficha.c} f={ficha} existe={(c) => porCodigo.has(c)} abrir={abrir} voltar={() => ir("", false)} preencher={() => ir(ficha.c, true)}
           favorita={favoritas.includes(ficha.c)} favoritar={() => favoritar(ficha.c)} />
+      ) : consulta && lista ? (
+        <ConsultaRapida key={consulta} qual={consulta} voltar={() => ir("", false)} abordagem={abordagem} mudar={setAbordagem} porCodigo={porCodigo} abrir={abrir} />
       ) : (
         <>
           <h1 className="text-2xl font-bold text-white">Infrações de Trânsito</h1>
@@ -125,6 +136,17 @@ export default function InfracoesTransito({ arquivo }: { arquivo: string }) {
                 <span className="flex-1 text-[15px] font-semibold text-white">Como preencher o auto (AIT)</span>
                 <ChevronRight className="h-6 w-6 shrink-0 text-[#D4AF37]" />
               </button>
+              <h2 className="mt-6 text-sm font-semibold text-[#CBD5E1]">Consulta rápida na abordagem</h2>
+              <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2">
+                {CONSULTAS.map(([v, rotulo]) => {
+                  const Icone = ICONE[v];
+                  return (
+                    <button key={v} type="button" onClick={() => consultar(v)} className="flex min-h-[5.5rem] flex-col items-center justify-center gap-2 rounded-2xl border border-[#D4AF37]/40 bg-[#0F1B2D] px-1 py-3 text-center text-sm font-semibold leading-tight text-white">
+                      <Icone className="h-7 w-7 shrink-0 text-[#D4AF37]" /><span className="max-w-full break-words">{rotulo}</span>
+                    </button>
+                  );
+                })}
+              </div>
               {favoritas.some((c) => porCodigo.has(c)) && (
                 <>
                   <h2 className="mt-6 flex items-center gap-2 text-sm font-semibold text-[#CBD5E1]"><Star className="h-4 w-4 fill-[#D4AF37] text-[#D4AF37]" /> Suas favoritas</h2>

@@ -28,6 +28,8 @@ export const noAuto = (c: string): [string, string] => { const n = c.replace("-"
 export default function ComoPreencherAit({ f, voltar }: { f?: Infracao; voltar: () => void }) {
   const [cod, desd] = noAuto(f?.c || "703-01");
   const alcool = f?.c === "516-91";
+  const recusa = f?.c === "757-91";
+  const semRecolher = !!f && /^(516-9|757-9)/.test(f.c); // Resolução Contran 1.031/2026, art. 12
   return (
     <article>
       <button type="button" onClick={voltar} className="-ml-2 inline-flex h-12 items-center gap-2 rounded-xl px-2 text-[15px] font-medium text-[#D4AF37]">
@@ -80,8 +82,8 @@ export default function ComoPreencherAit({ f, voltar }: { f?: Infracao; voltar: 
       </Bloco>
 
       <Bloco n={5} titulo="Aparelho de medir">
-        <Campo nome="Marca, modelo e número do aparelho" q="aparelho">{alcool ? "Do bafômetro. Está na etiqueta dele." : "Exemplo: bafômetro."}</Campo>
-        <Campo nome="Medição, limite e valor considerado" q="aparelho">Copie do comprovante do aparelho. O valor considerado é a medição menos a tolerância.</Campo>
+        <Campo nome="Marca, modelo e número do aparelho" q="aparelho">{alcool ? "Do bafômetro. Está na etiqueta dele. Anote também o número do teste." : recusa ? "Do bafômetro que você ofereceu. Escreva nas Observações." : "Exemplo: bafômetro."}</Campo>
+        {!recusa && <Campo nome={alcool ? "Medição e valor considerado" : "Medição, limite e valor considerado"} q="aparelho">{alcool ? "A medição está no comprovante. O valor considerado é ela menos a tolerância: a Consulta rápida do bafômetro calcula. O limite não precisa. Junte o comprovante ao auto." : "Copie do comprovante do aparelho. O valor considerado é a medição menos a tolerância."}</Campo>}
         {alcool && <p className="text-[15px] leading-relaxed text-[#CBD5E1]">Sem teste no aparelho, anote pelo menos dois sinais no auto ou no termo que vai junto com ele.</p>}
       </Bloco>
 
@@ -94,6 +96,7 @@ export default function ComoPreencherAit({ f, voltar }: { f?: Infracao; voltar: 
 
       <Bloco n={7} titulo="Medida administrativa">
         {f && <p className="text-[15px] font-medium leading-relaxed text-white">{f.m || "Esta infração não tem."}</p>}
+        {semRecolher && <p className="text-[15px] leading-relaxed text-amber-300">Atenção: retenha o veículo, mas não recolha a CNH. Desde 2026 o agente não recolhe mais a habilitação nestas infrações.</p>}
         <p className="text-[15px] leading-relaxed text-[#CBD5E1]">Se o modelo tiver o campo, marque o que você fez de verdade. Não deu para fazer? O auto continua valendo.</p>
       </Bloco>
 
