@@ -67,6 +67,7 @@ import {
   Table2,
   Loader2,
   Library,
+  TrafficCone,
   FolderOpen,
   LayoutGrid,
 } from "lucide-react";
@@ -144,6 +145,8 @@ const NAV: Secao[] = [
       { rotulo: "Verificar Documento", href: "/verificar", Icone: ShieldCheck, disponivel: true },
       // BGs, portarias e editais: todos consultam, o P/1 põe (o restrito, só ele vê)
       { rotulo: "Documentos Oficiais", href: "/documentos", Icone: Library, disponivel: true },
+      // fichas do Contran: consulta de toda a tropa, funciona sem internet
+      { rotulo: "Infrações de Trânsito", href: "/infracoes", Icone: TrafficCone, disponivel: true },
       { rotulo: "Escala de Serviço", href: "/minha-escala", Icone: CalendarDays, disponivel: true, policialOnly: true },
       { rotulo: "Meu Mapa de Escala", href: "/meu-mapa", Icone: MapPinned, disponivel: true, policialOnly: true },
       { rotulo: "Minhas Férias", href: "/minhas-ferias", Icone: Sun, disponivel: true, policialOnly: true },

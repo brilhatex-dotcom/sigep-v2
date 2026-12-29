@@ -77,8 +77,8 @@ export default function UsoSemInternet({ usuario, efetivoId, admin, pronto }: { 
             </div>
             <p className="text-sm text-[#cbd5e1]">Guarda uma cópia neste aparelho para <b>consultar</b> quando não houver sinal:</p>
             <p className="mt-2 text-sm text-[#94A3B8]">
-              {admin ? "Escalas, Mapa de Escala, escala publicada, Férias, Licença-Prêmio, Permutas, Hierarquia, Lotação, Organograma e a sua ficha."
-                : "Escala publicada, Meu Mapa de Escala, Minhas Férias, Permutas e a sua ficha."}
+              {admin ? "Escalas, Mapa de Escala, escala publicada, Férias, Licença-Prêmio, Permutas, Hierarquia, Lotação, Organograma, Infrações de Trânsito e a sua ficha."
+                : "Escala publicada, Meu Mapa de Escala, Minhas Férias, Permutas, Infrações de Trânsito e a sua ficha."}
             </p>
             <p className="mt-3 flex gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-200">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
