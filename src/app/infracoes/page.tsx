@@ -15,7 +15,7 @@ export default async function InfracoesPage() {
   if (!session) redirect("/login");
   return (
     <AppShell userName={session.user.name ?? ""} perfil={session.user.perfil}>
-      <InfracoesTransito arquivo={ARQUIVO} login={session.user.login} />
+      <InfracoesTransito arquivo={ARQUIVO} />
     </AppShell>
   );
 }
