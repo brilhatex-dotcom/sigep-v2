@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ORGANOGRAMA, acharNo, pertenceAoNo, type NoOrg } from "@/lib/organograma";
 import FolhaUnidadeRp from "@/components/FolhaUnidadeRp";
-import { tetoNoDia, type VigenciaTeto, parsePadrao, timeDoDia, incluiComReducao, podeNoDia, rotuloDias, extrasDoDia, rotuloGiro, proximosDoGiro, planejarArraste, ehJms, jmsDoDia, textoJms, permutaDoTitular, type GiroSemanal } from "@/lib/escalaMotor";
+import { tetoNoDia, type VigenciaTeto, parsePadrao, timeDoDia, incluiComReducao, podeNoDia, rotuloDias, extrasDoDia, rotuloGiro, proximosDoGiro, planejarArraste, ehJms, jmsDoDia, textoJms, permutaDoTitular, vazioNaMao, marcarVazioNaMao, type GiroSemanal } from "@/lib/escalaMotor";
 import { usePulso, avisarMudanca } from "@/lib/sincronia";
 import { criarGravador, useGravacao } from "@/lib/gravacaoEscala";
 import { mesclar3 } from "@/lib/escalaMescla";
+import { comparar, type Contexto, type Plano } from "@/lib/mapaHistorico";
+import VoltarNoTempo from "./VoltarNoTempo";
 import { novaEscala } from "../EscalaClient";
 import { avisar, confirmar } from "@/components/Avisos";
 import { compararAntiguidade } from "@/lib/antiguidade";
@@ -290,6 +292,7 @@ function assignDia(iso: string, cad: Cadastro, escalas: Record<string, any>, idD
     // soma na hora, pra nao sumir do mapa so porque a folha diaria daquele
     // dia foi salva antes de o turno fixo ser cadastrado.
     const comExtras = (fk: string, ids: string[]) => {
+      if (vazioNaMao(e, fk)) return ids;
       const extras = extrasDoDia(fk, iso, cad).filter((id) => !ids.includes(id));
       return extras.length ? [...ids, ...extras] : ids;
     };
@@ -1265,8 +1268,20 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
   };
   /* Grava os dias juntando com o que outra tela gravou no meio (lib/gravacaoEscala).
      Não gravou: a tela volta ao que era e avisa. */
-  const gravDias = useMemo(() => criarGravador<Record<string, any>>(`/api/escala-dias${qs}`, "escalas", "Falha ao salvar o dia."), [qs]);
-  const gravarDias = async (novo: Record<string, any>, antes: Record<string, any>): Promise<boolean> => {
+  /* Cada gravação leva junto os lugares que mudou (lib/mapaHistorico), para o
+     Desfazer. O contexto diz a que ação ela pertence: mexer no quadro grava as
+     equipes E os dias, e as duas coisas se desfazem juntas. */
+  const contextos = useRef(new WeakMap<object, Contexto>());
+  const historicoDe = (k: "dias" | "cad") => (antes: object, depois: object, pedido: object) => {
+    const muds = comparar(k, antes, depois);
+    if (!muds.length) return null;
+    let ctx = contextos.current.get(pedido);
+    if (!ctx) contextos.current.set(pedido, ctx = { lote: crypto.randomUUID(), tipo: "edicao", ref: "" });
+    return { historico: { ...ctx, muds } };
+  };
+  const gravDias = useMemo(() => criarGravador<Record<string, any>>(`/api/escala-dias${qs}`, "escalas", "Falha ao salvar o dia.", historicoDe("dias")), [qs]);
+  const gravarDias = async (novo: Record<string, any>, antes: Record<string, any>, ctx?: Contexto): Promise<boolean> => {
+    if (ctx) contextos.current.set(novo, ctx);
     setEscalas(novo);
     const r = await gravDias.gravar(novo);
     if (!r.ok) {
@@ -1289,6 +1304,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
       if (CAMPOS_LISTA_DIA.has(m.campo)) {
         const antes: any[] = Array.isArray(anterior) ? anterior : [];
         dia[f] = m.titulares.map((t, i) => ({ titular: t, ...permutaDoTitular(antes, t, i, idDe), manual: true }));
+        marcarVazioNaMao(dia, f, !m.titulares.length);
       } else {
         const t = m.titulares[0] || "";
         dia[f] = { titular: t, ...permutaDoTitular([anterior], t, 0, idDe), manual: true };
@@ -1373,6 +1389,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
     const a = assignDia(iso, cadEff, {}, idDe);
     if (CAMPOS_LISTA_DIA.has(campo)) {
       dia[campoDoDia(campo)] = ((a as any)[campo] || []).map((id: string) => ({ titular: nomeDe(id), permuta: null, status: null }));
+      marcarVazioNaMao(dia, campoDoDia(campo), false);
     } else {
       const id = (a as any)[campo]?.[0] || "";
       dia[campoDoDia(campo)] = { titular: id ? nomeDe(id) : "", permuta: null, status: null };
@@ -1383,7 +1400,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
   /* Este lugar esta travado (mexido a mao) neste dia? */
   const travado = (iso: string, campo: string): boolean => {
     const v = escalas[iso]?.[campoDoDia(campo)];
-    return Array.isArray(v) ? v.some((x: any) => x?.manual) : !!v?.manual;
+    return vazioNaMao(escalas[iso], campoDoDia(campo)) || (Array.isArray(v) ? v.some((x: any) => x?.manual) : !!v?.manual);
   };
 
   const setCpuOverride = (iso: string, val: string | null) => setCad((c) => {
@@ -1453,6 +1470,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
       if (!escopo) { try { localStorage.setItem("sigep_cadastro", JSON.stringify(v)); } catch {} } // cache só da sede
       avisarMudanca("escala");                 // outras abas atualizam na hora
     },
+    extra: historicoDe("cad"),
   });
 
   /* Atualizacao ao vivo pelo pulso do sistema (lib/sincronia): mudancas de
@@ -1749,17 +1767,18 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
         /* Basta UM lugar travado para o quadro deixar a funcao inteira deste
            dia em paz. E a regra que da para explicar ao P/1 numa frase:
            "mexeu a mao nesta funcao neste dia? entao o quadro nao mexe mais". */
-        if (antigo.some((x) => x?.manual)) continue;
+        if (vazioNaMao(dia, k) || antigo.some((x) => x?.manual)) continue;
         const ids: string[] = (a as any)[k] || [];
         const novoArr = ids.map((id, i) => ({ titular: nm(id), ...permutaDoTitular(antigo, nm(id), i, idDe) }));
         soltas.push(...permutasPerdidas(antigo, novoArr).map((n) => `${n} (${brCurto(iso)})`));
         if (JSON.stringify(antigo) !== JSON.stringify(novoArr)) mudou = true;
         dia[k] = novoArr;
+        if (dia.vaziosNaMao) marcarVazioNaMao(dia, k, false);
       }
       novo[iso] = dia;
     }
     if (silent && !mudou) return; // nada mudou de fato
-    if (!await gravarDias(novo, escalasAtual)) return;
+    if (!await gravarDias(novo, escalasAtual, silent && loteQuadro.current ? { lote: loteQuadro.current, tipo: "edicao", ref: "" } : undefined)) return;
     if (!silent) avisar("Quadro aplicado aos dias futuros. ✅");
     if (soltas.length) avisar(`O titular mudou, então a permuta saiu junto: ${soltas.join("; ")}. Confira na escala do dia.`, "atencao");
   };
@@ -1767,10 +1786,31 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
 
   // Auto: ao editar o QUADRO, reaplica sozinho aos dias futuros (debounce).
   const autoTimer = useRef<any>(null);
+  const loteQuadro = useRef("");
   const setCadQuadro = (updater: (c: Cadastro) => Cadastro) => {
-    setCad(updater);
+    if (!autoTimer.current) loteQuadro.current = crypto.randomUUID();
+    const ctx: Contexto = { lote: loteQuadro.current, tipo: "edicao", ref: "" };
+    setCad((c) => { const n = updater(c); if (n !== c) contextos.current.set(n, ctx); return n; });
     if (autoTimer.current) clearTimeout(autoTimer.current);
-    autoTimer.current = setTimeout(() => { reaplicarQuadroCore(true); }, 1200);
+    autoTimer.current = setTimeout(() => { autoTimer.current = null; reaplicarQuadroCore(true); }, 1200);
+  };
+
+  /* Desfazer / voltar no tempo: parte sempre do que está gravado AGORA. */
+  const estadoGravado = async () => {
+    if (!gravDias.pronto() || !gravCad.pronto()) return "O Mapa ainda está carregando. Tente de novo em alguns segundos.";
+    if (autoTimer.current || gravDias.ocupado() || gravCad.ocupado() || !gravCad.igualABase(cadRef.current))
+      return "Ainda estou gravando a última mudança. Tente de novo em alguns segundos.";
+    await puxar();
+    return { valores: { dias: gravDias.base()!, cad: gravCad.base()! as Record<string, any> }, marca: `${gravDias.versao()}|${gravCad.versao()}` };
+  };
+  const aplicarPlano = async (p: Plano): Promise<boolean> => {
+    if (p.volta.some((x) => x.k === "dias") && !await gravarDias(p.valores.dias, gravDias.base()!, p.ctx)) return false;
+    if (p.volta.some((x) => x.k === "cad")) {
+      const n = p.valores.cad as Cadastro;
+      contextos.current.set(n, p.ctx);
+      setCad(n);                                  // grava sozinho (useGravacao)
+    }
+    return true;
   };
 
   // Quando numa tela por serviço, o "Por militar" mostra só a força daquela tela.
@@ -1935,6 +1975,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
             <button className={vista === "servico" ? "on" : ""} onClick={() => setVista("servico")}>Por serviço</button>
             <button className={vista === "militar" ? "on" : ""} onClick={() => setVista("militar")}>Por militar</button>
           </div>
+          {!grupo && <VoltarNoTempo qs={qs} nomeDe={nomeDe} estado={estadoGravado} aplicar={aplicarPlano} />}
           <button className="mp-btn print" onClick={() => window.print()}>🖨 Imprimir</button>
           <a className="mp-btn" href="/escalas">Escala diária →</a>
         </div>
@@ -2531,6 +2572,7 @@ const CSS = `
 .mp-nav{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
 .mp-btn{ background:#16243a; color:#E8EEF6; border:1px solid #2b3f63; border-radius:8px; padding:8px 12px; font-size:13px; cursor:pointer; text-decoration:none; display:inline-block; }
 .mp-btn:hover{ border-color:#D4AF37; }
+.mp-btn:disabled{ opacity:.55; cursor:wait; }
 .mp-btn.back{ background:#22324f; font-weight:600; }
 .mp-btn.print{ background:#1b3a2a; border-color:#2e6b48; color:#bff0d0; }
 .mp-mes{ min-width:120px; text-align:center; font-weight:600; text-transform:capitalize; }

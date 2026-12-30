@@ -6,6 +6,7 @@ import { lerConfig, guardarAnterior, gravarConfig, gravarSeVersao, objetoDe, qua
 import {
   assinaturaDoValor, assinaturas, cabecalhosVersao, respostaNaoMudou, versaoQueONavegadorTem,
 } from "@/lib/escalaVersao";
+import { guardarHistorico } from "@/lib/mapaHistoricoDb";
 
 export const dynamic = "force-dynamic";
 
@@ -102,6 +103,8 @@ export async function POST(req: Request) {
     } else {
       await gravarConfig(ctx.chave, texto, descricao);
     }
+    // só o Mapa Mensal manda "historico" (para o Desfazer dele)
+    if (b.historico) await guardarHistorico(ctx.escopo, b.historico, (await getServerSession(authOptions))?.user?.name ?? "");
     return NextResponse.json({ ok: true, versao: assinaturaDoValor(texto) });
   } catch (err) {
     console.error("[POST /api/escala-config]", err);
