@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ORGANOGRAMA, acharNo, pertenceAoNo, type NoOrg } from "@/lib/organograma";
 import FolhaUnidadeRp from "@/components/FolhaUnidadeRp";
-import { tetoNoDia, type VigenciaTeto, parsePadrao, timeDoDia, incluiComReducao, podeNoDia, rotuloDias, extrasDoDia, rotuloGiro, proximosDoGiro, planejarArraste, ehJms, jmsDoDia, textoJms, permutaDoTitular, type GiroSemanal } from "@/lib/escalaMotor";
+import { tetoNoDia, type VigenciaTeto, parsePadrao, timeDoDia, incluiComReducao, podeNoDia, rotuloDias, extrasDoDia, rotuloGiro, proximosDoGiro, planejarArraste, ehJms, jmsDoDia, textoJms, permutaDoTitular, vazioNaMao, marcarVazioNaMao, type GiroSemanal } from "@/lib/escalaMotor";
 import { usePulso, avisarMudanca } from "@/lib/sincronia";
 import { criarGravador, useGravacao } from "@/lib/gravacaoEscala";
 import { mesclar3 } from "@/lib/escalaMescla";
@@ -292,6 +292,7 @@ function assignDia(iso: string, cad: Cadastro, escalas: Record<string, any>, idD
     // soma na hora, pra nao sumir do mapa so porque a folha diaria daquele
     // dia foi salva antes de o turno fixo ser cadastrado.
     const comExtras = (fk: string, ids: string[]) => {
+      if (vazioNaMao(e, fk)) return ids;
       const extras = extrasDoDia(fk, iso, cad).filter((id) => !ids.includes(id));
       return extras.length ? [...ids, ...extras] : ids;
     };
@@ -1303,6 +1304,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
       if (CAMPOS_LISTA_DIA.has(m.campo)) {
         const antes: any[] = Array.isArray(anterior) ? anterior : [];
         dia[f] = m.titulares.map((t, i) => ({ titular: t, ...permutaDoTitular(antes, t, i, idDe), manual: true }));
+        marcarVazioNaMao(dia, f, !m.titulares.length);
       } else {
         const t = m.titulares[0] || "";
         dia[f] = { titular: t, ...permutaDoTitular([anterior], t, 0, idDe), manual: true };
@@ -1387,6 +1389,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
     const a = assignDia(iso, cadEff, {}, idDe);
     if (CAMPOS_LISTA_DIA.has(campo)) {
       dia[campoDoDia(campo)] = ((a as any)[campo] || []).map((id: string) => ({ titular: nomeDe(id), permuta: null, status: null }));
+      marcarVazioNaMao(dia, campoDoDia(campo), false);
     } else {
       const id = (a as any)[campo]?.[0] || "";
       dia[campoDoDia(campo)] = { titular: id ? nomeDe(id) : "", permuta: null, status: null };
@@ -1397,7 +1400,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
   /* Este lugar esta travado (mexido a mao) neste dia? */
   const travado = (iso: string, campo: string): boolean => {
     const v = escalas[iso]?.[campoDoDia(campo)];
-    return Array.isArray(v) ? v.some((x: any) => x?.manual) : !!v?.manual;
+    return vazioNaMao(escalas[iso], campoDoDia(campo)) || (Array.isArray(v) ? v.some((x: any) => x?.manual) : !!v?.manual);
   };
 
   const setCpuOverride = (iso: string, val: string | null) => setCad((c) => {
@@ -1764,12 +1767,13 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
         /* Basta UM lugar travado para o quadro deixar a funcao inteira deste
            dia em paz. E a regra que da para explicar ao P/1 numa frase:
            "mexeu a mao nesta funcao neste dia? entao o quadro nao mexe mais". */
-        if (antigo.some((x) => x?.manual)) continue;
+        if (vazioNaMao(dia, k) || antigo.some((x) => x?.manual)) continue;
         const ids: string[] = (a as any)[k] || [];
         const novoArr = ids.map((id, i) => ({ titular: nm(id), ...permutaDoTitular(antigo, nm(id), i, idDe) }));
         soltas.push(...permutasPerdidas(antigo, novoArr).map((n) => `${n} (${brCurto(iso)})`));
         if (JSON.stringify(antigo) !== JSON.stringify(novoArr)) mudou = true;
         dia[k] = novoArr;
+        if (dia.vaziosNaMao) marcarVazioNaMao(dia, k, false);
       }
       novo[iso] = dia;
     }

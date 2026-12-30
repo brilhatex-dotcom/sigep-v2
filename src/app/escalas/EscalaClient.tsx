@@ -11,7 +11,7 @@ import { usePulso, avisarMudanca } from "@/lib/sincronia";
 import { useGravacao } from "@/lib/gravacaoEscala";
 import CarimboSigep from "@/components/CarimboSigep";
 import { compararAntiguidade } from "@/lib/antiguidade";
-import { tetoNoDia, type VigenciaTeto, incluiComReducao, podeNoDia, rotuloDias, ROTEM_HORARIOS_PADRAO, horariosRotemDoDia, extrasDoDia, proximosDoGiro, rotuloGiro, serveNoGiro, ehJms, jmsDoDia, textoJms, assignDia, type GiroSemanal } from "@/lib/escalaMotor";
+import { vazioNaMao, tetoNoDia, type VigenciaTeto, incluiComReducao, podeNoDia, rotuloDias, ROTEM_HORARIOS_PADRAO, horariosRotemDoDia, extrasDoDia, proximosDoGiro, rotuloGiro, serveNoGiro, ehJms, jmsDoDia, textoJms, assignDia, type GiroSemanal } from "@/lib/escalaMotor";
 import { avisar, confirmar } from "@/components/Avisos";
 import { AVISO_RETORNO, LadoFuturo, PDF_TENTATIVAS, PermutaFormulario, dataBRCurta, documentoDaDispensa, ehDispensa, linkSeguro, situacaoAssinaturas } from "@/lib/permutaFormularioComum";
 import { comTema, corBorda, corTexto, fundo, letra } from "@/lib/tema";
@@ -113,6 +113,8 @@ type Escala = {
   /* IDs que o quadro por equipes põe neste dia, mas que o escalante tirou de
      propósito: o aviso "falta na folha" não volta a falar deles neste dia. */
   quadroIgnorados?: string[];
+  /* Funções de lista que o escalante deixou vazias neste dia (lib/escalaMotor). */
+  vaziosNaMao?: string[];
   // Observação POR SEÇÃO: sai numa linha fina logo abaixo do bloco a que se
   // refere (ex.: uma nota da Rádio Patrulha fica embaixo da Rádio Patrulha).
   // Só ocupa espaço quando preenchida — a folha continua cabendo numa página.
@@ -3038,6 +3040,7 @@ export default function EscalaClient() {
           return afastado(idDe(n), iso, cadEff.afastamentos);
         };
         for (const k of CAMPOS_UM) {
+          if (vazioNaMao(dia, k)) continue;      // o escalante deixou vazio de propósito
           const cur = (dia as any)[k];
           if (vazioSlot(cur) && !vazioSlot((base as any)[k])) {
             clonar(); (dia as any)[k] = (base as any)[k];
@@ -3047,6 +3050,7 @@ export default function EscalaClient() {
           }
         }
         for (const k of CAMPOS_LISTA) {
+          if (vazioNaMao(dia, k)) continue;
           const cur = asSlots((dia as any)[k]);
           if (vaziaLista(cur) && !vaziaLista((base as any)[k])) {
             clonar(); (dia as any)[k] = (base as any)[k];

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { avisar } from "@/components/Avisos";
 import { emLotes, planejar, situacao, type Lote, type Mud, type Plano, type Reg, type Valores } from "@/lib/mapaHistorico";
+import { vazioNaMao } from "@/lib/escalaMotor";
 import { corBorda, corSombra, corTexto, fundo, letra } from "@/lib/tema";
 
 /* =========================================================================
@@ -44,7 +45,7 @@ function descrever(m: Mud, nomeDe: (id: string) => string): Descricao {
     if (!campo) {
       // dia que só existia no rodízio: mostra os lugares postos à mão nele
       const cheio = objetoDia(m.a) ?? objetoDia(m.d) ?? {};
-      const mao = Object.keys(FUNCAO).filter((f) => preso(cheio[f]));
+      const mao = Object.keys(FUNCAO).filter((f) => preso(cheio[f]) || vazioNaMao(cheio, f));
       if (mao.length && ("a" in m) !== ("d" in m)) {
         const t = mao.map((f) => `${FUNCAO[f]}: ${vagas(cheio[f])}`).join("; ");
         return { onde: `${br(dia)} · dia sem gravação antes`, de: "a" in m ? t : "rodízio automático", para: "d" in m ? t : "rodízio automático", dia };

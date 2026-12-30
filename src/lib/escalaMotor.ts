@@ -10,6 +10,24 @@
    do mes era apagada em silencio assim que alguem encostasse no quadro — e so
    se descobria no dia. */
 export type Slot = { titular: string; permuta: string | null; status?: any; manual?: boolean };
+
+/* DEIXADO VAZIO À MÃO: o escalante tirou o nome no Mapa e o lugar fica vazio
+   neste dia — nem o quadro nem o preenchimento automático põem outro. A vaga
+   única guarda isso no próprio lugar (manual, sem titular); a lista vazia não
+   tem onde guardar, então o nome da função vai em `vaziosNaMao` do dia.
+   Entrou alguém no lugar, deixa de valer. */
+export function vazioNaMao(dia: any, campo: string): boolean {
+  const v = dia?.[campo];
+  const temNome = (x: any) => !!String(x?.titular || "").replace(/<[^>]*>/g, "").trim();
+  if (v && !Array.isArray(v)) return !!v.manual && !temNome(v);
+  return !!dia?.vaziosNaMao?.includes(campo) && !(v || []).some(temNome);
+}
+export function marcarVazioNaMao(dia: any, campo: string, vazio: boolean): void {
+  const resto = (dia.vaziosNaMao || []).filter((c: string) => c !== campo);
+  if (vazio) dia.vaziosNaMao = [...resto, campo];
+  else if (resto.length) dia.vaziosNaMao = resto;
+  else delete dia.vaziosNaMao;
+}
 export type TipoAfastamento =
   | "ferias" | "missao" | "curso" | "licenca_premio"
   | "licenca_paternidade" | "jms" | "rotam" | "outro";
@@ -419,6 +437,7 @@ export function assignDia(iso: string, cad: Cadastro, escalas: Record<string, an
     // (ex.: cadastrado depois do dia ter sido salvo) — soma na hora, sem
     // esperar a correcao automatica da folha diaria persistir.
     const comExtras = (fk: string, ids: string[]) => {
+      if (vazioNaMao(e, fk)) return ids;
       const tit = titulares(e[fk]);   // quem permutou o turno fixo não volta como "faltando"
       const extras = extrasDoDia(fk, iso, cad).filter((id) => !ids.includes(id) && !tit.includes(id));
       return extras.length ? [...ids, ...extras] : ids;
