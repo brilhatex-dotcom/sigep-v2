@@ -13,7 +13,7 @@ import CarimboSigep from "@/components/CarimboSigep";
 import { compararAntiguidade } from "@/lib/antiguidade";
 import { tetoNoDia, type VigenciaTeto, incluiComReducao, podeNoDia, rotuloDias, ROTEM_HORARIOS_PADRAO, horariosRotemDoDia, extrasDoDia, proximosDoGiro, rotuloGiro, serveNoGiro, ehJms, jmsDoDia, textoJms, assignDia, type GiroSemanal } from "@/lib/escalaMotor";
 import { avisar, confirmar } from "@/components/Avisos";
-import { AVISO_RETORNO, LadoFuturo, PDF_TENTATIVAS, PermutaFormulario, dataBRCurta, ehDispensa, linkSeguro, situacaoAssinaturas } from "@/lib/permutaFormularioComum";
+import { AVISO_RETORNO, LadoFuturo, PDF_TENTATIVAS, PermutaFormulario, dataBRCurta, documentoDaDispensa, ehDispensa, linkSeguro, situacaoAssinaturas } from "@/lib/permutaFormularioComum";
 import { comTema, corBorda, corTexto, fundo, letra } from "@/lib/tema";
 
 /* =========================================================================
@@ -1716,6 +1716,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
             {dispensa ? p.solicitadoTexto.toLowerCase() : p.tipo === "substituicao" ? "Substituição de serviço (sem retorno)" : x.lado === "permuta" ? "Dia da permuta" : "Dia do retorno"}{p.servico ? ` · ${p.servico}` : ""} · {dispensa || p.tipo === "substituicao" ? "dia" : "permuta"} {dataBRCurta(p.dataPermuta)}
             {p.dataRetorno ? ` · retorno ${dataBRCurta(p.dataRetorno)}` : dispensa || p.tipo === "substituicao" ? "" : " · sem retorno informado"}
             {p.motivo && <> · <span title={p.motivo}>motivo: {p.motivo.length > 40 ? p.motivo.slice(0, 40) + "…" : p.motivo}</span></>}
+            {dispensa && documentoDaDispensa(p) && <> · documento <b>{documentoDaDispensa(p)}</b></>}
             {pdf && <> · <a href={pdf} target="_blank" rel="noopener noreferrer" style={{ color: corTexto("#D4AF37") }}>abrir PDF</a></>}
             {!decidida && <> · <span style={{ color: corTexto(sit.cor) }}>{sit.txt}</span></>}
             {decidida && <> · <span style={{ color: corTexto(x.estado === "aprovada" ? "#86efac" : "#fca5a5") }}>{x.estado}</span></>}

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { hojeBR } from "@/lib/datas";
 import { militarConferido } from "@/lib/escalaTextoMilitar";
 import {
-  AVISO_RETORNO, AssinaturaPdf, EstadoLado, LadoFuturo, LadoPermuta, LeituraPdfPermuta, PermutaFormulario, PDF_TENTATIVAS, dataBRCurta, ehDispensa, idArquivoDrive, lerLinhaPlanilha, normCab,
+  AVISO_RETORNO, AssinaturaPdf, EstadoLado, LadoFuturo, LadoPermuta, LeituraPdfPermuta, PermutaFormulario, PDF_TENTATIVAS, dataBRCurta, documentoDaDispensa, ehDispensa, idArquivoDrive, lerLinhaPlanilha, normCab, textoDeDispensa,
 } from "@/lib/permutaFormularioComum";
 import { LeituraSolicitacao } from "@/lib/permutaPdf";
 
@@ -553,6 +553,10 @@ export function receberLinhas(aba: string, linhas: Record<string, unknown>[]): P
   return semAtropelar(() => receberLinhasUma(aba, linhas));
 }
 
+/* "DISPENSA ARMA DE FOGO" não é nome de ninguém: não procura no cadastro. */
+const solicitadoConferido = (texto: string, efetivo: Parameters<typeof militarConferido>[1]) =>
+  textoDeDispensa(texto) ? { id: "", aviso: "", porBarra: false } : militarConferido(texto, efetivo);
+
 async function receberLinhasUma(aba: string, linhas: Record<string, unknown>[]): Promise<ResultadoRecebimento> {
   await garantir();
   const res: ResultadoRecebimento = { novas: 0, atualizadas: 0, ignoradas: 0, conferir: 0, pdfs: [] };
@@ -623,8 +627,14 @@ async function receberLinhasUma(aba: string, linhas: Record<string, unknown>[]):
        o mesmo, mas mudou um nome ou uma data. Atualiza a que já chegou (que
        pode até estar aprovada), em vez de criar outra. */
     const pdfX = idArquivoDrive(x.l.pdf);
+    /* dispensa não tem carimbo nem PDF: é a mesma quando é do mesmo policial,
+       com o mesmo nº de documento (só a data mudou) */
+    const dispensaX = textoDeDispensa(x.l.solicitado);
+    const docX = dispensaX ? documentoDaDispensa(x.l) : "";
+    const mesmaDispensa = (a: PermutaFormulario) => !!docX && ehDispensa(a) && !presentes.has(a.id)
+      && documentoDaDispensa(a) === docX && normCab(a.solicitanteTexto) === normCab(x.l.solicitante);
     const mesmaResposta = conhecidas.filter((a) => a.ladoPermuta?.estado !== "substituida"
-      && ((!!pdfX && a.pdf === x.l.pdf) || (temHora(x.l.carimbo) && a.carimbo === x.l.carimbo && !presentes.has(a.id))));
+      && (mesmaDispensa(a) || (!!pdfX && a.pdf === x.l.pdf) || (temHora(x.l.carimbo) && a.carimbo === x.l.carimbo && !presentes.has(a.id))));
     /* com outra data só vale se a versão antiga não está mais na planilha (duas
        linhas podem dividir o mesmo PDF) e se o dia dela ainda não passou */
     const deOutraData = mesmaResposta.filter((a) => !presentes.has(a.id) && a.dataPermuta >= hoje);
@@ -637,7 +647,7 @@ async function receberLinhasUma(aba: string, linhas: Record<string, unknown>[]):
         const campoTxt = papel === "solicitante" ? "solicitanteTexto" : "solicitadoTexto";
         const campoId = papel === "solicitante" ? "solicitanteId" : "solicitadoId";
         if (!texto || (a as any)[campoTxt] === texto) return;
-        const c = militarConferido(texto, efetivo);
+        const c = papel === "solicitado" ? solicitadoConferido(texto, efetivo) : militarConferido(texto, efetivo);
         const atual = String((a as any)[campoId] || "");
         const firme = a.manual?.[papel] || a.pdfLeitura?.estado === "lido"
           || a.ladoPermuta?.estado === "aprovada" || a.ladoRetorno?.estado === "aprovada";
@@ -673,6 +683,8 @@ async function receberLinhasUma(aba: string, linhas: Record<string, unknown>[]):
         aba, x.linha));
       for (const a of antigas) {
         if (a.id === x.id) continue;
+        // resposta nova do formulário empurrou a dispensa para baixo: não é edição dela
+        if (pdfX && !dispensaX && ehDispensa(a)) continue;
         // outro PDF = outro pedido (a linha só mudou de lugar): não é edição
         if (idArquivoDrive(a.pdf) && idArquivoDrive(x.l.pdf) && idArquivoDrive(a.pdf) !== idArquivoDrive(x.l.pdf)
             && a.carimbo !== x.l.carimbo) continue;
@@ -707,7 +719,7 @@ async function receberLinhasUma(aba: string, linhas: Record<string, unknown>[]):
     };
     /* dupla conferência: nº/barra E nome de guerra do mesmo policial */
     const ste = militarConferido(x.l.solicitante, efetivo);
-    const sdo = militarConferido(x.l.solicitado, efetivo);
+    const sdo = solicitadoConferido(x.l.solicitado, efetivo);
     p.solicitanteId = ste.id;
     p.solicitadoId = sdo.id;
     p.avisos = [
