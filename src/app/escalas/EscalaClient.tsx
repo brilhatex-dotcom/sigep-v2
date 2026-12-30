@@ -11,7 +11,7 @@ import { usePulso, avisarMudanca } from "@/lib/sincronia";
 import { useGravacao } from "@/lib/gravacaoEscala";
 import CarimboSigep from "@/components/CarimboSigep";
 import { compararAntiguidade } from "@/lib/antiguidade";
-import { vazioNaMao, tetoNoDia, type VigenciaTeto, incluiComReducao, podeNoDia, rotuloDias, ROTEM_HORARIOS_PADRAO, horariosRotemDoDia, extrasDoDia, proximosDoGiro, rotuloGiro, serveNoGiro, ehJms, jmsDoDia, textoJms, assignDia, type GiroSemanal } from "@/lib/escalaMotor";
+import { vazioNaMao, tetoNoDia, type VigenciaTeto, incluiComReducao, podeNoDia, rotuloDias, ROTEM_HORARIOS_PADRAO, horariosRotemDoDia, extrasDoDia, proximosDoGiro, rotuloGiro, serveNoGiro, naoAfasta, dispensadoNoDia, marcaDaVaga, marcarDispensas, ORIGEM_DISPENSA, TEXTO_DISPENSA, type MarcaDispensa, jmsDoDia, textoJms, assignDia, type GiroSemanal } from "@/lib/escalaMotor";
 import { avisar, confirmar } from "@/components/Avisos";
 import { AVISO_RETORNO, LadoFuturo, PDF_TENTATIVAS, PermutaFormulario, dataBRCurta, documentoDaDispensa, ehDispensa, linkSeguro, situacaoAssinaturas } from "@/lib/permutaFormularioComum";
 import { comTema, corBorda, corTexto, fundo, letra } from "@/lib/tema";
@@ -37,7 +37,7 @@ import { comTema, corBorda, corTexto, fundo, letra } from "@/lib/tema";
 /* ============================== TIPOS ============================== */
 
 type PermutaStatus = null | "pendente" | "aprovada" | "negada";
-type Slot = { titular: string; permuta: string | null; status?: PermutaStatus };
+type Slot = { titular: string; permuta: string | null; status?: PermutaStatus; dispensa?: MarcaDispensa };
 type Tipo = "normal" | "feriado" | "facultativo" | "extraordinaria" | "joe";
 
 // Linha da tabela REFORÇO SEDE da escala extraordinaria (print 3).
@@ -551,10 +551,10 @@ function sobrenome(n: string): string {
    de quem foi BAIXADO do servico ativo volta a contar (ver lib/escalaMotor,
    "JMS: PRONTO, COM RESTRICAO"). */
 function afastado(nome: string, data: string, lista: Afastamento[]): boolean {
-  return lista.some((a) => !ehJms(a) && a.militar === nome && data >= a.inicio && data <= a.fim);
+  return lista.some((a) => !naoAfasta(a) && a.militar === nome && data >= a.inicio && data <= a.fim);
 }
 function afastamentoDe(nome: string, data: string, lista: Afastamento[]): Afastamento | null {
-  return lista.find((a) => !ehJms(a) && a.militar === nome && data >= a.inicio && data <= a.fim) || null;
+  return lista.find((a) => !naoAfasta(a) && a.militar === nome && data >= a.inicio && data <= a.fim) || null;
 }
 
 // Rodizio 24/72: 1 dia de servico, folga >=72h. Round-robin justo, pula afastados.
@@ -822,6 +822,7 @@ type Restricoes = {
   vig?: Record<string, VigenciaTeto>;
   jmsNome?: (nome: string) => Afastamento | null;
   baixarNome?: (nome: string) => void;
+  dispensado?: (nome: string) => boolean;   // dispensa do serviço aprovada para o dia
 };
 const ReducaoCtx = createContext<Restricoes>({ pct: {}, dias: {}, data: "" });
 
@@ -916,10 +917,14 @@ function SlotInline({ slot, onChange, semPermuta, efetivo }: { slot: Slot; onCha
   const serve = quemServe(slot);
   const jms = serve ? restr.jmsNome?.(serve) ?? null : null;
   const jmsNoSubstituto = !!jms && serve !== semTags(slot.titular || "").trim();
+  // dispensa aprovada: o nome fica, com o motivo ao lado (sai também na impressa)
+  const disp = restr.dispensado ? marcaDaVaga(slot, restr.dispensado) : undefined;
+  const marcaDisp = <span className="perm">{" "}({TEXTO_DISPENSA})</span>;
   return (
     <span className="slot">
       <Editable value={slot.titular} placeholder="..." onChange={(v) => onChange({ ...slot, titular: v })} />
       {!jmsNoSubstituto && <TagJms a={jms} nome={serve} />}
+      {disp === "titular" && marcaDisp}
       {!semPermuta && (ativo ? (
         <span className="perm">
           {" "}(PERMUTA-{" "}
@@ -930,6 +935,7 @@ function SlotInline({ slot, onChange, semPermuta, efetivo }: { slot: Slot; onCha
             )
             <button className="no-print mini" title="remover permuta" onClick={() => onChange({ ...slot, permuta: null, status: null })}>×</button>
           </span>
+          {disp === "permuta" && marcaDisp}
         </span>
       ) : (
         <button className="no-print mini add" title="adicionar permuta" onClick={() => onChange({ ...slot, permuta: "", status: "aprovada" })}>+ permuta</button>
@@ -1322,7 +1328,6 @@ function acharVagaDoTitular(dia: Escala, titularId: string, idDe: (n: string) =>
   return null;
 }
 
-const ORIGEM_DISPENSA = "dispensa do formulário";
 const proximoISO = (iso: string, passo: 1 | -1): string => {
   const d = parseISO(iso); d.setDate(d.getDate() + passo); return toISO(d);
 };
@@ -1381,7 +1386,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
   }
   const pendentes = itens.filter((x) => x.estado === "pendente");
   const decididas = itens.filter((x) => x.estado === "aprovada" || x.estado === "recusada" || x.estado === "cancelada");
-  // dispensa aprovada: o nome fica sempre à vista, para saber por que a vaga abriu
+  // dispensa aprovada: o nome fica sempre à vista, com o motivo
   const dispensados = decididas.filter((x) => x.estado === "aprovada" && ehDispensa(x.p));
   const retornoSumiu = decididas.filter((x) => x.estado === "aprovada" && x.lado === "retorno" && (x.p.avisos ?? []).some((a) => a.startsWith(AVISO_RETORNO)));
   const outrosDias = (() => {
@@ -1398,7 +1403,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
   const foraDaFolha = (l: LadoFuturo): boolean => {
     if (l.estado !== "aprovada" || l.semAviso || !l.titularId || !efMap[l.titularId]) return false;
     const dia = l.data === data ? e : escalas[l.data];
-    if (l.dispensa) return !!dia && serveNoDia(dia, l.titularId);
+    if (l.dispensa) return !!dia && serveNoDia(dia, l.titularId) && !dispensadoNoDia(l.titularId, l.data, cad.afastamentos);
     if (!l.substitutoId) return false;
     return !dia || !serveNoDia(dia, l.substitutoId);
   };
@@ -1420,6 +1425,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
   const afastadosAqui = afastados.filter((l) => l.data === data);
   const afastadosOutros = Array.from(new Set(afastados.filter((l) => l.data !== data).map((l) => l.data))).sort();
   const textoAfast = (id: string, dia: string): string => {
+    if (dispensadoNoDia(id, dia, cad.afastamentos)) return `está com DISPENSA DO SERVIÇO em ${brCurto(dia)}`;
     const af = afastamentoDe(id, dia, cad.afastamentos);
     return af ? `está AFASTADO em ${brCurto(dia)} (${af.rotulo || TIPOS_AFASTAMENTO.find((t) => t.v === af.tipo)?.t || "afastamento"}${af.fim < "2099" ? `, até ${brCurto(af.fim)}` : ""})` : "";
   };
@@ -1543,7 +1549,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
     const alertas = ass?.nivel === "alerta" ? [ass.texto] : [];
     if (ehDispensa(x.p)) {
       if (!x.titularId) { avisar("Identifique primeiro o policial dispensado."); return; }
-      if (!await confirmar(`Aprovar a DISPENSA de ${nomeDe(x.titularId, "")} em ${brCurto(data)}?\n\nEle sai da escala só nesse dia e a vaga fica aberta para você cobrir.${alertas.length ? `\n\n⚠️ ${alertas[0]}` : ""}`)) return;
+      if (!await confirmar(`Aprovar a DISPENSA de ${nomeDe(x.titularId, "")} em ${brCurto(data)}?\n\nO nome continua na escala, com “DISPENSA DO SERVIÇO” ao lado.${alertas.length ? `\n\n⚠️ ${alertas[0]}` : ""}`)) return;
       dispensar(x.titularId, data, true);
     } else {
       if (!efMap[x.substitutoId] || !x.titularId) { avisar("Identifique primeiro o solicitante e o solicitado."); return; }
@@ -1611,7 +1617,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
       const disp = ehDispensa(x.p);
       if (disp && estado === "pendente" && x.estado === "aprovada") dispensar(x.titularId, data, false);
       await carregar();
-      if (disp && estado === "pendente") avisar("Voltou para pendente. O policial volta a ser escalado neste dia.", "info");
+      if (disp && estado === "pendente") avisar("Voltou para pendente. A marca de dispensa saiu do nome dele na folha.", "info");
       else if (estado === "pendente") avisar("Voltou para pendente. Se ela já estava na folha, o nome continua lá — tire pelo × da vaga, se for o caso.", "info");
     }
     setOcupado("");
@@ -1626,7 +1632,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
 
   const situacaoVaga = (x: ItemPF): { txt: string; cor: string } => {
     if (ehDispensa(x.p)) return !x.titularId ? { txt: "identifique o policial", cor: "#fbbf24" }
-      : jaServeNoDia(x.titularId) ? { txt: "aprovar tira ele da folha deste dia", cor: "#93c5fd" }
+      : jaServeNoDia(x.titularId) ? { txt: "está na folha: aprovar põe DISPENSA ao lado do nome", cor: "#93c5fd" }
       : { txt: "não está escalado neste dia", cor: "#94A3B8" };
     if (!x.titularId || !x.substitutoId) return { txt: "identifique os militares", cor: "#fbbf24" };
     const v = acharVagaDoTitular(e, x.titularId, idDe);
@@ -1803,11 +1809,11 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
         <div key={"fora" + l.id + l.lado} role="alert" style={{ ...card, borderColor: corBorda("#ef4444"), ...fundo("#2a0f10"), display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 8, fontSize: letra(13), color: corTexto("#fecaca") }}>
           <span style={{ flex: "1 1 300px" }}>
             {l.dispensa
-              ? <>⚠ Dispensa <b>aprovada</b>, mas <b>{nomeDe(l.titularId, "")}</b> continua na folha.</>
+              ? <>⚠ Dispensa <b>aprovada</b>, mas <b>{nomeDe(l.titularId, "")}</b> está na folha <b>sem a marca</b>.</>
               : <>⚠ Permuta <b>aprovada</b>, mas <b>fora da folha</b>: {nomeDe(l.substitutoId, "")} no lugar de {nomeDe(l.titularId, "")}.</>}
           </span>
           <span style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-            {!l.dispensa && <button style={btn("#22c55e")} onClick={() => relancar(l)}>↻ Lançar de novo</button>}
+            <button style={btn("#22c55e")} onClick={() => relancar(l)}>↻ Lançar de novo</button>
             <button style={btn("#ef4444")} onClick={() => cancelar(l)} title="A permuta não vale mais; os policiais são avisados">Cancelar {l.dispensa ? "dispensa" : "permuta"}</button>
             <button style={btn("#94A3B8")} onClick={() => naoAvisar(l)} title="Já resolvi à mão">Não avisar mais</button>
           </span>
@@ -3081,6 +3087,8 @@ export default function EscalaClient() {
           const aj = ajustaExpediente(dia.expediente, iso);
           if (aj.mudou) { clonar(); dia.expediente = aj.exp; }
         }
+        const marcado = marcarDispensas(dia, (n) => dispensadoNoDia(idDe(n), iso, cadEff.afastamentos));
+        if (marcado !== dia) { dia = marcado; diaMud = true; }
         if (diaMud) { next[iso] = dia; mudou = true; }
       }
       return mudou ? next : prev;
@@ -3160,8 +3168,8 @@ export default function EscalaClient() {
     });
   };
 
-  /* DISPENSA aprovada (apreensão de arma): vira um afastamento de UM dia — o
-     mesmo caminho das férias: o militar sai da folha e o quadro o pula. */
+  /* DISPENSA aprovada (apreensão de arma): registro de UM dia. O militar
+     continua na folha, com a marca ao lado do nome (lib/escalaMotor). */
   const dispensarNoDia = (militar: string, dia: string, ligar: boolean) => setCad((c) => {
     const resto = (c.afastamentos || []).filter((a) => !(a.militar === militar && a.origem === ORIGEM_DISPENSA && a.inicio === dia));
     return { ...c, afastamentos: ligar ? [...resto, { militar, tipo: "outro", inicio: dia, fim: dia, rotulo: "Dispensa do serviço", sigla: "DISP", origem: ORIGEM_DISPENSA }] : resto };
@@ -3371,6 +3379,7 @@ export default function EscalaClient() {
   /* Quem está em JMS entre os que SERVEM na folha do dia (as mesmas vagas que
      a folha mostra): aviso SÓ NA TELA, para quem monta a escala. A folha
      impressa, o Word/PDF e a publicada saem normais. */
+  const dispensadoHoje = (nome: string) => dispensadoNoDia(idDe(nome), data, cadEff.afastamentos);
   const jmsPorNome = (nome: string) => jmsDoDia(idDe(nome), data, cadEff.afastamentos);
   const jmsNaFolha = useMemo<string[]>(() => {
     if (ehExtra || ehJoe) return [];
@@ -3404,7 +3413,7 @@ export default function EscalaClient() {
       const r = await fetch(`/api/escala/${fmt}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ escala: e, brasoes, chefe }),
+        body: JSON.stringify({ escala: marcarDispensas(e, dispensadoHoje), brasoes, chefe }),
       });
       if (!r.ok) throw new Error("HTTP " + r.status);
       const blob = await r.blob();
@@ -3432,12 +3441,12 @@ export default function EscalaClient() {
     const nomes = e.tipo === "joe" ? (e.joeRows || []).map((l) => l.nome)
       : e.tipo === "extraordinaria" ? (e.extraReforco || []).map((l) => l.nome)
       : CAMPOS_SLOT_PERMUTA.flatMap((c) => asSlots((e as any)[c]).map(quemServe));
-    const servico = Array.from(new Set(nomes.map((n) => (n ? idDe(n) : "")).filter((id) => efMap[id])));
+    const servico = Array.from(new Set(nomes.map((n) => (n ? idDe(n) : "")).filter((id) => efMap[id] && !dispensadoNoDia(id, data, cadEff.afastamentos))));
     try {
       const r = await fetch("/api/publicacoes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ escala: e, brasoes, chefe, servico }),
+        body: JSON.stringify({ escala: marcarDispensas(e, dispensadoHoje), brasoes, chefe, servico }),
       });
       if (!r.ok) throw new Error("HTTP " + r.status);
       avisar("Escala publicada no arquivo. ✅  Veja em Escalas → Publicações.");
@@ -3477,7 +3486,7 @@ export default function EscalaClient() {
 
   return (
     <EfetivoCtx.Provider value={efetivo}>
-    <ReducaoCtx.Provider value={{ pct: reducaoJudicial, vig: reducaoVigencia, dias: diasPermitidos, data, jmsNome: jmsPorNome, baixarNome: (n: string) => alternarBaixado(idDe(n), true, n) }}>
+    <ReducaoCtx.Provider value={{ pct: reducaoJudicial, vig: reducaoVigencia, dias: diasPermitidos, data, jmsNome: jmsPorNome, dispensado: dispensadoHoje, baixarNome: (n: string) => alternarBaixado(idDe(n), true, n) }}>
     <div className="app-shell">
       <style dangerouslySetInnerHTML={{ __html: comTema(CSS) }} />
       <BarraFormatacao />

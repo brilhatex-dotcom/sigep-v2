@@ -1,3 +1,4 @@
+import { vagaDispensada } from "@/lib/escalaMotor";
 import { prisma } from "@/lib/prisma";
 import { idDoTextoEscala, type MilitarDoTexto } from "@/lib/escalaTextoMilitar";
 import { nomeNaParte } from "@/lib/livroGraduado";
@@ -51,8 +52,9 @@ function semTags(t: unknown): string {
   return String(t ?? "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ").trim();
 }
 
-// quem cobre o serviço: com permuta, o permutado
+// quem cobre o serviço: com permuta, o permutado (dispensado do serviço não cobre)
 function quemServe(slot: any): string {
+  if (vagaDispensada(slot)) return "";
   return semTags(slot?.permuta) || semTags(slot?.titular);
 }
 

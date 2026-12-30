@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ORGANOGRAMA, acharNo, pertenceAoNo, type NoOrg } from "@/lib/organograma";
 import FolhaUnidadeRp from "@/components/FolhaUnidadeRp";
-import { tetoNoDia, type VigenciaTeto, parsePadrao, timeDoDia, incluiComReducao, podeNoDia, rotuloDias, extrasDoDia, rotuloGiro, proximosDoGiro, planejarArraste, ehJms, jmsDoDia, textoJms, permutaDoTitular, vazioNaMao, marcarVazioNaMao, type GiroSemanal } from "@/lib/escalaMotor";
+import { tetoNoDia, type VigenciaTeto, parsePadrao, timeDoDia, incluiComReducao, podeNoDia, rotuloDias, extrasDoDia, rotuloGiro, proximosDoGiro, planejarArraste, naoAfasta, ORIGEM_DISPENSA, jmsDoDia, textoJms, permutaDoTitular, vazioNaMao, marcarVazioNaMao, type GiroSemanal } from "@/lib/escalaMotor";
 import { usePulso, avisarMudanca } from "@/lib/sincronia";
 import { criarGravador, useGravacao } from "@/lib/gravacaoEscala";
 import { mesclar3 } from "@/lib/escalaMescla";
@@ -185,15 +185,15 @@ const inicioMesISO = (iso: string) => `${iso.slice(0, 7)}-01`;
    sai normal). O JMS de quem foi BAIXADO do servico ativo volta a contar (ver
    lib/escalaMotor, "JMS: PRONTO, COM RESTRICAO"). */
 function afastado(nome: string, data: string, lista: Afastamento[]) {
-  return lista.some((a) => !ehJms(a) && a.militar === nome && data >= a.inicio && data <= a.fim);
+  return lista.some((a) => !naoAfasta(a) && a.militar === nome && data >= a.inicio && data <= a.fim);
 }
 function afastamentoDe(nome: string, data: string, lista: Afastamento[]): TipoAfastamento | null {
-  const a = lista.find((x) => !ehJms(x) && x.militar === nome && data >= x.inicio && data <= x.fim);
+  const a = lista.find((x) => !naoAfasta(x) && x.militar === nome && data >= x.inicio && data <= x.fim);
   return a ? a.tipo : null;
 }
 // O registro inteiro, quando se precisa do motivo (rotulo/sigla) e nao so do tipo.
 function afastamentoRegDe(nome: string, data: string, lista: Afastamento[]): Afastamento | null {
-  return lista.find((x) => !ehJms(x) && x.militar === nome && data >= x.inicio && data <= x.fim) || null;
+  return lista.find((x) => !naoAfasta(x) && x.militar === nome && data >= x.inicio && data <= x.fim) || null;
 }
 // Nome cheio e sigla que aparecem na tela: o motivo real quando existe.
 function rotuloAf(a: Afastamento | null): string {
@@ -1929,7 +1929,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
     const ini = `${mes}-01`;
     const fim = `${mes}-${String(nDias).padStart(2, "0")}`;
     return cad.afastamentos
-      .filter((a) => a.inicio && a.inicio >= ini && a.inicio <= fim)
+      .filter((a) => a.inicio && a.inicio >= ini && a.inicio <= fim && a.origem !== ORIGEM_DISPENSA)
       .sort((a, b) => a.inicio.localeCompare(b.inicio));
   }, [cad.afastamentos, mes, nDias]);
 

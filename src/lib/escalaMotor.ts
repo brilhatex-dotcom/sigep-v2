@@ -9,7 +9,7 @@
    equipes nao pode reescrever. Sem esta marca, uma troca combinada para o fim
    do mes era apagada em silencio assim que alguem encostasse no quadro — e so
    se descobria no dia. */
-export type Slot = { titular: string; permuta: string | null; status?: any; manual?: boolean };
+export type Slot = { titular: string; permuta: string | null; status?: any; manual?: boolean; dispensa?: MarcaDispensa };
 
 /* DEIXADO VAZIO À MÃO: o escalante tirou o nome no Mapa e o lugar fica vazio
    neste dia — nem o quadro nem o preenchimento automático põem outro. A vaga
@@ -73,7 +73,7 @@ export function jmsDoDia<A extends { militar: string; tipo: string; inicio: stri
 ): A | null {
   const l = lista || [];
   const cobre = (a: A) => a.militar === nome && data >= a.inicio && data <= a.fim;
-  if (l.some((a) => !ehJms(a) && cobre(a))) return null;
+  if (l.some((a) => !naoAfasta(a) && cobre(a))) return null;
   return l.find((a) => ehJms(a) && cobre(a)) || null;
 }
 // texto do balão: "Pronto, em JMS até 20/11 — restrição: sem serviço noturno"
@@ -369,9 +369,54 @@ export function semTags(html: string): string {
   return html.replace(/<[^>]*>/g, "").trim();
 }
 
-// AUSENTE no dia (sai da escala). JMS não conta: é pronto com restrição.
+/* DISPENSA DO SERVIÇO aprovada (apreensão de arma): fica guardada junto dos
+   afastamentos, mas NÃO tira ninguém da escala. O nome continua na vaga, com
+   "DISPENSA DO SERVIÇO" ao lado (na tela, na impressa, no Word/PDF e na
+   publicada). Quem está dispensado não conta como quem tirou o serviço. */
+export const ORIGEM_DISPENSA = "dispensa do formulário";
+export const TEXTO_DISPENSA = "DISPENSA DO SERVIÇO";
+export type MarcaDispensa = "titular" | "permuta";
+const ehDispensa = (a: { origem?: string } | null | undefined) => a?.origem === ORIGEM_DISPENSA;
+export const naoAfasta = (a: { tipo?: string; baixado?: boolean; origem?: string }): boolean => ehJms(a) || ehDispensa(a);
+export function dispensadoNoDia(id: string, data: string, lista: { militar: string; inicio: string; fim: string; origem?: string }[] | null | undefined): boolean {
+  return !!id && (lista || []).some((a) => ehDispensa(a) && a.militar === id && data >= a.inicio && data <= a.fim);
+}
+/* De quem é a dispensa na vaga: de quem cobre a permuta ou do titular. */
+export function marcaDaVaga(sl: any, dispensado: (nome: string) => boolean): MarcaDispensa | undefined {
+  const p = semTags(String(sl?.permuta || "")), t = semTags(String(sl?.titular || ""));
+  return p && dispensado(p) ? "permuta" : t && dispensado(t) ? "titular" : undefined;
+}
+// quem serviria nesta vaga está dispensado?
+export const vagaDispensada = (sl: any): boolean => sl?.dispensa === "permuta" || (sl?.dispensa === "titular" && !semTags(String(sl?.permuta || "")));
+const VAGAS_DO_DIA = ["cpuDeDia", "guardaPermanente", "rpAdjunto", "rpMotorista", "rpPatrulheiro", "inteligencia", "ftGraduado", "ftMotorista", "ftPatrulheiro", "rotemMilitares"];
+const VAGAS_DO_EXPEDIENTE = ["cmtFt", "subcmtFt", "adm", "p1", "p3", "p4", "rondaEscolar", "patrulha"];
+/* O dia com a marca em cada vaga. Nada mudou: devolve o MESMO objeto. */
+export function marcarDispensas<T extends object>(dia: T, dispensado: (nome: string) => boolean): T {
+  const doGrupo = (o: any, campos: string[]) => {
+    let novo = o;
+    const vaga = (sl: any) => {
+      if (!sl || typeof sl !== "object") return sl;
+      const marca = marcaDaVaga(sl, dispensado);
+      if (sl.dispensa === marca) return sl;
+      const { dispensa: _d, ...resto } = sl;
+      return marca ? { ...resto, dispensa: marca } : resto;
+    };
+    for (const c of campos) {
+      const v = o?.[c];
+      if (!v) continue;
+      const n = Array.isArray(v) ? v.map(vaga) : vaga(v);
+      if (Array.isArray(v) ? n.some((x: any, i: number) => x !== v[i]) : n !== v) novo = { ...novo, [c]: n };
+    }
+    return novo;
+  };
+  const d: any = doGrupo(dia, VAGAS_DO_DIA);
+  const exp = (dia as any).expediente ? doGrupo((dia as any).expediente, VAGAS_DO_EXPEDIENTE) : undefined;
+  return exp && exp !== (dia as any).expediente ? { ...d, expediente: exp } : d;
+}
+
+// AUSENTE no dia (sai da escala). JMS e dispensa do serviço não contam.
 export function afastado(nome: string, data: string, lista: Afastamento[]): boolean {
-  return (lista || []).some((a) => !ehJms(a) && a.militar === nome && data >= a.inicio && data <= a.fim);
+  return (lista || []).some((a) => !naoAfasta(a) && a.militar === nome && data >= a.inicio && data <= a.fim);
 }
 
 function rodizio(pool: string[], qtd: number, dataAlvo: string, afast: Afastamento[], ref: string): string[] {
@@ -557,7 +602,7 @@ export function previsaoDoMilitar(cad: Cadastro, escalas: Record<string, any>, i
   const out: { iso: string; servicos: string[] }[] = [];
   let iso = hoje;
   for (let i = 0; i < dias; i++) {
-    if (afastado(id, iso, cad.afastamentos || [])) { iso = proxDia(iso); continue; } // férias, dispensa…
+    if (afastado(id, iso, cad.afastamentos || []) || dispensadoNoDia(id, iso, cad.afastamentos)) { iso = proxDia(iso); continue; } // férias, dispensa…
     const a = assignDia(iso, cad, escalas, idDe);
     const servicos: string[] = [];
     for (const [k, ids] of Object.entries(a)) if ((ids || []).includes(id)) servicos.push(k); // devolve a CHAVE do serviço

@@ -1,3 +1,4 @@
+import { TEXTO_DISPENSA } from "@/lib/escalaMotor";
 import fs from "fs";
 import path from "path";
 import {
@@ -15,7 +16,7 @@ import { linhasExtra, type EscalaComCamposExtra } from "@/lib/escalaExtraCampos"
    assinatura do Chefe do P/1. Pensado para arquivo oficial.
    ========================================================================= */
 
-type Slot = { titular?: string; permuta?: string | null };
+type Slot = { titular?: string; permuta?: string | null; dispensa?: string };
 type Expediente = {
   horario?: string; cmt?: string; subcmt?: string;
   // CMT/SUBCMT/ADM da FT sao listas — permite mais de uma pessoa em cada papel.
@@ -67,7 +68,8 @@ function limpa(s?: string | null): string { return String(s || "").replace(/<[^>
 function nomeSlot(sl?: Slot | null): string {
   const base = limpa(sl?.titular); if (!base) return "";
   const perm = limpa(sl?.permuta);
-  return perm ? `${base}  (PERMUTA- ${perm})` : base;
+  const disp = (de: string) => (sl?.dispensa === de ? `  (${TEXTO_DISPENSA})` : "");
+  return base + disp("titular") + (perm ? `  (PERMUTA- ${perm})${disp("permuta")}` : "");
 }
 // Aceita tambem string solta (dias salvos antes de virar lista) sem quebrar.
 function lista(arr?: Slot[] | string | null): string {

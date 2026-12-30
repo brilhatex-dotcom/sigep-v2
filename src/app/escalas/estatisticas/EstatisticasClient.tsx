@@ -1,5 +1,6 @@
 "use client";
 
+import { vagaDispensada } from "@/lib/escalaMotor";
 import { useEffect, useMemo, useState } from "react";
 import { comTema } from "@/lib/tema";
 
@@ -61,7 +62,7 @@ export default function EstatisticasClient() {
         const slots: Slot[] = lista ? (Array.isArray(val) ? val : (val ? [val] : [])) : (val ? [val] : []);
         for (const sl of slots) {
           const nome = limpa(sl?.permuta) || limpa(sl?.titular); // com permuta, conta para quem tirou o serviço
-          if (!nome) continue;
+          if (!nome || vagaDispensada(sl)) continue;
           servicos.set(nome, (servicos.get(nome) || 0) + 1);
           if (!diasTrab.has(nome)) diasTrab.set(nome, new Set());
           diasTrab.get(nome)!.add(iso);
