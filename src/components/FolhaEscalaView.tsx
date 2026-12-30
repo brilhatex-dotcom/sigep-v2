@@ -377,11 +377,13 @@ export default function FolhaEscalaView({
                             <span className="ft-rotulo">CMT</span>
                             <ListaTexto valor={exp.cmtFt} centro semPermuta />
                           </div>
-                          <div className="ft-grupo">
-                            <span className="ft-rotulo">SUBCMT</span>
-                            <ListaTexto valor={exp.subcmtFt} centro semPermuta />
-                          </div>
-                          {/* ADM saiu da FT; só aparece em escala antiga que tinha alguém nela */}
+                          {/* SUBCMT e ADM saíram da FT; só aparecem em escala antiga que tinha alguém nelas */}
+                          {comoLista(exp.subcmtFt).some((x) => semTags(String(x?.titular ?? ""))) && (
+                            <div className="ft-grupo">
+                              <span className="ft-rotulo">SUBCMT</span>
+                              <ListaTexto valor={exp.subcmtFt} centro semPermuta />
+                            </div>
+                          )}
                           {comoLista(exp.adm).some((x) => semTags(String(x?.titular ?? ""))) && (
                             <div className="ft-grupo">
                               <span className="ft-rotulo">ADM</span>

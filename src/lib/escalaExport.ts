@@ -169,8 +169,8 @@ function expedienteDocx(e: EscalaDia): Table | null {
         ? celValor(ft, 39, true)
         : celValorRotulado([
             { rotulo: "CMT", texto: lista(ex.cmtFt) },
-            { rotulo: "SUBCMT", texto: lista(ex.subcmtFt) },
-            // ADM saiu da FT; só entra em escala antiga que tinha alguém nela
+            // SUBCMT e ADM saíram da FT; só entram em escala antiga que tinha alguém nelas
+            ...(lista(ex.subcmtFt) ? [{ rotulo: "SUBCMT", texto: lista(ex.subcmtFt) }] : []),
             ...(lista(ex.adm) ? [{ rotulo: "ADM", texto: lista(ex.adm) }] : []),
           ], 39),
       celRotulo("P4", 15), celValor(val("", ex.p4), 37, true),
@@ -507,8 +507,8 @@ export async function gerarEscalaPdf(input: EscalaExportInput): Promise<Uint8Arr
       };
       const ftTexto = feriado ? ft : [
         linhaRotulada("CMT", ex.cmtFt),
-        linhaRotulada("SUBCMT", ex.subcmtFt),
-        // ADM saiu da FT; só entra em escala antiga que tinha alguém nela
+        // SUBCMT e ADM saíram da FT; só entram em escala antiga que tinha alguém nelas
+        ...(lista(ex.subcmtFt) ? [linhaRotulada("SUBCMT", ex.subcmtFt)] : []),
         ...(lista(ex.adm) ? [linhaRotulada("ADM", ex.adm)] : []),
       ].join("\n");
       r4("FT", ftTexto, "P4", v("", ex.p4));
