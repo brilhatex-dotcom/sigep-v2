@@ -625,7 +625,7 @@ function expedientePadrao(): Expediente {
     cmt: "TC QOEM Flávio",
     subcmt: "Major QOEM Frans",
     cmtFt: [s("Major QOEM Paulo Roberto")],
-    subcmtFt: [s("Asp Of QOEM Macedo")],
+    subcmtFt: [],
     adm: [],
     p4: [
       s("Major QOE Herbert"),
@@ -2981,7 +2981,9 @@ export default function EscalaClient() {
       const noCadastro = classificarPatente(efMap[id]?.postoGrad || "").ordem;
       return naFolha !== 99 && noCadastro !== 99 && naFolha !== noCadastro ? nomeDe(id) : "";
     };
-    const LISTAS: (keyof Expediente)[] = ["cmtFt", "subcmtFt", "adm", "p1", "p3", "p4", "rondaEscolar", "patrulha"];
+    // o SUBCMT da FT saiu da folha: de hoje em diante não herda nem guarda nome
+    if (asSlots(exp.subcmtFt).some((sl) => semTags(sl?.titular || "").trim())) { exp.subcmtFt = []; mudou = true; }
+    const LISTAS: (keyof Expediente)[] = ["cmtFt", "adm", "p1", "p3", "p4", "rondaEscolar", "patrulha"];
     const COM_CPU = new Set<keyof Expediente>(["p1", "p3", "p4", "rondaEscolar", "patrulha"]);
     for (const k of LISTAS) {
       const cur = asSlots((exp as any)[k]);
@@ -3918,13 +3920,15 @@ export default function EscalaClient() {
                               <span className="ft-rotulo">CMT</span>
                               <SlotList efetivo={efetivo} semPermuta centro slots={asSlots(e.expediente.cmtFt)} onChange={(arr) => editE((d) => { d.expediente.cmtFt = arr; })} />
                             </div>
-                            <div className="ft-grupo">
-                              <span className="ft-rotulo">SUBCMT</span>
-                              <SlotList efetivo={efetivo} semPermuta centro slots={asSlots(e.expediente.subcmtFt)} onChange={(arr) => editE((d) => { d.expediente.subcmtFt = arr; })} />
-                            </div>
-                            {/* A linha ADM saiu da FT. Só reaparece numa escala ANTIGA
-                                que ainda tem alguém nela — para dar para tirar o nome;
-                                vazia, ela não existe mais. */}
+                            {/* As linhas SUBCMT e ADM saíram da FT. Só reaparecem numa
+                                escala ANTIGA que ainda tem alguém nelas — para dar para
+                                tirar o nome; vazias, não existem mais. */}
+                            {asSlots(e.expediente.subcmtFt).some((x) => semTags(x?.titular || "").trim()) && (
+                              <div className="ft-grupo">
+                                <span className="ft-rotulo">SUBCMT</span>
+                                <SlotList efetivo={efetivo} semPermuta centro slots={asSlots(e.expediente.subcmtFt)} onChange={(arr) => editE((d) => { d.expediente.subcmtFt = arr; })} />
+                              </div>
+                            )}
                             {asSlots(e.expediente.adm).some((x) => String(x?.titular || "").replace(/<[^>]*>/g, "").trim()) && (
                               <div className="ft-grupo">
                                 <span className="ft-rotulo">ADM</span>
