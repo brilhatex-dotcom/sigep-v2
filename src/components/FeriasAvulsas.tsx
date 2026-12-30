@@ -4,44 +4,22 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plane, Plus, Trash2, Search, FileText } from "lucide-react";
 import MemorandoFerias, { DadosMemorando } from "@/components/MemorandoFerias";
-import { classificarPatente } from "@/lib/patentes";
+import { isoBR, memorandoDaAvulsa, numeroMemo, periodosDaAvulsa, type FeriasAvulsa } from "@/lib/feriasAtrasadas";
 import { avisar, confirmar } from "@/components/Avisos";
 
 /* Férias em DATAS SOLTAS (individual), fora do plano por equipes.
    Conta como "Férias" na situacao (dashboard/lotacao/efetivo/organograma). */
 
-type Avulsa = { id: string; idPmma: string; nome: string; inicio: string; fim: string; obs: string; numero?: number };
+type Avulsa = FeriasAvulsa & { numero?: number };
 type Militar = { id: string; postoGrad?: string; numeroBarra?: string; nome?: string; nomeGuerra?: string; quadro?: string; matricula?: string };
 
-function brData(iso: string) { return iso && iso.length >= 10 ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : iso; }
 function nomeMil(m: Militar) { return [m.postoGrad, m.nomeGuerra || m.nome].filter(Boolean).join(" "); }
-// dias corridos (inclusivo) e o dia seguinte ao fim (apresentação).
-function diasInclusivo(inicio: string, fim: string): number {
-  if (inicio.length < 10 || fim.length < 10) return 0;
-  const a = new Date(inicio + "T00:00:00"), b = new Date(fim + "T00:00:00");
-  const d = Math.round((b.getTime() - a.getTime()) / 86400000) + 1;
-  return d > 0 ? d : 0;
-}
-function diaSeguinteBR(fimIso: string): string {
-  if (fimIso.length < 10) return "";
-  const b = new Date(fimIso + "T00:00:00");
-  b.setDate(b.getDate() + 1);
-  return `${String(b.getDate()).padStart(2, "0")}/${String(b.getMonth() + 1).padStart(2, "0")}/${b.getFullYear()}`;
-}
-function ehOficialPosto(posto?: string): boolean { return classificarPatente(posto ?? "").ordem <= 7; }
-// Numero do memorando: calculado no servidor (lib/numeracaoMemorandos) e vem
-// pronto da API. O avulso entra na fila UNICA do plano, logo depois da equipe
-// que estava de ferias na data em que foi cadastrado — nao tem serie propria.
-// Sem numero (ex.: avulsa sem data de inicio) cai na linha em branco de antes.
-function numeroMemo(a: Avulsa): string {
-  return typeof a.numero === "number" && a.numero > 0 ? String(a.numero).padStart(3, "0") : "____";
-}
 // Ano do memorando = ano de inicio das ferias, que e o ano do plano em que a
 // avulsa foi numerada. Nao usa o ano selecionado na tela: um periodo que vira o
 // ano aparece nas duas listagens mas o documento sai sempre com o ano da fila.
 function anoMemo(a: Avulsa, anoTela: string): string { return (a.inicio || "").slice(0, 4) || anoTela; }
 
-export default function FeriasAvulsas({ ano, isAdmin }: { ano: string; isAdmin: boolean }) {
+export default function FeriasAvulsas({ ano, isAdmin, versao = "" }: { ano: string; isAdmin: boolean; versao?: string }) {
   const [avulsas, setAvulsas] = useState<Avulsa[]>([]);
   const [efetivo, setEfetivo] = useState<Militar[]>([]);
   const [busca, setBusca] = useState("");
@@ -58,7 +36,9 @@ export default function FeriasAvulsas({ ano, isAdmin }: { ano: string; isAdmin: 
     fetch(`/api/ferias/avulsas?ano=${encodeURIComponent(ano)}`).then((r) => r.ok ? r.json() : null)
       .then((d) => setAvulsas(Array.isArray(d?.avulsas) ? d.avulsas : [])).catch(() => {});
   };
-  useEffect(() => { carregar(); /* eslint-disable-next-line */ }, [ano]);
+  // `versao`: as atrasadas incluídas ou tiradas pela janela da equipe
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { carregar(); }, [ano, versao]);
   useEffect(() => {
     fetch("/api/efetivo").then((r) => r.ok ? r.json() : null)
       .then((d) => setEfetivo((d?.efetivo || d || []) as Militar[])).catch(() => {});
@@ -88,23 +68,7 @@ export default function FeriasAvulsas({ ano, isAdmin }: { ano: string; isAdmin: 
     finally { setSalvando(false); }
   };
   const abrirMemorando = (a: Avulsa) => {
-    const f = efetivo.find((m) => m.id === a.idPmma);
-    const posto = f?.postoGrad || "";
-    setMemo({
-      ano: anoMemo(a, ano),
-      dados: {
-        numero: numeroMemo(a),
-        postoGrad: posto,
-        numeroBarra: f?.numeroBarra || "",
-        nome: f?.nome || a.nome || "",
-        quadro: f?.quadro || "",
-        ehOficial: ehOficialPosto(posto),
-        inicioBR: brData(a.inicio),
-        apresentacaoBR: diaSeguinteBR(a.fim),
-        diasFerias: diasInclusivo(a.inicio, a.fim),
-        nomeGuerra: f?.nomeGuerra || "",
-      },
-    });
+    setMemo({ ano: anoMemo(a, ano), dados: memorandoDaAvulsa(a, efetivo.find((m) => m.id === a.idPmma)) });
   };
 
   const remover = async (id: string) => {
@@ -192,10 +156,11 @@ export default function FeriasAvulsas({ ano, isAdmin }: { ano: string; isAdmin: 
                 <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-white">
                   {a.nome || a.idPmma}
                   <span className="rounded border border-[#D4AF37]/30 px-1.5 py-0.5 text-[10px] font-medium text-[#D4AF37]" title="Número do memorando na numeração contínua do plano de férias">
-                    Memo nº {numeroMemo(a)}/{anoMemo(a, ano)}
+                    Memo nº {numeroMemo(a.numero)}/{anoMemo(a, ano)}
                   </span>
+                  {a.atrasada && <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-300">atrasadas do plano de {a.exercicio} · com a equipe {a.equipe}</span>}
                 </p>
-                <p className="text-xs text-[#94A3B8]">{brData(a.inicio)} a {brData(a.fim)}{a.obs ? ` · ${a.obs}` : ""}</p>
+                <p className="text-xs text-[#94A3B8]">{periodosDaAvulsa(a).map((p) => `${isoBR(p.inicio)} a ${isoBR(p.fim)}`).join(" e ")}{a.obs ? ` · ${a.obs}` : ""}</p>
               </div>
               <div className="flex items-center gap-2">
                 <button onClick={() => abrirMemorando(a)} className="inline-flex items-center gap-1 rounded border border-[#D4AF37]/30 px-2 py-1 text-xs text-[#D4AF37] transition hover:bg-[#D4AF37] hover:text-[#1a1205]"><FileText className="h-3 w-3" /> Memorando</button>

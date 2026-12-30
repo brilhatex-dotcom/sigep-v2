@@ -21,6 +21,7 @@
    internas (ver lib/escalaMotor, "JMS: PRONTO, COM RESTRIÇÃO"). Quem foi
    baixado do serviço ativo sai pela chave (6).
    ========================================================================= */
+import { periodosDaAvulsa } from "@/lib/feriasAtrasadas";
 
 export type TipoAfastamento =
   | "ferias" | "missao" | "curso" | "licenca_premio"
@@ -106,7 +107,7 @@ export type EquipeLicencaLite = {
   periodoInicio: string | null; periodoFim: string | null;
 };
 export type MembroLite = { idPmma: string; numeroEquipe: string; anoGozo: string };
-export type AvulsaLite = { idPmma?: string; inicio?: string; fim?: string };
+export type AvulsaLite = { idPmma?: string; inicio?: string; fim?: string; atrasada?: boolean; equipe?: string; periodo2?: { inicio: string; fim: string } };
 export type FichaLite = {
   id: string;
   situacao?: string | null;
@@ -184,13 +185,17 @@ export function montarAfastamentos(f: Fontes): Afastamento[] {
      para aquela pessoa e para aquelas datas, prevalece sobre o período geral
      da equipe que ele cruza. Avulsa em OUTRA época do ano não cancela nada —
      só substitui o período em que se sobrepõe. */
-  const avulsasDe = new Map<string, { inicio: string; fim: string }[]>();
+  const avulsasDe = new Map<string, { inicio: string; fim: string; origem: string }[]>();
   for (const a of f.avulsas || []) {
-    const i = toISO(a?.inicio), fi = toISO(a?.fim);
-    if (!a?.idPmma || !i || !fi) continue;
+    if (!a?.idPmma) continue;
     const id = String(a.idPmma);
-    if (!avulsasDe.has(id)) avulsasDe.set(id, []);
-    avulsasDe.get(id)!.push({ inicio: i, fim: fi });
+    const origem = a.atrasada ? `férias atrasadas — junto com a equipe ${a.equipe}` : "memorando de férias avulsa";
+    for (const p of periodosDaAvulsa(a)) {
+      const i = toISO(p.inicio), fi = toISO(p.fim);
+      if (!i || !fi) continue;
+      if (!avulsasDe.has(id)) avulsasDe.set(id, []);
+      avulsasDe.get(id)!.push({ inicio: i, fim: fi, origem });
+    }
   }
 
   /* ---- 1) FÉRIAS do plano -------------------------------------------
@@ -241,7 +246,7 @@ export function montarAfastamentos(f: Fontes): Afastamento[] {
   // ---- 3) FÉRIAS AVULSAS (datas soltas), já lidas lá em cima ----
   for (const [id, lista] of avulsasDe) {
     for (const p of lista) out.push({ militar: id, tipo: "ferias", inicio: p.inicio, fim: p.fim,
-                                      origem: "memorando de férias avulsa" });
+                                      origem: p.origem });
   }
 
   const fichas = f.fichas || [];

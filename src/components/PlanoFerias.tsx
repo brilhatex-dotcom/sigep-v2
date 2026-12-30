@@ -24,6 +24,7 @@ import {
   FileSpreadsheet,
   Undo2,
 } from "lucide-react";
+import { FormAtrasada, ListaAtrasadas, type AtrasadaView } from "@/components/FeriasAtrasadas";
 import MemorandoFerias, { DadosMemorando } from "@/components/MemorandoFerias";
 import { grupoDoMilitar, rotuloDoGrupo } from "@/lib/distribuirEquipes";
 import { formatarLotacao } from "@/lib/formatarLotacao";
@@ -127,6 +128,7 @@ export default function PlanoFerias({
   numerosMemorando,
   onTrocarAno,
   postergadosIniciais = [],
+  atrasadas = [],
   reequilibrioEm = null,
 }: {
   anos: string[];
@@ -138,6 +140,7 @@ export default function PlanoFerias({
   isAdmin: boolean;
   numerosMemorando: Record<string, number>;
   onTrocarAno: (ano: string) => void;
+  atrasadas?: AtrasadaView[];
   postergadosIniciais?: { idPmma: string; nome: string; motivo: string; data: string; exercicio?: string }[];
   // quando houve o último reequilíbrio deste plano (há cópia para desfazer)
   reequilibrioEm?: string | null;
@@ -397,15 +400,16 @@ export default function PlanoFerias({
     finally { setReequilibrando(false); }
   }
 
-  // quem já está no plano deste ano (em qualquer equipe) — para não oferecer
-  // duas vezes na busca
-  const idsNoPlano = useMemo(
-    () => new Set(equipes.flatMap((e) => e.membros.map((m) => m.efetivoId))),
+  // em que equipe cada um está no plano deste ano
+  const equipeDe = useMemo(
+    () => new Map(equipes.flatMap((e) => e.membros.map((m) => [m.efetivoId, e.numeroEquipe] as const))),
     [equipes]
   );
+  // já está em outra equipe: só entra aqui com as férias ATRASADAS, com motivo
+  const [atrasada, setAtrasada] = useState<{ id: string; rotulo: string } | null>(null);
 
   const abrirAdicionar = () => {
-    setAddAberto(true); setAddBusca(""); setAddMsg("");
+    setAddAberto(true); setAddBusca(""); setAddMsg(""); setAtrasada(null);
     if (addLista.length) return;
     fetch("/api/efetivo").then((r) => (r.ok ? r.json() : null))
       .then((d) => setAddLista((d?.efetivo || d || []) as typeof addLista)).catch(() => {});
@@ -415,10 +419,10 @@ export default function PlanoFerias({
     const t = addBusca.trim().toLowerCase();
     if (!t) return [];
     return addLista
-      .filter((m) => !idsNoPlano.has(m.id))
+      .filter((m) => equipeDe.get(m.id) !== aberta?.numeroEquipe)
       .filter((m) => `${m.postoGrad ?? ""} ${m.nome ?? ""} ${m.nomeGuerra ?? ""} ${m.matricula ?? ""}`.toLowerCase().includes(t))
       .slice(0, 8);
-  }, [addBusca, addLista, idsNoPlano]);
+  }, [addBusca, addLista, equipeDe, aberta?.numeroEquipe]);
 
   async function adicionarMembro(idPmma: string) {
     if (!aberta) return;
@@ -1460,27 +1464,42 @@ export default function PlanoFerias({
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
                     <input
                       value={addBusca}
-                      onChange={(e) => setAddBusca(e.target.value)}
+                      onChange={(e) => { setAddBusca(e.target.value); setAtrasada(null); }}
                       placeholder="Buscar militar por nome ou matrícula..."
                       className="w-full rounded-lg border border-white/10 bg-[#0b1626] py-2 pl-9 pr-3 text-sm text-white outline-none focus:border-emerald-400/50"
                     />
                   </div>
-                  {addBusca.trim() !== "" && (
+                  {atrasada && (
+                    <FormAtrasada
+                      key={atrasada.id}
+                      militar={atrasada}
+                      equipeAtual={equipeDe.get(atrasada.id) ?? ""}
+                      equipe={aberta.numeroEquipe}
+                      ano={anoSelecionado}
+                      periodos={aberta.periodos.map((p) => ({ inicio: brParaISO(p.inicioBR), fim: brParaISO(p.fimBR) })).filter((p) => p.inicio && p.fim)}
+                      onCancelar={() => setAtrasada(null)}
+                      onSalvo={() => { setAtrasada(null); setAddBusca(""); setAddAberto(false); router.refresh(); }}
+                    />
+                  )}
+                  {!atrasada && addBusca.trim() !== "" && (
                     <div className="mt-1 overflow-hidden rounded-lg border border-white/10 bg-[#0b1626]">
                       {resultadosAdd.length === 0 ? (
                         <div className="px-3 py-2 text-xs text-[#94A3B8]">
-                          Nenhum militar disponível (quem já está no plano de {anoSelecionado} não aparece aqui).
+                          Nenhum militar encontrado (quem já está nesta equipe não aparece aqui).
                         </div>
                       ) : resultadosAdd.map((m) => (
                         <button
                           key={m.id}
-                          onClick={() => adicionarMembro(m.id)}
+                          onClick={() => equipeDe.has(m.id)
+                            ? setAtrasada({ id: m.id, rotulo: [m.postoGrad, m.nomeGuerra || m.nome].filter(Boolean).join(" ") })
+                            : adicionarMembro(m.id)}
                           disabled={addSalvando === m.id}
                           className="flex w-full items-center justify-between px-3 py-2 text-left text-sm text-white hover:bg-white/5 disabled:opacity-50"
                         >
                           <span>
                             {[m.postoGrad, m.nomeGuerra || m.nome].filter(Boolean).join(" ")}
                             {m.matricula && <span className="ml-2 text-xs text-[#94A3B8]">mat {m.matricula}</span>}
+                            {equipeDe.has(m.id) && <span className="ml-2 text-xs text-amber-300">já está na equipe {equipeDe.get(m.id)} · incluir férias atrasadas</span>}
                           </span>
                           {addSalvando === m.id
                             ? <Loader2 className="h-4 w-4 animate-spin text-[#94A3B8]" />
@@ -1602,6 +1621,8 @@ export default function PlanoFerias({
                   </tbody>
                 </table>
               </TabelaCartao>
+
+              <ListaAtrasadas itens={atrasadas.filter((a) => a.equipe === aberta.numeroEquipe)} isAdmin={isAdmin} onMudou={() => router.refresh()} />
 
               <div className="mt-4 flex shrink-0 justify-end">
                 <button

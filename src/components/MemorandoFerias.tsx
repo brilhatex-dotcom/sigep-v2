@@ -25,6 +25,7 @@ export type DadosMemorando = {
      volta em apresentacaoBR "por necessidade do serviço" e goza os dias
      restantes a partir de inicio2BR, apresentando-se em apres2BR. */
   sustacao?: { motivo?: string; inicio2BR: string; apres2BR: string };
+  exercicio?: string;        // opcional: férias atrasadas (default: ano anterior ao do gozo)
 };
 
 export const OBS_PADRAO =
@@ -294,7 +295,7 @@ function MemorandoDoc({ dados, ano, onFechar, variante = "ferias", chefe, tipoAs
     apres2Extenso: useRef(`<strong><u>${apres2Texto}</u></strong>`),
     dias:          useRef(`${dados.diasFerias}`),
     prazo:         useRef(prazoLic),
-    exercicio:     useRef(`${Number(ano) - 1}`),
+    exercicio:     useRef(dados.exercicio || `${Number(ano) - 1}`),
     observacao:    useRef(obsInicial),
     assinaturaAo:  useRef(`${assinaturaHtml}`),
     nomeCmt:       useRef(chefe?.nome || ""),

@@ -239,6 +239,7 @@ export async function problemasDoPlano(ano: string): Promise<{ saidos: ProblemaP
   const avulsasDe = new Map<string, string[]>();
   for (const a of json("ferias_avulsas")) {
     const id = String(a?.idPmma || "");
+    if (a?.atrasada) continue;                // exceção com motivo (lib/feriasAtrasadas)
     if (!id || !porMilitar.has(id) || String(a?.inicio || "").slice(0, 4) !== ano) continue;
     avulsasDe.set(id, [...(avulsasDe.get(id) || []), `${dm(a.inicio)} a ${dm(a.fim)}`]);
   }
