@@ -7,6 +7,8 @@ import { tetoNoDia, type VigenciaTeto, parsePadrao, timeDoDia, incluiComReducao,
 import { usePulso, avisarMudanca } from "@/lib/sincronia";
 import { criarGravador, useGravacao } from "@/lib/gravacaoEscala";
 import { mesclar3 } from "@/lib/escalaMescla";
+import { comparar, type Contexto, type Plano } from "@/lib/mapaHistorico";
+import VoltarNoTempo from "./VoltarNoTempo";
 import { novaEscala } from "../EscalaClient";
 import { avisar, confirmar } from "@/components/Avisos";
 import { compararAntiguidade } from "@/lib/antiguidade";
@@ -1265,8 +1267,20 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
   };
   /* Grava os dias juntando com o que outra tela gravou no meio (lib/gravacaoEscala).
      Não gravou: a tela volta ao que era e avisa. */
-  const gravDias = useMemo(() => criarGravador<Record<string, any>>(`/api/escala-dias${qs}`, "escalas", "Falha ao salvar o dia."), [qs]);
-  const gravarDias = async (novo: Record<string, any>, antes: Record<string, any>): Promise<boolean> => {
+  /* Cada gravação leva junto os lugares que mudou (lib/mapaHistorico), para o
+     Desfazer. O contexto diz a que ação ela pertence: mexer no quadro grava as
+     equipes E os dias, e as duas coisas se desfazem juntas. */
+  const contextos = useRef(new WeakMap<object, Contexto>());
+  const historicoDe = (k: "dias" | "cad") => (antes: object, depois: object, pedido: object) => {
+    const muds = comparar(k, antes, depois);
+    if (!muds.length) return null;
+    let ctx = contextos.current.get(pedido);
+    if (!ctx) contextos.current.set(pedido, ctx = { lote: crypto.randomUUID(), tipo: "edicao", ref: "" });
+    return { historico: { ...ctx, muds } };
+  };
+  const gravDias = useMemo(() => criarGravador<Record<string, any>>(`/api/escala-dias${qs}`, "escalas", "Falha ao salvar o dia.", historicoDe("dias")), [qs]);
+  const gravarDias = async (novo: Record<string, any>, antes: Record<string, any>, ctx?: Contexto): Promise<boolean> => {
+    if (ctx) contextos.current.set(novo, ctx);
     setEscalas(novo);
     const r = await gravDias.gravar(novo);
     if (!r.ok) {
@@ -1453,6 +1467,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
       if (!escopo) { try { localStorage.setItem("sigep_cadastro", JSON.stringify(v)); } catch {} } // cache só da sede
       avisarMudanca("escala");                 // outras abas atualizam na hora
     },
+    extra: historicoDe("cad"),
   });
 
   /* Atualizacao ao vivo pelo pulso do sistema (lib/sincronia): mudancas de
@@ -1759,7 +1774,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
       novo[iso] = dia;
     }
     if (silent && !mudou) return; // nada mudou de fato
-    if (!await gravarDias(novo, escalasAtual)) return;
+    if (!await gravarDias(novo, escalasAtual, silent && loteQuadro.current ? { lote: loteQuadro.current, tipo: "edicao", ref: "" } : undefined)) return;
     if (!silent) avisar("Quadro aplicado aos dias futuros. ✅");
     if (soltas.length) avisar(`O titular mudou, então a permuta saiu junto: ${soltas.join("; ")}. Confira na escala do dia.`, "atencao");
   };
@@ -1767,10 +1782,31 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
 
   // Auto: ao editar o QUADRO, reaplica sozinho aos dias futuros (debounce).
   const autoTimer = useRef<any>(null);
+  const loteQuadro = useRef("");
   const setCadQuadro = (updater: (c: Cadastro) => Cadastro) => {
-    setCad(updater);
+    if (!autoTimer.current) loteQuadro.current = crypto.randomUUID();
+    const ctx: Contexto = { lote: loteQuadro.current, tipo: "edicao", ref: "" };
+    setCad((c) => { const n = updater(c); if (n !== c) contextos.current.set(n, ctx); return n; });
     if (autoTimer.current) clearTimeout(autoTimer.current);
-    autoTimer.current = setTimeout(() => { reaplicarQuadroCore(true); }, 1200);
+    autoTimer.current = setTimeout(() => { autoTimer.current = null; reaplicarQuadroCore(true); }, 1200);
+  };
+
+  /* Desfazer / voltar no tempo: parte sempre do que está gravado AGORA. */
+  const estadoGravado = async () => {
+    if (!gravDias.pronto() || !gravCad.pronto()) return "O Mapa ainda está carregando. Tente de novo em alguns segundos.";
+    if (autoTimer.current || gravDias.ocupado() || gravCad.ocupado() || !gravCad.igualABase(cadRef.current))
+      return "Ainda estou gravando a última mudança. Tente de novo em alguns segundos.";
+    await puxar();
+    return { valores: { dias: gravDias.base()!, cad: gravCad.base()! as Record<string, any> }, marca: `${gravDias.versao()}|${gravCad.versao()}` };
+  };
+  const aplicarPlano = async (p: Plano): Promise<boolean> => {
+    if (p.volta.some((x) => x.k === "dias") && !await gravarDias(p.valores.dias, gravDias.base()!, p.ctx)) return false;
+    if (p.volta.some((x) => x.k === "cad")) {
+      const n = p.valores.cad as Cadastro;
+      contextos.current.set(n, p.ctx);
+      setCad(n);                                  // grava sozinho (useGravacao)
+    }
+    return true;
   };
 
   // Quando numa tela por serviço, o "Por militar" mostra só a força daquela tela.
@@ -1935,6 +1971,7 @@ export default function MapaClient({ servico, escopo }: { servico?: string; esco
             <button className={vista === "servico" ? "on" : ""} onClick={() => setVista("servico")}>Por serviço</button>
             <button className={vista === "militar" ? "on" : ""} onClick={() => setVista("militar")}>Por militar</button>
           </div>
+          {!grupo && <VoltarNoTempo qs={qs} nomeDe={nomeDe} estado={estadoGravado} aplicar={aplicarPlano} />}
           <button className="mp-btn print" onClick={() => window.print()}>🖨 Imprimir</button>
           <a className="mp-btn" href="/escalas">Escala diária →</a>
         </div>
@@ -2531,6 +2568,7 @@ const CSS = `
 .mp-nav{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
 .mp-btn{ background:#16243a; color:#E8EEF6; border:1px solid #2b3f63; border-radius:8px; padding:8px 12px; font-size:13px; cursor:pointer; text-decoration:none; display:inline-block; }
 .mp-btn:hover{ border-color:#D4AF37; }
+.mp-btn:disabled{ opacity:.55; cursor:wait; }
 .mp-btn.back{ background:#22324f; font-weight:600; }
 .mp-btn.print{ background:#1b3a2a; border-color:#2e6b48; color:#bff0d0; }
 .mp-mes{ min-width:120px; text-align:center; font-weight:600; text-transform:capitalize; }

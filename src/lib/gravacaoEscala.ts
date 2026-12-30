@@ -34,7 +34,11 @@ export type Gravador<T> = {
    (sessão trocada, escopo errado): aplicar seria apagar a escala da tela. */
 const esvaziaria = (novo: object, atual: object) => Object.keys(novo).length === 0 && Object.keys(atual).length > 0;
 
-export function criarGravador<T extends object>(url: string, campo: "escalas" | "cad", falha: string): Gravador<T> {
+/* Dados a mais no corpo da gravação (o histórico do Mapa). `antes` é o que está
+   no servidor e vai ser trocado; `pedido` é o objeto que a tela mandou gravar. */
+export type Extra<T> = (antes: T, depois: T, pedido: T) => object | null;
+
+export function criarGravador<T extends object>(url: string, campo: "escalas" | "cad", falha: string, extra?: Extra<T>): Gravador<T> {
   let atual: { valor: T; json: string; versao: string } | null = null;
   let fila: Promise<unknown> = Promise.resolve();
   let emCurso = 0, serie = 0;
@@ -53,7 +57,7 @@ export function criarGravador<T extends object>(url: string, campo: "escalas" | 
     for (let i = 0; i < 6; i++) {
       const r = await fetch(url, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ [campo]: meu, versao: atual.versao }),
+        body: JSON.stringify({ ...extra?.(atual.valor, meu, meuPedido), [campo]: meu, versao: atual.versao }),
       });
       const d = await r.json().catch(() => ({} as any));
       if (r.ok) { definir(meu, String(d.versao || "")); return { ok: true, valor: meu, mesclou }; }
@@ -100,7 +104,7 @@ export function criarGravador<T extends object>(url: string, campo: "escalas" | 
 
 /* Liga um estado da tela ao servidor: grava sozinho depois de uma pausa na
    edição, junta com a edição alheia e insiste quando falha. */
-export function useGravacao<T extends object>({ url, campo, valor, setValor, atraso, falha, aoGravar, aoFalhar }: {
+export function useGravacao<T extends object>({ url, campo, valor, setValor, atraso, falha, aoGravar, aoFalhar, extra }: {
   url: string;
   campo: "escalas" | "cad";
   valor: T | null;
@@ -109,8 +113,10 @@ export function useGravacao<T extends object>({ url, campo, valor, setValor, atr
   falha: string;
   aoGravar?: (valor: T) => void;                // gravou (limpe o aviso aqui)
   aoFalhar?: (texto: string) => void;
+  extra?: Extra<T>;
 }): Gravador<T> & { atualizar: () => Promise<void> } {
-  const g = useMemo(() => criarGravador<T>(url, campo, falha), [url, campo, falha]);
+  const extraRef = useRef(extra); extraRef.current = extra;
+  const g = useMemo(() => criarGravador<T>(url, campo, falha, (a, d, p) => extraRef.current?.(a, d, p) ?? null), [url, campo, falha]);
   const valorRef = useRef(valor); valorRef.current = valor;
   const cb = useRef({ setValor, aoGravar, aoFalhar }); cb.current = { setValor, aoGravar, aoFalhar };
   const timer = useRef<any>(null);
