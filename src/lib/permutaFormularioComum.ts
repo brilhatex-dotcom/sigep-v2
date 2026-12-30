@@ -46,10 +46,18 @@ export type AssinaturaPdf = {
   resalvo?: boolean;   // a assinatura está no arquivo, mas ele foi salvo de novo por outro aplicativo
 };
 
-/* DISPENSA (apreensão de arma): na planilha vem "DISPENSA ARMA DE FOGO" no
-   lugar do solicitado. Não é nome de substituto — o policial só folga. */
+/* DISPENSA (apreensão de arma): na planilha vem "DISPENSA ARMA DE FOGO" ou
+   "APREENSÃO DE ARMA" no lugar do solicitado. Não é nome de substituto — o
+   policial só folga. */
+export const textoDeDispensa = (t: string | null | undefined): boolean => /dispensa|apreensao/.test(normCab(String(t || "")));
 export function ehDispensa(p: { solicitadoTexto?: string; solicitadoId?: string }): boolean {
-  return !p.solicitadoId && /dispensa/i.test(String(p.solicitadoTexto || ""));
+  return !p.solicitadoId && textoDeDispensa(p.solicitadoTexto);
+}
+
+/* Nº do documento que dá direito à dispensa ("820-09102025", "333351/2026"):
+   é digitado na coluna do PDF ou, às vezes, na do e-mail. */
+export function documentoDaDispensa(p: { pdf?: string; email?: string }): string {
+  return [p.pdf, p.email].map((t) => String(t || "").trim()).find((t) => /\d/.test(t) && !/^https?:|@/i.test(t)) || "";
 }
 
 export type PermutaFormulario = {
@@ -223,6 +231,8 @@ export function lerLinhaPlanilha(o: Record<string, unknown>): LinhaLida {
   }
   r.solicitante = textoDoMilitar(parte.solicitante);
   r.solicitado = textoDoMilitar(parte.solicitado);
+  // "DISPENSA ARMA DE FOGO" escrito só na primeira coluna
+  if (!r.solicitado && textoDeDispensa(r.carimbo)) r.solicitado = r.carimbo;
   return r;
 }
 
