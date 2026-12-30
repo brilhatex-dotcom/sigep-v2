@@ -20,6 +20,9 @@ import { compararAntiguidade, type ParaAntiguidade } from "@/lib/antiguidade";
    seguintes sobem um numero. Como ela sempre cai DEPOIS do que ja comecou, quem
    ja saiu nao muda de numero.
 
+   As ferias ATRASADAS, gozadas junto com uma equipe, vem logo depois dos
+   militares dela: a equipe nao muda de numero.
+
    Nada e gravado: o numero e derivado da posicao na fila. Assim nunca existem
    dois memorandos com o mesmo numero. */
 
@@ -32,7 +35,8 @@ export type MembroFila = {
   dataPromocao?: string | null;
   numeroBarra?: string | null;
 };
-export type AvulsaFila = { id: string; ancora: string };
+// equipe: férias ATRASADAS gozadas junto com ela (lib/feriasAtrasadas)
+export type AvulsaFila = { id: string; ancora: string; equipe?: string };
 export type EquipeLpFila = { numeroEquipe: string; periodoInicio: string | null };
 export type MembroLpFila = MembroFila & { membroId: string };
 
@@ -105,6 +109,8 @@ export function montarFila(
         if (ini && ini <= d) idx = i;
       }
     }
+    const daEquipe = a.equipe ? blocos.findIndex((b) => !b.lp && b.numeroEquipe === a.equipe) : -1;
+    if (daEquipe >= 0) idx = daEquipe;
     const lista = baldes.get(idx) ?? [];
     lista.push(a);
     baldes.set(idx, lista);

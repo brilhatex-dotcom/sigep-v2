@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { periodosDaAvulsa } from "@/lib/feriasAtrasadas";
 import AppShell from "@/components/AppShell";
 import MinhasFeriasPainel, { type CartaoFerias, type PeriodoTela } from "@/components/MinhasFeriasPainel";
 import { Palmtree } from "lucide-react";
@@ -77,7 +78,8 @@ export default async function MinhasFeriasPage() {
       if (Array.isArray(lista)) {
         for (const a of lista) {
           if (String(a?.idPmma || "") !== meuId) continue;
-          periodos.push({ rotulo: `Férias avulsa${a?.obs ? " · " + a.obs : ""}`, inicio: a?.inicio || null, fim: a?.fim || null, apres: null, origem: "avulsa" });
+          const rotulo = a?.atrasada ? `Férias atrasadas · plano de ${a.exercicio}` : `Férias avulsa${a?.obs ? " · " + a.obs : ""}`;
+          for (const p of periodosDaAvulsa(a)) periodos.push({ rotulo, inicio: p.inicio, fim: p.fim, apres: null, origem: "avulsa" });
         }
       }
     } catch { /* ignora */ }

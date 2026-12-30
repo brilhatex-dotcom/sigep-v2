@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { montarFila, type Fila } from "@/lib/filaMemorandos";
+import type { FeriasAvulsa } from "@/lib/feriasAtrasadas";
 
 /* Carrega do banco os dados do ano e monta a fila unica dos memorandos de
    ferias (plano por equipes + avulsas intercaladas) e de licenca-premio. A regra de ordenacao fica
@@ -7,15 +8,7 @@ import { montarFila, type Fila } from "@/lib/filaMemorandos";
 
 export const CHAVE_AVULSAS = "ferias_avulsas";
 
-export type AvulsaBruta = {
-  id: string;
-  idPmma: string;
-  nome: string;
-  inicio: string;
-  fim: string;
-  obs: string;
-  criadoEm?: string; // data do cadastro (ISO), que ancora a avulsa na fila
-};
+export type AvulsaBruta = FeriasAvulsa;
 
 export type NumeracaoAno = Fila;
 
@@ -77,7 +70,7 @@ export async function numeracaoDoAno(ano: string): Promise<NumeracaoAno> {
     membros.map(comFicha),
     todasAvulsas
       .filter((a) => anoDaAvulsa(a) === ano)
-      .map((a) => ({ id: a.id, ancora: ancoraDaAvulsa(a) })),
+      .map((a) => ({ id: a.id, ancora: ancoraDaAvulsa(a), equipe: a.atrasada ? a.equipe : undefined })),
     ano,
     equipesLp.map((e) => ({ numeroEquipe: e.numeroEquipe, periodoInicio: e.periodoInicio })),
     membrosLp.map((m) => ({ ...comFicha(m), membroId: m.id })),

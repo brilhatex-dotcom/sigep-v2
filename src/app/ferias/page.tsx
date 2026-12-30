@@ -6,7 +6,8 @@ import AppShell from "@/components/AppShell";
 import PlanoFeriasClient from "@/components/PlanoFeriasClient";
 import FeriasAvulsas from "@/components/FeriasAvulsas";
 import { classificarPatente } from "@/lib/patentes";
-import { numeracaoDoAno } from "@/lib/numeracaoMemorandos";
+import { carregarAvulsas, numeracaoDoAno } from "@/lib/numeracaoMemorandos";
+import type { AtrasadaView } from "@/components/FeriasAtrasadas";
 import {
   paraData,
   dataBR,
@@ -63,7 +64,7 @@ export default async function FeriasPage({
   const planoFuturo = Number(anoSelecionado) > anoCorrente;
 
   // RAPIDEZ: membros, avisos do plano, cópia de reequilíbrio e numeração juntos
-  const [membros, fora, problemas, rowReequilibrio, numeracao] = await Promise.all([
+  const [membros, fora, problemas, rowReequilibrio, numeracao, avulsas] = await Promise.all([
     prisma.membroFerias.findMany({ where: { anoGozo: anoSelecionado } }),
     isAdmin && planoFuturo
       ? foraDoPlano(anoSelecionado).catch((): ItemFora[] => [])
@@ -79,8 +80,10 @@ export default async function FeriasPage({
     // Numeração contínua dos memorandos do ano (plano + férias avulsas
     // intercaladas); de 2027 em diante a LP entra na mesma fila.
     numeracaoDoAno(anoSelecionado),
+    carregarAvulsas().catch(() => []),
   ]);
-  const ids = Array.from(new Set(membros.map((m) => m.idPmma)));
+  const doAno = avulsas.filter((a) => a.atrasada && a.anoPlano === anoSelecionado);
+  const ids = Array.from(new Set([...membros, ...doAno].map((m) => m.idPmma)));
   const fichas = await prisma.efetivo.findMany({
     where: { id: { in: ids } },
     select: {
@@ -98,6 +101,15 @@ export default async function FeriasPage({
     },
   });
   const mapaFicha = new Map(fichas.map((f) => [f.id, f]));
+
+  // férias atrasadas gozadas junto com uma equipe deste plano (o motivo, só para o admin)
+  const atrasadas: AtrasadaView[] = doAno.map(({ adiado: _a, ...a }) => {
+    const f = mapaFicha.get(a.idPmma);
+    return {
+      ...a, obs: isAdmin ? a.obs : "", numero: numeracao.avulsas[a.id],
+      postoGrad: f?.postoGrad ?? null, numeroBarra: f?.numeroBarra ?? null, nomeGuerra: f?.nomeGuerra ?? null, quadro: f?.quadro ?? null, nomeFicha: f?.nome ?? null,
+    };
+  });
 
   const hoje = hojeBR();
   const mesAtual = hoje.getMonth();
@@ -218,12 +230,13 @@ export default async function FeriasPage({
             isAdmin={isAdmin}
             numerosMemorando={numeracao.militares}
             postergadosIniciais={postergadosIniciais}
+            atrasadas={atrasadas}
             reequilibrioEm={reequilibrioEm}
           />
           </>
         )}
 
-        <FeriasAvulsas ano={anoSelecionado} isAdmin={isAdmin} />
+        <FeriasAvulsas ano={anoSelecionado} isAdmin={isAdmin} versao={atrasadas.map((a) => a.id).join()} />
       </div>
     </AppShell>
   );

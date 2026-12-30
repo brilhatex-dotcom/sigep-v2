@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { idsFeriasAdiadas } from "@/lib/feriasAdiadas";
-import { idsFeriasAvulsasHoje } from "@/lib/feriasAvulsas";
+import { feriasAvulsasHoje } from "@/lib/feriasAvulsas";
 import {
   equipesEmFeriasHoje, equipesEmLicencaHoje, montarIdsEmFerias, montarIdsEmLicencaPremio,
 } from "@/lib/situacao";
@@ -58,11 +58,12 @@ export async function afastadosHoje(hoje: Date): Promise<{
   ferias: Set<string>; licencaPremio: Set<string>; adiados: Set<string>;
 }> {
   const [planoFerias, adiados, avulsas, licencaPremio] = await Promise.all([
-    feriasHoje(hoje), idsFeriasAdiadas(), idsFeriasAvulsasHoje(hoje), licencaPremioHoje(hoje),
+    feriasHoje(hoje), idsFeriasAdiadas(), feriasAvulsasHoje(hoje), licencaPremioHoje(hoje),
   ]);
-  // Quem adiou não sai de férias — nem pelo plano, nem pela avulsa.
+  // Quem adiou não sai de férias — nem pelo plano, nem pela avulsa. As
+  // atrasadas são justamente as que ele adiou: essas valem.
   const ferias = new Set<string>();
   for (const id of planoFerias) if (!adiados.has(id)) ferias.add(id);
-  for (const id of avulsas) if (!adiados.has(id)) ferias.add(id);
+  for (const a of avulsas) if (a.atrasada || !adiados.has(a.idPmma)) ferias.add(a.idPmma);
   return { ferias, licencaPremio, adiados };
 }

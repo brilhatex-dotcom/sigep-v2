@@ -91,7 +91,8 @@ export default async function DashboardPage() {
     lerReducoesJornada(),       // portaria/processo SEI, com validade
   ]);
   const militares = semInativos(fichasBrutas, inativos);
-  const idsAvulsaHoje = new Set(avulsasHoje.map((a) => a.idPmma));
+  // quem adiou não sai pela avulsa; pelas ATRASADAS sai (são as que ele adiou)
+  const idsAvulsaHoje = new Set(avulsasHoje.filter((a) => a.atrasada || !idsAdiados.has(a.idPmma)).map((a) => a.idPmma));
   const total = militares.length;
 
   const emGozoHoje = Array.from(equipesEmFeriasHoje(equipes, hoje));
@@ -112,7 +113,7 @@ export default async function DashboardPage() {
   const idsFerias = montarIdsEmFerias(equipes, membros, hoje, idsAdiados);
   // As avulsas também respeitam o adiamento — antes entravam direto e podiam
   // devolver às férias quem o P/1 tinha acabado de adiar.
-  for (const id of idsAvulsaHoje) if (!idsAdiados.has(id)) idsFerias.add(id);
+  for (const id of idsAvulsaHoje) idsFerias.add(id);
   // guarda quem o PLANO manda de férias hoje antes de tirar os de JMS: é essa
   // diferença que vira o aviso de "férias a gozar"
   const idsFeriasPlanoHoje = new Set(idsFerias);
@@ -303,14 +304,14 @@ export default async function DashboardPage() {
   /* férias avulsas: mesma regra do contador "Em férias" — quem adiou ou está
      em JMS não está de férias, e quem já saiu da unidade não conta */
   for(const a of avulsasHoje){
-    if(idsAdiados.has(a.idPmma) || idsJmsHoje.has(a.idPmma)) continue;
+    if(!idsAvulsaHoje.has(a.idPmma) || idsJmsHoje.has(a.idPmma)) continue;
     const f=fichasMap.get(a.idPmma);
     if(!f) continue;
     itensFerias.push(montarItemFerias({
       chave:`av:${a.id}`,
       tipo:"avulsa",
       titulo:[f.postoGrad, f.nomeGuerra || f.nome].filter(Boolean).join(" ").trim() || f.id,
-      modalidade:"Férias avulsas",
+      modalidade:a.atrasada ? "Férias atrasadas" : "Férias avulsas",
       inicio:a.inicio, fim:a.fim, hoje,
       ids:[f.id],
     }));
