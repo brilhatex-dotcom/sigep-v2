@@ -371,10 +371,10 @@ export function semTags(html: string): string {
 
 /* DISPENSA DO SERVIÇO aprovada (apreensão de arma): fica guardada junto dos
    afastamentos, mas NÃO tira ninguém da escala. O nome continua na vaga, com
-   "DISPENSA DO SERVIÇO" ao lado (na tela, na impressa, no Word/PDF e na
+   o TEXTO_DISPENSA ao lado (na tela, na impressa, no Word/PDF e na
    publicada). Quem está dispensado não conta como quem tirou o serviço. */
 export const ORIGEM_DISPENSA = "dispensa do formulário";
-export const TEXTO_DISPENSA = "DISPENSA DO SERVIÇO";
+export const TEXTO_DISPENSA = "DISPENSA POR APREENSÃO DE ARMA";
 export type MarcaDispensa = "titular" | "permuta";
 const ehDispensa = (a: { origem?: string } | null | undefined) => a?.origem === ORIGEM_DISPENSA;
 export const naoAfasta = (a: { tipo?: string; baixado?: boolean; origem?: string }): boolean => ehJms(a) || ehDispensa(a);

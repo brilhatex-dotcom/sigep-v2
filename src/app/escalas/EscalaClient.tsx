@@ -1549,7 +1549,7 @@ function PermutasFormularioPainel({ data, e, editE, efetivo, efMap, idDe, setDat
     const alertas = ass?.nivel === "alerta" ? [ass.texto] : [];
     if (ehDispensa(x.p)) {
       if (!x.titularId) { avisar("Identifique primeiro o policial dispensado."); return; }
-      if (!await confirmar(`Aprovar a DISPENSA de ${nomeDe(x.titularId, "")} em ${brCurto(data)}?\n\nO nome continua na escala, com “DISPENSA DO SERVIÇO” ao lado.${alertas.length ? `\n\n⚠️ ${alertas[0]}` : ""}`)) return;
+      if (!await confirmar(`Aprovar a DISPENSA de ${nomeDe(x.titularId, "")} em ${brCurto(data)}?\n\nO nome continua na escala, com “(${TEXTO_DISPENSA})” ao lado.${alertas.length ? `\n\n⚠️ ${alertas[0]}` : ""}`)) return;
       dispensar(x.titularId, data, true);
     } else {
       if (!efMap[x.substitutoId] || !x.titularId) { avisar("Identifique primeiro o solicitante e o solicitado."); return; }
