@@ -1,5 +1,7 @@
 "use client";
 
+import { comportamentoMilitar } from "@/lib/comportamento";
+import { ehData1969, hojeBR, paraData, tempoServico } from "@/lib/datas";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Save, Send } from "lucide-react";
@@ -116,7 +118,15 @@ export default function RequerimentoForm({
   const obrigatorios = obrigatoriosDoModelo(modelo);
 
   function set(k: string, v: string) {
-    setF((o) => ({ ...o, [k]: v }));
+    // corrigiu a data que estava em 1969: tempo de serviço e conceito acompanham
+    const refaz = k === "dataInclusao" && /^\d{2}\/\d{2}\/\d{4}$/.test(v.trim()) && !ehData1969(v) && ehData1969(inicial.dataInclusao);
+    const incl = refaz ? paraData(v) : null;
+    if (!incl) { setF((o) => ({ ...o, [k]: v })); return; }
+    const anos = tempoServico(incl, hojeBR()).anos;
+    setF((o) => ({
+      ...o, [k]: v, tempoServico: anos ? `${anos} ANO${anos > 1 ? "S" : ""}` : "",
+      p2Conceito: comportamentoMilitar(o.postoGrad, v, o.numeroPm) || o.p2Conceito,
+    }));
   }
 
   // varios campos de uma vez (o alienante puxado da ficha)

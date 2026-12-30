@@ -147,7 +147,7 @@ export async function POST(req: Request) {
       const p2: Record<string, string | null> = {};
       for (const k of CAMPOS_PAGINA2) p2[k] = limpo(doMilitar[k] ?? d[k]);
       // conceito em branco: o da regra do P/1 (praça pelo tempo de inclusão; oficial fica em branco)
-      if (!p2.p2Conceito) p2.p2Conceito = limpo(comportamentoMilitar(pessoais.postoGrad, pessoais.dataInclusao));
+      if (!p2.p2Conceito) p2.p2Conceito = limpo(comportamentoMilitar(pessoais.postoGrad, pessoais.dataInclusao, pessoais.numeroPm));
       // arma (ou destino) de cada um; sem valor próprio, cai no "igual para todos"
       const extras: Record<string, string | null> = {};
       for (const k of camposJson) extras[k] = limpo(doMilitar[k] ?? d[k]);

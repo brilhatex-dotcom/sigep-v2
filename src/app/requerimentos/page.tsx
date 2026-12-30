@@ -7,6 +7,8 @@ import RequerimentosClient from "@/components/RequerimentosClient";
 import { itensPremiacao } from "@/lib/premiacaoItens";
 import { ehTerco } from "@/lib/tercoFerias";
 import { estadosDosEnvios } from "@/lib/tercoFeriasDb";
+import { AvisoFichas1969 } from "@/components/AvisoData1969";
+import { quantasFichas1969 } from "@/lib/inclusao1969";
 import PremiacaoEsperando from "@/components/PremiacaoEsperando";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +23,7 @@ export default async function RequerimentosPage() {
   // admin ve todos os enviados; policial ve so os seus
   const where = ehAdmin ? {} : { efetivoId: meuEfetivo ?? "__sem__" };
   // RAPIDEZ: requerimentos e premiação pecuniária vão ao banco juntos
-  const [lista, pecunia] = await Promise.all([
+  const [lista, pecunia, em1969] = await Promise.all([
     prisma.requerimento.findMany({
       where,
       orderBy: { criadoEm: "desc" },
@@ -32,6 +34,7 @@ export default async function RequerimentosPage() {
       },
     }),
     itensPremiacao(String((session.user as any).login || ""), meuEfetivo ?? "", ehAdmin),
+    ehAdmin ? quantasFichas1969() : 0,
   ]);
 
   // nomes dos requerentes (para o admin ver de quem e)
@@ -81,6 +84,7 @@ export default async function RequerimentosPage() {
   return (
     <AppShell userName={session.user.name ?? ""} perfil={session.user.perfil}>
       <div className="mx-auto max-w-5xl">
+        <AvisoFichas1969 quantos={em1969} />
         <PremiacaoEsperando
           quantos={meus.length}
           href={meus.length === 1 ? meus[0].href : "/requerimentos/premiacao"}

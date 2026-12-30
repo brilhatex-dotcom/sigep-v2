@@ -21,6 +21,14 @@ export function paraData(valor: string | null): Date | null {
   return d;
 }
 
+/* "31/12/1969" (ou 01/01/1970) é o que o computador escreve quando a data está
+   VAZIA — não é data de ingresso de ninguém. Quem recebe isso trata como sem
+   data e avisa para corrigir. */
+export function ehData1969(valor: string | null | undefined): boolean {
+  const d = paraData(valor ?? null);
+  return !!d && d.getFullYear() >= 1969 && d.getFullYear() <= 1970;
+}
+
 export function dataBR(valor: string | null): string {
   const d = paraData(valor);
   if (!d) return "—";

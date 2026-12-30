@@ -11,7 +11,7 @@ import TabelaCartao from "@/components/TabelaCartao";
 
 type Item = {
   id: string; postoGrad: string; nome: string; nomeGuerra: string; numeroBarra: string;
-  dataAtual: string | null; motivo: "em_branco" | "fora_do_ano";
+  dataAtual: string | null; motivo: "em_branco" | "ano_1969" | "fora_do_ano";
   sugestao: string | null; colegas: number; anotado: boolean;
 };
 
@@ -118,6 +118,8 @@ export default function InclusaoBarraClient() {
                 <td className="px-3 py-2">
                   {i.motivo === "em_branco"
                     ? <span className="rounded bg-red-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-red-300">em branco</span>
+                    : i.motivo === "ano_1969"
+                    ? <span className="rounded bg-red-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-red-300" title="É o que o computador escreve quando a data está vazia">{br(i.dataAtual)} · data errada</span>
                     : <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-amber-300" title="O ano da data não bate com o ano da barra">{br(i.dataAtual)} · fora do ano da barra</span>}
                   {i.anotado && <span className="mt-1 block text-[10px] text-[#94A3B8]">já anotado na ficha</span>}
                 </td>

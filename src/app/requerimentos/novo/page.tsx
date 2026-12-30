@@ -64,7 +64,7 @@ export default async function NovoRequerimentoPage({
     ...pessoais,
     ...textos,
     // já vem com o da regra do P/1 (praça pelo tempo de inclusão; oficial em branco) — editável
-    p2Conceito: comportamentoMilitar(pessoais.postoGrad, pessoais.dataInclusao),
+    p2Conceito: comportamentoMilitar(pessoais.postoGrad, pessoais.dataInclusao, pessoais.numeroPm),
     p2UltimaPromocao: "",
     p2BgNumero: "",
     p2BgData: "",

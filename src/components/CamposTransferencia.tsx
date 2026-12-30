@@ -1,5 +1,7 @@
 "use client";
 
+import { AvisoData1969 } from "@/components/AvisoData1969";
+import { ehData1969 } from "@/lib/datas";
 import { useState, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import { BuscaMilitar, type Militar } from "@/components/docs/Comum";
@@ -101,8 +103,14 @@ export function GradeCampos({
             value={valores[c.key] ?? ""}
             onChange={(e) => set(c.key, e.target.value)}
             placeholder={c.dica}
-            className="w-full rounded-lg border border-white/10 bg-[#0b1626] px-3 py-2 text-sm text-white outline-none focus:border-[#D4AF37]/50"
+            className={`w-full rounded-lg border bg-[#0b1626] px-3 py-2 text-sm text-white outline-none ${c.key === "dataInclusao" && ehData1969(valores[c.key]) ? "border-red-500/70" : "border-white/10 focus:border-[#D4AF37]/50"}`}
           />
+          {c.key === "dataInclusao" && ehData1969(valores[c.key]) && (
+            <AvisoData1969>
+              <b>Data errada.</b> Apague e escreva o dia em que você entrou na PMMA (ex.: 15/01/2018).
+              Avise o P/1 para corrigir a sua ficha.
+            </AvisoData1969>
+          )}
         </div>
       ))}
       {children}

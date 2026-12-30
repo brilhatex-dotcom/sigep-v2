@@ -1,5 +1,7 @@
 "use client";
 
+import { AvisoData1969 } from "@/components/AvisoData1969";
+import { ehData1969 } from "@/lib/datas";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Save, Lock } from "lucide-react";
@@ -511,6 +513,11 @@ export default function EfetivoForm({
                       disabled={!editavel}
                       className="w-full rounded-lg border border-white/10 bg-[#0b1626] px-3 py-2 text-sm text-white outline-none focus:border-[#D4AF37]/50 disabled:opacity-50"
                     />
+                  )}
+                  {c.key === "dataIncorp" && ehData1969(form.dataIncorp) && (
+                    <AvisoData1969>
+                      <b>Data errada (1969).</b> {editavel ? "Apague e escreva a data certa de ingresso (ex.: 15/01/2018)." : "Peça ao P/1 para corrigir a data de ingresso."}
+                    </AvisoData1969>
                   )}
                 </div>
               ))}

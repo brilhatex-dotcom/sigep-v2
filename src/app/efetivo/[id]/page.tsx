@@ -1,3 +1,5 @@
+import { AvisoData1969 } from "@/components/AvisoData1969";
+import { ehData1969 } from "@/lib/datas";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
@@ -251,6 +253,9 @@ export default async function FichaEfetivoPage({
                     <p className="mt-0.5 text-[15px] font-medium text-white">
                       {valorCampo(c)}
                     </p>
+                    {c.label === "Data de incorporação" && ehData1969(m.dataIncorp) && (
+                      <AvisoData1969><b>Data errada (1969).</b> Falta corrigir a data de ingresso na ficha.</AvisoData1969>
+                    )}
                   </div>
                 ))}
               </div>

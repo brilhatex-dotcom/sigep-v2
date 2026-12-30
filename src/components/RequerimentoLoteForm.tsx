@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { AvisoData1969 } from "@/components/AvisoData1969";
 import { Save, Send, Users, AlertTriangle, ChevronDown } from "lucide-react";
 import {
   usaQuadrinhoOutros, ehModeloAquisicao, ehModeloTransferencia, registroDeOrigem,
@@ -54,6 +56,16 @@ export default function RequerimentoLoteForm({
     ? [...CAMPOS_ARMA_TRANSFERENCIA, ...CAMPOS_ALIENANTE, "rg"]
     : ehMovimentacao ? CAMPOS_MOVIMENTACAO : [...CAMPOS_PCE.map((c) => c.key), "rg"];
   const [militares, setMilitares] = useState<Militar[]>([]);
+  // quem está com a data de ingresso em 1969 (lido uma vez, ao escolher o primeiro)
+  const [em1969, setEm1969] = useState<string[] | null>(null);
+  const temEscolhido = militares.length > 0;
+  useEffect(() => {
+    if (!temEscolhido || em1969) return;
+    fetch("/api/efetivo/inclusao").then((r) => (r.ok ? r.json() : null))
+      .then((d) => setEm1969(((d?.itens || []) as { id: string; motivo: string }[]).filter((i) => i.motivo === "ano_1969").map((i) => i.id)))
+      .catch(() => {});
+  }, [temEscolhido, em1969]);
+  const errados = militares.filter((m) => em1969?.includes(m.id));
   const [f, setF] = useState<Record<string, string>>(() => ({
     amparoLegal: inicial.amparoLegal || "",
     infoAdicional: inicial.infoAdicional || "",
@@ -237,6 +249,12 @@ export default function RequerimentoLoteForm({
             ? "Nenhum militar escolhido ainda."
             : `${militares.length} militar(es) escolhido(s).`}
         </p>
+        {errados.length > 0 && (
+          <AvisoData1969>
+            <b>Data de ingresso em 1969 (errada):</b> {errados.map(nomeBusca).join(", ")}. O requerimento sai sem a
+            data. Corrija antes em <Link href="/efetivo/inclusao" className="font-bold underline">Datas de inclusão</Link>.
+          </AvisoData1969>
+        )}
       </section>
 
       {/* modalidade OUTROS: especificar */}

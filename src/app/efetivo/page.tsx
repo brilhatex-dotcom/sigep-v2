@@ -1,3 +1,5 @@
+import { AvisoFichas1969 } from "@/components/AvisoData1969";
+import { quantasFichas1969 } from "@/lib/inclusao1969";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -23,7 +25,7 @@ export default async function EfetivoPage({
   const hoje = hojeLocal();
 
   // RAPIDEZ: consultas independentes vão ao banco juntas, não em fila
-  const [fichasBrutas, inativos, comFuncao, afastados] = await Promise.all([
+  const [fichasBrutas, inativos, comFuncao, afastados, em1969] = await Promise.all([
     prisma.efetivo.findMany({
       select: {
         id: true, postoGrad: true, numeroBarra: true, dataPromocao: true, nome: true, nomeGuerra: true,
@@ -36,6 +38,7 @@ export default async function EfetivoPage({
     prisma.efetivo.count({ where: { AND: [{ funcao: { not: null } }, { NOT: { funcao: "" } }] } }),
     // férias (plano + avulsas, menos quem adiou) e licença-prêmio de hoje
     afastadosHoje(hoje),
+    quantasFichas1969(),
   ]);
   const militares = semInativos(fichasBrutas, inativos);
   const idsFerias = afastados.ferias;
@@ -65,6 +68,7 @@ export default async function EfetivoPage({
           {lista.length} militares cadastrados.
           <Link href="/efetivo/inclusao" className="text-[#D4AF37] hover:underline">Conferir datas de inclusão →</Link>
         </p>
+        <AvisoFichas1969 quantos={em1969} />
         <LimparFuncoes total={comFuncao} />
         <EfetivoLista militares={lista} buscaInicial={searchParams.q ?? ""} situacaoInicial={searchParams.situacao ?? ""} />
       </div>
