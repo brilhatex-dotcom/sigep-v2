@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import CarimboSigep from "@/components/CarimboSigep";
-import { ehJms, jmsDoDia, textoJms } from "@/lib/escalaMotor";
+import { naoAfasta, jmsDoDia, textoJms } from "@/lib/escalaMotor";
 import { useGravacao } from "@/lib/gravacaoEscala";
 import { avisar } from "@/components/Avisos";
 import { comTema, corBorda, corTexto, fundo, letra } from "@/lib/tema";
@@ -54,7 +54,7 @@ function fone(t: string) { const s = (t || "").replace(/\D/g, ""); if (s.length 
 // Ausente no dia. JMS nao conta: o oficial em JMS esta pronto (com restricao),
 // entra no rodizio e so leva a marca JMS na tela; o baixado do servico ativo
 // sai (ver lib/escalaMotor).
-function afastado(id: string, data: string, lista: Afastamento[]) { return lista.some((a) => !ehJms(a) && a.militar === id && data >= a.inicio && data <= a.fim); }
+function afastado(id: string, data: string, lista: Afastamento[]) { return lista.some((a) => !naoAfasta(a) && a.militar === id && data >= a.inicio && data <= a.fim); }
 function rodizio(pool: string[], dataAlvo: string, afast: Afastamento[], ref: string): string {
   if (pool.length === 0 || dataAlvo < ref) return "";
   const ultimo: Record<string, string> = {};

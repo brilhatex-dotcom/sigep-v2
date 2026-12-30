@@ -1,5 +1,6 @@
 "use client";
 
+import { TEXTO_DISPENSA } from "@/lib/escalaMotor";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Minus, Plus, Maximize2, Printer } from "lucide-react";
 import CarimboSigep from "@/components/CarimboSigep";
@@ -22,7 +23,7 @@ function semTagsTxt(t: string): string {
    zoom e de imprimir para quem quiser ampliar.
    ========================================================================= */
 
-type Slot = { titular?: string; permuta?: string | null; status?: string | null };
+type Slot = { titular?: string; permuta?: string | null; status?: string | null; dispensa?: string };
 type Chefe = {
   nome?: string; funcao?: string; assinatura?: string; assinarGov?: boolean;
   cmtAssinatura?: string; cmtModo?: string; comandante?: string;
@@ -99,8 +100,9 @@ function SlotTexto({ slot, semPermuta }: { slot: Slot; semPermuta?: boolean }) {
   return (
     <span className="slot">
       <T html={slot?.titular} />
+      {slot?.dispensa === "titular" && <span className="perm"> ({TEXTO_DISPENSA})</span>}
       {!semPermuta && slot?.permuta !== null && slot?.permuta !== undefined && sub && (
-        <span className="perm"> (PERMUTA- <T html={String(slot.permuta)} />)</span>
+        <span className="perm"> (PERMUTA- <T html={String(slot.permuta)} />){slot.dispensa === "permuta" && ` (${TEXTO_DISPENSA})`}</span>
       )}
     </span>
   );
