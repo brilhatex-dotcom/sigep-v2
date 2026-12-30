@@ -1,4 +1,4 @@
-import { paraData } from "@/lib/datas";
+import { ehData1969, paraData } from "@/lib/datas";
 
 /* =========================================================================
    DATA DE INCLUSÃO PELA BARRA — conferência do P/1.
@@ -31,7 +31,7 @@ export type FichaInclusao = {
 export type Conferencia = {
   id: string; postoGrad: string; nome: string; nomeGuerra: string; numeroBarra: string;
   dataAtual: string | null;       // aaaa-mm-dd, ou null quando em branco/ilegível
-  motivo: "em_branco" | "fora_do_ano";
+  motivo: "em_branco" | "ano_1969" | "fora_do_ano";   // ano_1969: data vazia do computador
   sugestao: string | null;        // aaaa-mm-dd — a data mais comum entre os colegas da barra
   colegas: number;                // quantos colegas da barra têm essa data
   anotado: boolean;               // a ficha já tem a observação de "em branco"
@@ -66,6 +66,7 @@ export function conferirInclusoes(fichas: FichaInclusao[]): Conferencia[] {
     const d = paraData(f.dataIncorp);
     let motivo: Conferencia["motivo"] | null = null;
     if (!d) motivo = "em_branco";
+    else if (ehData1969(f.dataIncorp)) motivo = "ano_1969";
     else if (ano && d.getFullYear() !== ano) motivo = "fora_do_ano";
     if (!motivo) continue;
     const ref = maisComum(ano);

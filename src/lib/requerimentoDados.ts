@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { hojeBR, paraData, tempoServico } from "@/lib/datas";
+import { ehData1969, hojeBR, paraData, tempoServico } from "@/lib/datas";
 import {
   amparoDaModalidade,
   especificacaoDaModalidade,
@@ -46,7 +46,7 @@ export function dataBR(valor: string | null | undefined): string {
    no formulário, para o caso de quem tem averbação de tempo anterior. */
 export function tempoDeServicoAnos(dataInclusao: string | null | undefined): string {
   const inicio = paraData(dataInclusao ?? null);
-  if (!inicio) return "";
+  if (!inicio || ehData1969(dataInclusao)) return "";   // 31/12/1969 é data vazia, não 57 anos
   const { anos } = tempoServico(inicio, hojeBR());
   if (anos <= 0) return "";
   return `${anos} ANO${anos > 1 ? "S" : ""}`;

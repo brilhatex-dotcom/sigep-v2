@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { nomeDocumento, disposicaoArquivo } from "@/lib/nomeArquivo";
 import { militarDoEfetivo } from "@/lib/nomeArquivoServidor";
 import { baixarDoR2, enviarParaR2 } from "@/lib/r2";
+import { ehData1969 } from "@/lib/datas";
 import { gerarRequerimentoDocx, dadosReqDe, docxDoLayoutAntigo, docxArmaComIdNaIdentidade } from "@/lib/gerarRequerimento";
 
 export const dynamic = "force-dynamic";
@@ -52,6 +53,14 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
       } catch (e) {
         console.error("[baixar] não refez o Word antigo", e); // desce o que havia
       }
+    }
+    /* Feito com a ficha em 31/12/1969: sai de novo com a data de hoje da ficha
+       (ou em branco). Não troca o guardado: a ficha ainda pode ser corrigida. */
+    if (ehData1969(r.dataInclusao)) {
+      try {
+        const ficha = await prisma.efetivo.findUnique({ where: { id: r.efetivoId }, select: { rg: true, dataIncorp: true } });
+        buffer = gerarRequerimentoDocx({ ...dadosReqDe(r, ficha?.dataIncorp), rgFicha: ficha?.rg ?? null });
+      } catch (e) { console.error("[baixar] não refez o de 1969", e); }
     }
     const nomeArquivo = nomeDocumento(`Requerimento ${r.modalidade || ""}`, await militarDoEfetivo(r.efetivoId, { postoGrad: r.postoGrad, nome: r.nomeCompleto }));
 

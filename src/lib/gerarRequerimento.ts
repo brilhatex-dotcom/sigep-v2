@@ -7,6 +7,7 @@ import {
 } from "@/lib/requerimentos";
 import { semLixo, identidadeAlienante, lerDadosArma } from "@/lib/requerimentoArma";
 import { comportamentoMilitar, ehOficial } from "@/lib/comportamento";
+import { ehData1969, hojeBR, paraData, tempoServico } from "@/lib/datas";
 
 /* =========================================================================
    Gera o DOCX do requerimento a partir do template (substitui dados +
@@ -369,7 +370,7 @@ export function gerarRequerimentoDocx(d: DadosReq): Buffer {
        em branco; praça por tempo de inclusão. E o bloco "ASSINATURA DO CMT.
        IMEDIATO" só existe para praça: oficial não tem Cmt imediato, o Cmt da
        unidade assina direto (o template apaga o bloco com {#cmtimediato}). */
-    comportamento: comportamentoMilitar(d.postoGrad, d.dataInclusao),
+    comportamento: comportamentoMilitar(d.postoGrad, d.dataInclusao, d.numeroPm),
     cmtimediato: !ehOficial(d.postoGrad),
   };
 
@@ -483,7 +484,24 @@ export function caberNaPagina1(zip: PizZip, amparo: string, info: string): void 
 
 /* Os dados do Word a partir do registro do requerimento — um lugar só, para
    o "gerar" e o "baixar" (que refaz os Words do layout antigo) montarem igual. */
-export function dadosReqDe(r: any): DadosReq {
+/* Requerimento feito com a ficha em 31/12/1969 (data vazia): a data errada, o
+   "57 ANOS" e o EXCEPCIONAL que saíam dela não vão para o papel. Vale a data
+   da ficha, se já foi corrigida; senão fica em branco e o comportamento sai
+   pela barra. */
+function semData1969(r: any, dataFicha?: string | null): any {
+  if (!ehData1969(r.dataInclusao)) return r;
+  const data = dataFicha && !ehData1969(dataFicha) ? formatarData(dataFicha) : "";
+  const inicio = paraData(data);
+  const anos = inicio ? tempoServico(inicio, hojeBR()).anos : 0;
+  return {
+    ...r, dataInclusao: data,
+    tempoServico: (parseInt(r.tempoServico, 10) || 0) >= 50 || !r.tempoServico ? (anos ? `${anos} ANO${anos > 1 ? "S" : ""}` : "") : r.tempoServico,
+    p2Conceito: r.p2Conceito && (comportamentoMilitar(r.postoGrad, data, r.numeroPm) || r.p2Conceito),
+  };
+}
+
+export function dadosReqDe(bruto: any, dataFicha?: string | null): DadosReq {
+  const r = semData1969(bruto, dataFicha);
   return {
     modelo: r.modelo, modalidade: r.modalidade, modalidadeOutros: r.modalidadeOutros,
     nomeCompleto: r.nomeCompleto, endereco: r.endereco, complemento: r.complemento,
