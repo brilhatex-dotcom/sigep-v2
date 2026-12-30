@@ -12,6 +12,7 @@ import { useGravacao } from "@/lib/gravacaoEscala";
 import CarimboSigep from "@/components/CarimboSigep";
 import { compararAntiguidade } from "@/lib/antiguidade";
 import { vazioNaMao, tetoNoDia, type VigenciaTeto, incluiComReducao, podeNoDia, rotuloDias, ROTEM_HORARIOS_PADRAO, horariosRotemDoDia, extrasDoDia, proximosDoGiro, rotuloGiro, serveNoGiro, naoAfasta, dispensadoNoDia, marcaDaVaga, marcarDispensas, ORIGEM_DISPENSA, TEXTO_DISPENSA, type MarcaDispensa, jmsDoDia, textoJms, assignDia, type GiroSemanal } from "@/lib/escalaMotor";
+import { acharPerdidos, devolverAoExpediente, type ForaDoExpediente } from "@/lib/expedienteRetorno";
 import { avisar, confirmar } from "@/components/Avisos";
 import { AVISO_RETORNO, LadoFuturo, PDF_TENTATIVAS, PermutaFormulario, dataBRCurta, documentoDaDispensa, ehDispensa, linkSeguro, situacaoAssinaturas } from "@/lib/permutaFormularioComum";
 import { comTema, corBorda, corTexto, fundo, letra } from "@/lib/tema";
@@ -63,6 +64,7 @@ type Expediente = {
   rondaEscolar: Slot[];
   p3: Slot[];
   patrulha: Slot[];
+  fora?: ForaDoExpediente[];   // saiu por férias/afastamento e volta sozinho
 };
 
 type Escala = {
@@ -2528,13 +2530,14 @@ export default function EscalaClient() {
   const [escalas, setEscalas] = useState<Record<string, Escala>>({});
   // Afastamentos do PLANO (férias/LP das equipes) — o motor remove o ausente.
   const [planoAfast, setPlanoAfast] = useState<Afastamento[]>([]);
+  const [planoLido, setPlanoLido] = useState(false);   // sem o plano lido, ninguém "volta" das férias
   /* Afastamentos do plano (ferias/LP/JMS/ficha/baixados) para o motor. Tambem
      e chamado de novo depois de ligar/desligar a chave de "baixado". */
   const carregarPlanoAfast = useCallback(async () => {
     try {
       const r = await fetch("/api/escala/afastamentos-plano");
       const d = r.ok ? await r.json() : null;
-      if (Array.isArray(d?.afastamentos)) setPlanoAfast(d.afastamentos as Afastamento[]);
+      if (Array.isArray(d?.afastamentos)) { setPlanoAfast(d.afastamentos as Afastamento[]); if (!d._erro) setPlanoLido(true); }
     } catch { /* fica com o que ja tinha */ }
   }, []);
   // Reducao judicial (idPmma -> percentual/mes) — mesclado no cadEff em memoria.
@@ -2965,13 +2968,16 @@ export default function EscalaClient() {
      Patrulha Maria da Penha) — texto herdado do dia anterior. Para cada nome
      reconhecido no cadastro:
        · de FÉRIAS/afastado no dia → sai (com permuta ativa, fica: quem cobre
-         é o permutado);
+         é o permutado) e fica guardado em `fora`: voltou ou adiou as férias,
+         o nome retorna sozinho ao mesmo lugar (lib/expedienteRetorno);
        · posto desatualizado (promoção: Asp → 2º Ten) → vira o nome atual do
          cadastro.
      `cpuNome`: o oficial de CPU do dia folga o expediente (só no dia novo). */
   const ajustaExpediente = (expIn: Expediente, iso: string, cpuNome = ""): { exp: Expediente; mudou: boolean } => {
     const exp = JSON.parse(JSON.stringify(expIn || {})) as Expediente;
     let mudou = false;
+    const fora: ForaDoExpediente[] = [...(exp.fora || [])];
+    const saiu = (f: ForaDoExpediente) => { const i = fora.findIndex((x) => x.id === f.id); if (i >= 0) fora.splice(i, 1); fora.push(f); mudou = true; };
     const real = (n: string) => { const id = idDe(n); return efMap[id] ? id : ""; };
     /* O posto escrito ficou para trás (promoção: "Asp Of QOEM Macedo" e o
        cadastro já diz 2º Tenente)? Devolve o nome atual. Mesmo posto, o texto
@@ -2988,14 +2994,14 @@ export default function EscalaClient() {
     for (const k of LISTAS) {
       const cur = asSlots((exp as any)[k]);
       const out: Slot[] = [];
-      for (const sl of cur) {
+      for (const [pos, sl] of cur.entries()) {
         const n = semTags(sl?.titular || "").trim();
         if (!n) { out.push(sl); continue; }                       // linha em branco fica
-        if (cpuNome && COM_CPU.has(k) && n === cpuNome) { mudou = true; continue; }
         const id = real(n);
+        if (cpuNome && COM_CPU.has(k) && n === cpuNome) { mudou = true; if (id) saiu({ campo: k, id, nome: n, pos, folga: iso }); continue; }
         if (!id) { out.push(sl); continue; }                      // não reconhecido: fica como está
         const permutado = !!(sl?.permuta && semTags(String(sl.permuta)).trim());
-        if (!permutado && afastado(id, iso, cadEff.afastamentos)) { mudou = true; continue; }
+        if (!permutado && afastado(id, iso, cadEff.afastamentos)) { saiu({ campo: k, id, nome: n, pos }); continue; }
         const atual = promovido(n, id);
         if (atual) { out.push({ ...sl, titular: atual }); mudou = true; }
         else out.push(sl);
@@ -3008,10 +3014,16 @@ export default function EscalaClient() {
       const n = semTags(String(exp[k] || "")).trim();
       const id = n ? real(n) : "";
       if (!id) continue;
-      if (afastado(id, iso, cadEff.afastamentos)) { exp[k] = ""; mudou = true; continue; }
+      if (afastado(id, iso, cadEff.afastamentos)) { exp[k] = ""; saiu({ campo: k, id, nome: n, pos: 0 }); continue; }
       const atual = promovido(n, id);
       if (atual) { exp[k] = atual; mudou = true; }
     }
+    // quem voltou (ou adiou as férias) retorna ao lugar
+    exp.fora = planoLido ? devolverAoExpediente(exp, fora, {
+      iso, cpuNome, idDe, afastado: (id) => afastado(id, iso, cadEff.afastamentos),
+      nomeAtual: (n, id) => promovido(n, id) || n,
+    }) : fora;
+    if (JSON.stringify(exp.fora) !== JSON.stringify(expIn?.fora || [])) mudou = true;
     return { exp, mudou };
   };
 
@@ -3033,8 +3045,9 @@ export default function EscalaClient() {
     setEscalas((prev) => {
       let mudou = false;
       const next: Record<string, Escala> = { ...prev };
-      for (const iso of Object.keys(prev)) {
-        if (iso < hj) continue;
+      let expAnterior: Expediente | null = null;   // o do último dia salvo antes deste
+      for (const iso of Object.keys(prev).sort()) {
+        if (iso < hj) { expAnterior = prev[iso]?.expediente || expAnterior; continue; }
         const base = novaEscala(iso, cadEff, nomeDe);
         let dia = prev[iso];
         let diaMud = false;
@@ -3086,8 +3099,16 @@ export default function EscalaClient() {
         // Expediente: sai quem entrou de férias (CMT, SUBCMT, FT, P1, P3, P4,
         // Ronda, Patrulha) e o nome desatualizado (promoção) é corrigido.
         if (dia.expediente) {
-          const aj = ajustaExpediente(dia.expediente, iso);
-          if (aj.mudou) { clonar(); dia.expediente = aj.exp; }
+          let exp = dia.expediente;
+          // folha futura de antes do `fora`: acha, uma vez, quem sumiu dela
+          const conserta = planoLido && iso > hj && !exp.fora && !!expAnterior && Object.keys(efMap).length > 0;
+          if (conserta) exp = { ...exp, fora: acharPerdidos(exp, expAnterior, {
+            iso, idDe, cpuId: idDe(semTags(dia.cpuDeDia?.titular || "").trim()), conhecido: (id) => !!efMap[id],
+            afastado: (id) => afastado(id, iso, cadEff.afastamentos),
+          }) };
+          const aj = ajustaExpediente(exp, iso);
+          if (aj.mudou || conserta) { clonar(); dia.expediente = aj.exp; }
+          expAnterior = dia.expediente;
         }
         const marcado = marcarDispensas(dia, (n) => dispensadoNoDia(idDe(n), iso, cadEff.afastamentos));
         if (marcado !== dia) { dia = marcado; diaMud = true; }
@@ -3095,7 +3116,7 @@ export default function EscalaClient() {
       }
       return mudou ? next : prev;
     });
-  }, [ready, cadEff, nomeDe, nameToId, idDe, efMap]);
+  }, [ready, cadEff, nomeDe, nameToId, idDe, efMap, planoLido]);
 
   // Semente de um dia AINDA NAO salvo: gera o dia pelo motor (rodizio 24/72,
   // CPU, RP, FT, ROTEM avançam sozinhos) e HERDA o EXPEDIENTE (P1/P3/P4/Ronda/
@@ -3448,7 +3469,7 @@ export default function EscalaClient() {
       const r = await fetch("/api/publicacoes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ escala: marcarDispensas(e, dispensadoHoje), brasoes, chefe, servico }),
+        body: JSON.stringify({ escala: marcarDispensas({ ...e, expediente: e.expediente && { ...e.expediente, fora: undefined } }, dispensadoHoje), brasoes, chefe, servico }),
       });
       if (!r.ok) throw new Error("HTTP " + r.status);
       avisar("Escala publicada no arquivo. ✅  Veja em Escalas → Publicações.");
